@@ -44,7 +44,7 @@ export function PenMark({ kind, size = "md" }: { kind: "o" | "x"; size?: "md" | 
   );
 }
 
-export type PaperQuestion = { id: number; qtype: QType; prompt: string; imageUrl: string | null; choices: string[]; answer?: string };
+export type PaperQuestion = { id: number; qtype: QType; prompt: string; imageUrl: string | null; audioUrl?: string | null; choices: string[]; answer?: string };
 
 // 시험지 한 장. 실제 시험지처럼 왼쪽 단을 위에서 아래로 다 채운 뒤 오른쪽 단으로 넘어감(폰에선 한 단).
 //  - onPick: 시청자가 푸는 중
@@ -94,10 +94,12 @@ export function ExamPaper({
           </span>
           <span className={`${styles.flex1} ${styles.minW0}`}>
             <Prompt text={q.prompt} />
+            {q.audioUrl && <span className={styles.qMeta}>[듣기]</span>}
             {q.qtype === "short" && <span className={styles.qMeta}>[단답형]</span>}
           </span>
         </div>
         {q.imageUrl && <img className={styles.qImage} src={q.imageUrl} alt="문제 그림" loading="lazy" />}
+        {q.audioUrl && <audio className={styles.qAudio} src={q.audioUrl} controls preload="none" controlsList="nodownload" aria-label={`${no}번 듣기`} />}
 
         {q.qtype === "choice" && (
           <div className={styles.choices} role={editable ? "radiogroup" : undefined} aria-label={`${no}번 보기`}>

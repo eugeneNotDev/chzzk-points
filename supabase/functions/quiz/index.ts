@@ -99,7 +99,7 @@ async function examView(admin: Admin, quiz: QuizRow, channelId: string) {
 
   // 정답·채점 결과는 결과 발표 뒤에만
   const qs = questions.map((q) => {
-    const base = { id: q.id, position: q.position, qtype: q.qtype, prompt: q.prompt, imageUrl: q.image_url, choices: q.choices };
+    const base = { id: q.id, position: q.position, qtype: q.qtype, prompt: q.prompt, imageUrl: q.image_url, audioUrl: q.audio_url, choices: q.choices };
     if (!revealed) return base;
     const right = subs.filter((s) => s.marks?.[String(q.id)] === true).length;
     return {

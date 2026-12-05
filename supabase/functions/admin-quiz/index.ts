@@ -8,9 +8,9 @@
 //   update { quizId, title?, subtitle?, isTest?, oxMode?, timeLimitSec?, rewardRanks?, rewardSurvivor? }
 //   delete { quizId }             → 진행 중(제출 받는 중·채점 중)인 실제 회차만 빼고 지울 수 있음. 이미 지급한 포인트는 그대로 남음
 // 문항(모의고사)
-//   save-question { quizId, question: { id?, qtype, prompt, imageUrl?, choices, answer } } → { id }
+//   save-question { quizId, question: { id?, qtype, prompt, imageUrl?, audioUrl?, choices, answer } } → { id }
 //   delete-question { questionId } / reorder { quizId, ids }
-//   upload-url { fileName, contentType } → { path, token, publicUrl }  (이미지는 브라우저가 Storage에 직접 올림)
+//   upload-url { fileName, contentType } → { path, token, publicUrl, bucket }  (이미지·소리는 브라우저가 Storage에 직접 올림)
 // 진행
 //   open { quizId }               → 모의고사: 제출 받기 시작(제한시간 없음) / OX: 진행 시작
 //   close { quizId }              → 모의고사 제출 마감 → 채점 단계
@@ -51,6 +51,7 @@ import {
 } from "../_shared/quiz.ts";
 
 const BUCKET = "quiz-images";
+const AUDIO_BUCKET = "quiz-audio"; // 듣기 문제 소리 파일
 type Sub = SubmissionRow & { picks: Record<string, string>; has_doodle?: boolean };
 const isChoice = (q: QuestionRow) => q.qtype === "choice" || q.qtype === "image";
 
@@ -137,6 +138,7 @@ function questionFields(q: Record<string, unknown>) {
   const prompt = typeof q.prompt === "string" ? q.prompt.trim() : "";
   if (prompt.length < 1 || prompt.length > 300) bad("invalid_prompt");
   const imageUrl = typeof q.imageUrl === "string" && /^https:\/\//.test(q.imageUrl) ? q.imageUrl : null;
+  const audioUrl = typeof q.audioUrl === "string" && /^https:\/\//.test(q.audioUrl) ? q.audioUrl : null;
   let choices: string[] = [];
   let answer = typeof q.answer === "string" ? q.answer.trim() : "";
   if (qtype === "short") {
@@ -148,7 +150,7 @@ function questionFields(q: Record<string, unknown>) {
     if (!["1", "2", "3", "4"].includes(answer)) bad("invalid_answer");
   }
   if (qtype !== "short") answer = String(answer);
-  return { qtype, prompt, image_url: imageUrl, choices, answer, points: 1, grading: "manual" };
+  return { qtype, prompt, image_url: imageUrl, audio_url: audioUrl, choices, answer, points: 1, grading: "manual" };
 }
 
 async function nextPosition(admin: Admin, quizId: number) {
@@ -314,13 +316,16 @@ Deno.serve(async (req: Request) => {
 
       case "upload-url": {
         const type = String(body.contentType ?? "");
-        const ext = ({ "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp", "image/gif": "gif" } as Record<string, string>)[type];
+        const imageExt = ({ "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp", "image/gif": "gif" } as Record<string, string>)[type];
+        const audioExt = ({ "audio/mpeg": "mp3", "audio/mp4": "m4a", "audio/wav": "wav", "audio/ogg": "ogg", "audio/webm": "webm", "audio/aac": "aac" } as Record<string, string>)[type];
+        const ext = imageExt ?? audioExt;
         if (!ext) bad("invalid_file");
+        const bucket = imageExt ? BUCKET : AUDIO_BUCKET;
         const path = `${now.toISOString().slice(0, 10)}/${crypto.randomUUID()}.${ext}`;
-        const { data, error } = await admin.storage.from(BUCKET).createSignedUploadUrl(path);
+        const { data, error } = await admin.storage.from(bucket).createSignedUploadUrl(path);
         if (error || !data) throw new Error(`업로드 주소 발급 실패: ${error?.message}`);
-        const publicUrl = admin.storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
-        return json({ path, token: data.token, publicUrl }, 200);
+        const publicUrl = admin.storage.from(bucket).getPublicUrl(path).data.publicUrl;
+        return json({ path, token: data.token, publicUrl, bucket }, 200);
       }
 
       case "open": {

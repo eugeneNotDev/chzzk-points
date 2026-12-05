@@ -110,7 +110,7 @@ export function GradingTab({ d, stream = false }: { d: Detail; stream?: boolean 
     <ExamPaper
       title={`${sheet.name} 님의 답안`}
       subtitle={d.quiz.subtitle}
-      questions={d.questions.map((q) => ({ id: q.id, qtype: q.qtype, prompt: q.prompt, imageUrl: q.image_url, choices: q.choices, answer: q.answer }))}
+      questions={d.questions.map((q) => ({ id: q.id, qtype: q.qtype, prompt: q.prompt, imageUrl: q.image_url, audioUrl: q.audio_url, choices: q.choices, answer: q.answer }))}
       answers={sheet.answers}
       marks={marks}
       onMark={paid ? undefined : mark}

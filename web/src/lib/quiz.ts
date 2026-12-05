@@ -45,6 +45,7 @@ export type ExamQuestion = {
   qtype: QType;
   prompt: string;
   imageUrl: string | null;
+  audioUrl?: string | null; // 듣기 문제
   choices: string[];
   // 결과 발표 후에만
   answer?: string;
@@ -204,7 +205,7 @@ export const ADMIN_QUIZ_ERRORS: Record<string, string> = {
   already_paid: "이미 보상을 지급했어요.",
   previous_not_revealed: "앞 문제의 정답을 먼저 공개해주세요.",
   not_deletable: "진행 중인 회차는 먼저 결과 발표까지 끝내고 지워주세요.",
-  invalid_file: "PNG·JPG·WEBP·GIF 이미지만 올릴 수 있어요.",
+  invalid_file: "이미지(PNG·JPG·WEBP·GIF)나 소리(mp3·m4a·wav·ogg) 파일만 올릴 수 있어요.",
 };
 
 // 문제 글의 __밑줄__ 표시 → 조각 배열(밑줄 여부)

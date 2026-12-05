@@ -39,6 +39,7 @@ export type QuestionRow = {
   qtype: "choice" | "image" | "short" | "ox";
   prompt: string;
   image_url: string | null;
+  audio_url: string | null;
   choices: string[];
   answer: string;
   points: number;
@@ -47,7 +48,7 @@ export type QuestionRow = {
   closes_at: string | null;
   revealed_at: string | null;
 };
-export const QUESTION_COLS = "id, quiz_id, position, qtype, prompt, image_url, choices, answer, points, grading, asked_at, closes_at, revealed_at";
+export const QUESTION_COLS = "id, quiz_id, position, qtype, prompt, image_url, audio_url, choices, answer, points, grading, asked_at, closes_at, revealed_at";
 
 export type SubmissionRow = {
   id: number;

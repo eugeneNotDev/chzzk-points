@@ -1,6 +1,6 @@
-// 퀴즈 관리자 — 모의고사 문항 탭(문항 목록·순서, 문항 편집기, 이미지 올리기).
+// 퀴즈 관리자 — 모의고사 문항 탭(문항 목록·순서, 문항 편집기, 이미지·소리 올리기).
 import { useState } from "react";
-import { ArrowDown, ArrowUp, ImagePlus, Plus, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, ImagePlus, Music, Plus, Trash2 } from "lucide-react";
 import { Card, EmptyState } from "../../components/Card";
 import { confirmDialog, toast } from "../../lib/dialog";
 import { maybeCompressImage } from "../../lib/notices";
@@ -13,6 +13,38 @@ async function uploadImage(file: File): Promise<string> {
   const f = await maybeCompressImage(file);
   const { path, token, publicUrl } = await adminCall<{ path: string; token: string; publicUrl: string }>({ action: "upload-url", fileName: f.name, contentType: f.type });
   const { error } = await supabase.storage.from("quiz-images").uploadToSignedUrl(path, token, f, { contentType: f.type });
+  if (error) throw new Error("upload_failed");
+  return publicUrl;
+}
+
+// 듣기 문제 소리 파일 — 15MB까지. 윈도우 브라우저가 붙이는 이름(audio/x-m4a 등)은 서버가 받는 이름으로 맞춰서 올림.
+const AUDIO_ACCEPT = ".mp3,.m4a,.wav,.ogg,.webm,.aac,audio/*";
+const AUDIO_MAX = 15 * 1024 * 1024;
+class AudioFileError extends Error {} // 올리기 전에 걸러낸 이유(그대로 안내)
+const AUDIO_TYPES: Record<string, string> = {
+  mp3: "audio/mpeg",
+  m4a: "audio/mp4",
+  mp4: "audio/mp4",
+  wav: "audio/wav",
+  ogg: "audio/ogg",
+  webm: "audio/webm",
+  aac: "audio/aac",
+};
+function audioType(file: File): string | null {
+  const byName = AUDIO_TYPES[file.name.split(".").pop()?.toLowerCase() ?? ""];
+  const t = file.type.toLowerCase();
+  if (t === "audio/mpeg" || t === "audio/mp3") return "audio/mpeg";
+  if (t === "audio/mp4" || t === "audio/x-m4a" || t === "audio/m4a") return "audio/mp4";
+  if (t === "audio/wav" || t === "audio/x-wav" || t === "audio/wave") return "audio/wav";
+  if (t === "audio/ogg" || t === "audio/webm" || t === "audio/aac") return t;
+  return byName ?? null;
+}
+async function uploadAudio(file: File): Promise<string> {
+  const type = audioType(file);
+  if (!type) throw new AudioFileError("mp3·m4a·wav·ogg 파일만 올릴 수 있어요.");
+  if (file.size > AUDIO_MAX) throw new AudioFileError("소리 파일은 15MB까지 올릴 수 있어요. 필요한 부분만 잘라서 올려 주세요.");
+  const { path, token, publicUrl } = await adminCall<{ path: string; token: string; publicUrl: string }>({ action: "upload-url", fileName: file.name, contentType: type });
+  const { error } = await supabase.storage.from("quiz-audio").uploadToSignedUrl(path, token, file, { contentType: type });
   if (error) throw new Error("upload_failed");
   return publicUrl;
 }
@@ -118,6 +150,7 @@ function QuestionEditor({
   const [qtype, setQtype] = useState<QType>(question?.qtype ?? "choice");
   const [prompt, setPrompt] = useState(question?.prompt ?? "");
   const [imageUrl, setImageUrl] = useState<string | null>(question?.image_url ?? null);
+  const [audioUrl, setAudioUrl] = useState<string | null>(question?.audio_url ?? null);
   const [texts, setTexts] = useState<string[]>(question?.qtype === "choice" ? question.choices : ["", "", "", ""]);
   const [imgs, setImgs] = useState<string[]>(question?.qtype === "image" ? question.choices : ["", "", "", ""]);
   const [answer, setAnswer] = useState(question?.answer ?? "");
@@ -145,10 +178,29 @@ function QuestionEditor({
     input.click();
   }
 
+  function pickAudio() {
+    const input = document.createElement("input");
+    input.type = "file";
+    input.accept = AUDIO_ACCEPT;
+    input.onchange = async () => {
+      const f = input.files?.[0];
+      if (!f) return;
+      setUploading(true);
+      try {
+        setAudioUrl(await uploadAudio(f));
+      } catch (e) {
+        toast(e instanceof AudioFileError ? e.message : errMsg(e, "소리 파일을 올리지 못했어요."), "error");
+      } finally {
+        setUploading(false);
+      }
+    };
+    input.click();
+  }
+
   async function save() {
     const choices = qtype === "choice" ? texts : qtype === "image" ? imgs : [];
     const r = await act<{ id: number }>(
-      { action: "save-question", quizId: quiz.id, question: { id: question?.id, qtype, prompt, imageUrl, choices, answer } },
+      { action: "save-question", quizId: quiz.id, question: { id: question?.id, qtype, prompt, imageUrl, audioUrl, choices, answer } },
       isNew ? `${number}번 문항을 추가했어요. 이어서 ${number + 1}번을 적어요.` : "수정했어요.",
     );
     if (r) onSaved(r.id, isNew);
@@ -194,6 +246,18 @@ function QuestionEditor({
               그림 빼기
             </button>
           )}
+        </div>
+        <div className={styles.actions}>
+          {audioUrl && <audio className={styles.qAudio} src={audioUrl} controls preload="metadata" />}
+          <button type="button" className="btn btn-sm" disabled={uploading} onClick={pickAudio}>
+            <Music size={16} aria-hidden="true" /> {audioUrl ? "듣기 파일 바꾸기" : "듣기 파일 넣기(선택)"}
+          </button>
+          {audioUrl && (
+            <button type="button" className="btn btn-sm btn-ghost" onClick={() => setAudioUrl(null)}>
+              소리 빼기
+            </button>
+          )}
+          {!audioUrl && <span className={`muted ${styles.fs12}`}>mp3·m4a·wav · 15MB까지</span>}
         </div>
 
         {qtype === "choice" && (
