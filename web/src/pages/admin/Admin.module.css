@@ -463,24 +463,180 @@
 /* ── 방송 코드 ── */
 .codeForm {
   display: grid;
-  grid-template-columns: 1.2fr 1.4fr 1fr 1fr auto;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr);
   align-items: end;
-  gap: 10px;
+  gap: 16px 12px;
 }
 .codeForm .inline .input {
   min-width: 0;
 }
-.inlineCheck {
-  display: inline-flex;
-  align-items: center;
+/* 지급 방식(고정·랜덤·카드 뽑기) — 입력칸과 같은 높이의 탭 */
+.paySeg {
+  display: flex;
   gap: 4px;
-  margin-left: 10px;
+  height: 44px;
+  padding: 4px;
+  border: 1px solid var(--c-border);
+  border-radius: var(--r-md);
+  background: var(--c-surface-2);
+}
+.paySeg button {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--c-text-3);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
+}
+.paySeg button:hover {
+  color: var(--c-text);
+}
+.paySeg button.on {
+  background: var(--c-accent-soft);
+  color: var(--c-accent);
+}
+/* 포인트 입력 줄 — 고정/랜덤은 한 칸, 카드 뽑기는 카드 목록 */
+.payRow {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+}
+.payRow > :global(.field) {
+  flex: 0 1 320px;
+  min-width: 0;
+}
+.payRow .submit {
+  margin-left: auto;
+}
+.cardsBox {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.cardsHead {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.cardsHead .hint {
+  font-size: 12.5px;
   font-weight: 500;
-  color: var(--c-text-2);
+  color: var(--c-text-4);
+}
+.cardGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 8px;
+}
+.cardSlot {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 44px;
+  padding: 0 4px 0 12px;
+  border: 1px solid var(--c-border);
+  border-radius: var(--r-md);
+  background: var(--c-surface-2);
+  transition: border-color var(--dur) var(--ease-out), box-shadow var(--dur) var(--ease-out);
+}
+.cardSlot:focus-within {
+  border-color: var(--c-accent);
+  box-shadow: 0 0 0 3px var(--c-accent-soft);
+}
+.cardIdx {
+  min-width: 14px;
+  font-family: var(--font-num);
+  font-size: 12px;
+  color: var(--c-text-4);
+}
+.cardSlot input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  border: 0;
+  background: transparent;
+  color: var(--c-text);
+  font-family: var(--font-num);
+  font-size: 15px;
+  font-weight: 600;
+  outline: none;
+}
+.cardSlot input::-webkit-outer-spin-button,
+.cardSlot input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+.cardSlot input[type="number"] {
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+.cardSlot.zero input {
+  color: var(--c-text-3);
+}
+.cardUnit {
+  font-size: 12px;
+  color: var(--c-text-3);
+}
+.cardDel {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--c-text-4);
   cursor: pointer;
 }
-.inlineCheck input {
-  accent-color: var(--c-accent);
+.cardDel:hover {
+  background: var(--c-hover);
+  color: var(--c-red-text);
+}
+.cardDel:disabled {
+  visibility: hidden;
+}
+.addCard {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 44px;
+  border: 1px dashed var(--c-border-strong);
+  border-radius: var(--r-md);
+  background: transparent;
+  color: var(--c-accent);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.addCard:hover {
+  border-color: var(--c-accent);
+  background: var(--c-accent-soft);
+}
+.formFoot {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.odds {
+  font-size: 13px;
+  color: var(--c-text-3);
+}
+.odds b {
+  color: var(--c-text-2);
+  font-weight: 700;
 }
 .overlayRow {
   display: flex;
@@ -663,9 +819,6 @@
   .codeForm {
     grid-template-columns: 1fr 1fr;
   }
-  .codeForm > button {
-    grid-column: 1 / -1;
-  }
 }
 @media (max-width: 720px) {
   .tiles,
@@ -727,6 +880,28 @@
   }
   .codeForm {
     grid-template-columns: 1fr;
+  }
+  .payRow {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .payRow > :global(.field) {
+    flex-basis: auto;
+  }
+  .payRow .submit,
+  .formFoot .submit {
+    margin-left: 0;
+    width: 100%;
+  }
+  .formFoot {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .cardGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .addCard {
+    grid-column: 1 / -1;
   }
   .activeCode {
     flex-direction: column;

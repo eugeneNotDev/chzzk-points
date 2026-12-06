@@ -1,6 +1,6 @@
 // 출석체크 + 방송 코드.
 //  - 출석: 방송 1번에 1번(방송 시작일 기준). 1회 100P, 10번째마다 +100P, 100번째마다 +1,000P — 금액은 서버가 내려줌.
-//  - 방송 코드: 방송에서 알려준 코드를 정해진 시간 안에 입력하면 포인트.
+//  - 방송 코드: 방송에서 알려준 코드를 정해진 시간 안에 입력하면 포인트. 카드 뽑기 코드면 카드 고르는 팝업이 뜸(CardPickModal).
 import { SkelInline } from "../../components/Skeleton";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -14,6 +14,7 @@ import { fmt, WEEK_KO } from "../../lib/format";
 import { supabase } from "../../lib/supabase";
 import { fireConfetti } from "../../lib/confetti";
 import { StreakFlame } from "./StreakFlame";
+import { CardPickModal, type PendingCard } from "./CardPickModal";
 import styles from "./Attendance.module.css";
 
 type MonthData = {
@@ -332,10 +333,25 @@ function CodeCard() {
   const qc = useQueryClient();
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
-  const [result, setResult] = useState<{ ok: boolean; text: string; points?: number } | null>(null);
+  const [result, setResult] = useState<{ ok: boolean; text: string; points?: number; neutral?: boolean; waiting?: boolean } | null>(null);
+  const [cardPick, setCardPick] = useState<PendingCard | null>(null);
 
   useEffect(() => {
-    if (!isLoggedIn) setResult(null);
+    if (!isLoggedIn) {
+      setResult(null);
+      setCardPick(null);
+      return;
+    }
+    // 입력만 하고 안 고른 카드가 있으면 다시 띄움
+    let alive = true;
+    apiFetch<{ pending: PendingCard | null }>(API.streamCode, { body: { action: "pending" } })
+      .then((r) => {
+        if (alive && r.pending) setCardPick(r.pending);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
   }, [isLoggedIn]);
 
   async function submit(e: React.FormEvent) {
@@ -345,10 +361,16 @@ function CodeCard() {
     setBusy(true);
     setResult(null);
     try {
-      const data = await apiFetch<{ points?: number; rank: number; maxUses: number | null; balance: number }>(API.streamCode, {
-        body: { code: c },
-      });
+      const data = await apiFetch<{ points?: number; rank: number; maxUses: number | null; balance: number; card?: boolean; codeId?: number; code?: string; cardCount?: number }>(
+        API.streamCode,
+        { body: { code: c } },
+      );
       setCode("");
+      if (data.card && data.codeId && data.cardCount) {
+        setResult({ ok: true, neutral: true, waiting: true, text: "카드 뽑기 코드예요! 카드를 한 장 골라주세요." });
+        setCardPick({ codeId: data.codeId, code: data.code ?? c.toUpperCase(), cardCount: data.cardCount });
+        return;
+      }
       // 포인트가 없는 응답(예전 이스터에그 코드 등)은 새 사이트에선 없는 코드로 취급
       if (data.points == null) {
         setResult({ ok: false, text: CODE_ERRORS.invalid_code });
@@ -392,11 +414,23 @@ function CodeCard() {
         <LoginNeeded>로그인하면 방송 코드를 입력할 수 있어요.</LoginNeeded>
       )}
       {result && (
-        <div className={`${styles.codeResult} ${result.ok ? styles.codeOk : styles.codeErr}`} role="status">
+        <div className={`${styles.codeResult} ${result.neutral ? styles.codeNeutral : result.ok ? styles.codeOk : styles.codeErr}`} role="status">
           {result.points != null && <b className="num">+{fmt(result.points)}P</b>}
           <span>{result.text}</span>
         </div>
       )}
+      <CardPickModal
+        pending={cardPick}
+        onClose={() => {
+          setCardPick(null);
+          // 안 고르고 닫았으면 나중에 다시 고를 수 있다고 알려줌
+          setResult((r) => (r?.waiting ? { ok: true, neutral: true, text: "카드는 이 페이지에 다시 들어오면 고를 수 있어요." } : r));
+        }}
+        onPicked={(points) => {
+          setResult(points > 0 ? { ok: true, points, text: "카드 뽑기 당첨!" } : { ok: true, neutral: true, text: "꽝이에요. 다음 코드를 노려보세요." });
+          if (points > 0) qc.invalidateQueries({ queryKey: ["me"] });
+        }}
+      />
 
     </Card>
   );

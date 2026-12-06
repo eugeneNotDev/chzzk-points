@@ -167,7 +167,7 @@
       const c = activeCode;
       document.getElementById("code-text").textContent = c.code;
       const fmt = (n) => Number(n).toLocaleString("ko-KR");
-      document.getElementById("code-points").textContent = c.pointsMax ? `${fmt(c.points)}~${fmt(c.pointsMax)}P 랜덤` : `+${fmt(c.points)}P`;
+      document.getElementById("code-points").textContent = c.cards ? `카드 뽑기 ${c.cards.length}장` : c.pointsMax ? `${fmt(c.points)}~${fmt(c.pointsMax)}P 랜덤` : `+${fmt(c.points)}P`;
       document.getElementById("code-uses").innerHTML = c.maxUses != null
         ? `선착순 <b>${(c.maxUses - c.usedCount).toLocaleString("ko-KR")}</b>/${c.maxUses.toLocaleString("ko-KR")}명 남음`
         : "";

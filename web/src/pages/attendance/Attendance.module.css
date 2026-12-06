@@ -327,6 +327,10 @@
 .codeOk span {
   color: var(--c-text);
 }
+.codeNeutral {
+  background: var(--c-surface-3);
+  color: var(--c-text-2);
+}
 .codeErr {
   background: color-mix(in srgb, var(--c-danger) 12%, transparent);
   color: var(--c-red-text);

@@ -1,4 +1,4 @@
-// 방송 코드(0047_stream_codes.sql, 0051_stream_code_options.sql) 공용 코드 — stream-code(시청자 입력/오버레이)와 admin-stream-codes(관리자)가 같이 씀.
+// 방송 코드(0047_stream_codes.sql, 0051_stream_code_options.sql, 0118_stream_code_cards.sql) 공용 코드 — stream-code(시청자 입력/오버레이)와 admin-stream-codes(관리자)가 같이 씀.
 //
 // 오버레이(overlay.html?key=...)는 코드가 생기거나 바뀔 때 Realtime broadcast로 알림을 받음.
 // 채널 이름에 오버레이 키(app_secrets.overlay_key)가 들어가서, 키를 모르면 구독할 채널 이름 자체를 모름
@@ -12,6 +12,7 @@ export interface StreamCodeRow {
   code: string;
   points: number;
   points_max: number | null;   // 랜덤 코드면 최대 포인트(받는 사람마다 points~points_max 사이에서 뽑음)
+  cards: number[] | null;      // 카드 뽑기 코드면 카드별 포인트(0 = 꽝). 받는 사람마다 순서를 섞어서 한 장 고름
   max_uses: number | null;
   used_count: number;
   created_at: string;
@@ -30,6 +31,7 @@ export function toStreamCode(r: StreamCodeRow) {
     code: r.code,
     points: r.points,
     pointsMax: r.points_max ?? null,
+    cards: r.cards ?? null,
     maxUses: r.max_uses,
     usedCount: r.used_count,
     createdAt: r.created_at,
@@ -49,7 +51,7 @@ export function isActive(r: StreamCodeRow): boolean {
 export async function getActiveCode(admin: Admin): Promise<StreamCodeRow | null> {
   const { data, error } = await admin
     .from("stream_codes")
-    .select("id, code, points, points_max, max_uses, used_count, created_at, expires_at, ended_at")
+    .select("id, code, points, points_max, cards, max_uses, used_count, created_at, expires_at, ended_at")
     .is("ended_at", null)
     .gt("expires_at", new Date().toISOString())
     .order("created_at", { ascending: false })

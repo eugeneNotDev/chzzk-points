@@ -1,8 +1,8 @@
-// 방송 코드 — 만들기(고정/랜덤 포인트, 선착순, 지속 시간) · 진행 중인 코드(남은 시간·받은 인원, 지금 종료) · 지난 코드.
+// 방송 코드 — 만들기(고정/랜덤/카드 뽑기, 선착순, 지속 시간) · 진행 중인 코드(남은 시간·받은 인원, 지금 종료) · 지난 코드.
 // 남은 시간은 서버 시각 기준. 진행 중이면 10초마다 받은 인원을 새로 불러옴.
 import { useEffect, useState, type FormEvent } from "react";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Copy, Timer } from "lucide-react";
+import { Copy, Plus, Timer, X } from "lucide-react";
 import { Card, EmptyState } from "../../components/Card";
 import { Pagination } from "../../components/Pagination";
 import { ApiError, apiFetch } from "../../lib/auth";
@@ -11,7 +11,7 @@ import { fmtDateTime, num } from "../../lib/admin";
 import styles from "./Admin.module.css";
 import { alertDialog, confirmDialog, copyDialog } from "../../lib/dialog";
 
-type Code = { id: number; code: string; points: number; pointsMax: number | null; maxUses: number | null; usedCount: number; expiresAt: string | null; endedAt: string | null; createdAt: string };
+type Code = { id: number; code: string; points: number; pointsMax: number | null; cards: number[] | null; maxUses: number | null; usedCount: number; expiresAt: string | null; endedAt: string | null; createdAt: string };
 type CodesData = { active: Code | null; past: Code[]; page: number; totalPages: number; overlayUrl: string | null; serverNow: string };
 
 const ERR: Record<string, string> = {
@@ -20,8 +20,17 @@ const ERR: Record<string, string> = {
   invalid_max_uses: "선착순 인원은 1명 이상이거나 비워두세요.",
   invalid_minutes: "지속 시간은 1분 이상이거나 비워두세요(비우면 무제한).",
   invalid_points_max: "랜덤 최대 포인트는 최소보다 커야 해요.",
+  invalid_cards: "카드는 2~10장, 포인트는 0 이상이고 한 장은 1P 이상이어야 해요.",
 };
-const pointsLabel = (c: Code) => (c.pointsMax ? `${num(c.points)}~${num(c.pointsMax)}P 랜덤` : `+${num(c.points)}P`);
+type PayMode = "fixed" | "random" | "cards";
+const PAY_MODES: [PayMode, string][] = [
+  ["fixed", "고정"],
+  ["random", "랜덤"],
+  ["cards", "카드 뽑기"],
+];
+const MAX_CARDS = 10;
+const pointsLabel = (c: Code) =>
+  c.cards ? `카드 ${c.cards.length}장 (${c.cards.map(num).join(" / ")}P)` : c.pointsMax ? `${num(c.points)}~${num(c.pointsMax)}P 랜덤` : `+${num(c.points)}P`;
 const mmss = (ms: number) => {
   const s = Math.max(0, Math.ceil(ms / 1000));
   return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
@@ -58,8 +67,15 @@ export function CodesTab() {
 
   const [code, setCode] = useState("");
   const [points, setPoints] = useState("100");
-  const [random, setRandom] = useState(false);
+  const [mode, setMode] = useState<PayMode>("fixed");
+  const random = mode === "random";
   const [pointsMax, setPointsMax] = useState("500");
+  const [cards, setCards] = useState<string[]>(["500", "0"]);
+  const cardNums = cards.map((c) => Number(c));
+  const cardsValid = cardNums.every((n) => Number.isInteger(n) && n >= 0 && n <= 1_000_000) && cardNums.some((n) => n > 0) && cards.every((c) => c.trim() !== "");
+  const zeroCount = cardNums.filter((n) => n === 0).length;
+  const avg = cardsValid ? Math.round(cardNums.reduce((a, b) => a + b, 0) / cardNums.length) : 0;
+  const setCard = (i: number, v: string) => setCards((cs) => cs.map((c, j) => (j === i ? v : c)));
   const [maxUses, setMaxUses] = useState("");
   const [minutes, setMinutes] = useState("10");
   const [msg, setMsg] = useState<{ text: string; ok?: boolean } | null>(null);
@@ -69,7 +85,7 @@ export function CodesTab() {
   const create = async (e: FormEvent) => {
     e.preventDefault();
     setMsg(null);
-    if (!isPosInt(points)) return setMsg({ text: ERR.invalid_points });
+    if (mode === "cards" ? !cardsValid : !isPosInt(points)) return setMsg({ text: mode === "cards" ? ERR.invalid_cards : ERR.invalid_points });
     if (maxUses.trim() && !isPosInt(maxUses)) return setMsg({ text: ERR.invalid_max_uses });
     if (minutes.trim() && !isPosInt(minutes)) return setMsg({ text: ERR.invalid_minutes });
     if (random && (!isPosInt(pointsMax) || Number(pointsMax) <= Number(points))) return setMsg({ text: ERR.invalid_points_max });
@@ -80,8 +96,9 @@ export function CodesTab() {
         body: {
           action: "create",
           code: code.trim(),
-          points: Number(points),
+          points: mode === "cards" ? 1 : Number(points),
           pointsMax: random ? Number(pointsMax) : null,
+          cards: mode === "cards" ? cardNums : null,
           maxUses: maxUses.trim() ? Number(maxUses) : null,
           minutes: minutes.trim() ? Number(minutes) : null,
         },
@@ -132,20 +149,13 @@ export function CodesTab() {
             <input className="input" maxLength={20} placeholder="비우면 자동 (예: K7Q2MX)" value={code} onChange={(e) => setCode(e.target.value)} />
           </label>
           <div className="field">
-            <span className="field-label">
-              포인트
-              <label className={styles.inlineCheck}>
-                <input type="checkbox" checked={random} onChange={(e) => setRandom(e.target.checked)} /> 랜덤
-              </label>
-            </span>
-            <div className={styles.inline}>
-              <input type="number" className="input" min={1} value={points} onChange={(e) => setPoints(e.target.value)} aria-label={random ? "최소 포인트" : "포인트"} />
-              {random && (
-                <>
-                  <span>~</span>
-                  <input type="number" className="input" min={1} value={pointsMax} onChange={(e) => setPointsMax(e.target.value)} aria-label="최대 포인트" />
-                </>
-              )}
+            <span className="field-label">지급 방식</span>
+            <div className={styles.paySeg} role="radiogroup" aria-label="지급 방식">
+              {PAY_MODES.map(([m, label]) => (
+                <button key={m} type="button" role="radio" aria-checked={mode === m} className={mode === m ? styles.on : ""} onClick={() => setMode(m)}>
+                  {label}
+                </button>
+              ))}
             </div>
           </div>
           <label className="field">
@@ -156,9 +166,74 @@ export function CodesTab() {
             <span className="field-label">지속 시간(분)</span>
             <input type="number" className="input" min={1} placeholder="비우면 무제한" value={minutes} onChange={(e) => setMinutes(e.target.value)} />
           </label>
-          <button type="submit" className="btn btn-primary" disabled={busy}>
-            코드 만들기
-          </button>
+
+          {mode === "cards" ? (
+            <>
+              <div className={styles.cardsBox}>
+                <div className={styles.cardsHead}>
+                  <span className="field-label">
+                    카드 {cards.length}/{MAX_CARDS}장
+                  </span>
+                  <span className={styles.hint}>0은 꽝 · 카드 순서는 시청자마다 섞여요</span>
+                </div>
+                <div className={styles.cardGrid}>
+                  {cards.map((c, i) => (
+                    <div key={i} className={`${styles.cardSlot} ${c.trim() !== "" && Number(c) === 0 ? styles.zero : ""}`}>
+                      <span className={styles.cardIdx}>{i + 1}</span>
+                      <input type="number" min={0} inputMode="numeric" value={c} onChange={(e) => setCard(i, e.target.value)} aria-label={`${i + 1}번 카드 포인트`} />
+                      <span className={styles.cardUnit}>P</span>
+                      <button
+                        type="button"
+                        className={styles.cardDel}
+                        disabled={cards.length <= 2}
+                        onClick={() => setCards((cs) => cs.filter((_, j) => j !== i))}
+                        aria-label={`${i + 1}번 카드 삭제`}
+                      >
+                        <X size={15} aria-hidden="true" />
+                      </button>
+                    </div>
+                  ))}
+                  {cards.length < MAX_CARDS && (
+                    <button type="button" className={styles.addCard} onClick={() => setCards((cs) => [...cs, "0"])}>
+                      <Plus size={15} aria-hidden="true" /> 카드 추가
+                    </button>
+                  )}
+                </div>
+              </div>
+              <div className={styles.formFoot}>
+                <span className={styles.odds}>
+                  {cardsValid ? (
+                    <>
+                      꽝 확률 <b>{Math.round((zeroCount / cards.length) * 100)}%</b> · 평균 <b>{num(avg)}P</b>
+                    </>
+                  ) : (
+                    "포인트를 모두 채워주세요(한 장은 1P 이상)."
+                  )}
+                </span>
+                <button type="submit" className={`btn btn-primary ${styles.submit}`} disabled={busy}>
+                  코드 만들기
+                </button>
+              </div>
+            </>
+          ) : (
+            <div className={styles.payRow}>
+              <div className="field">
+                <span className="field-label">{random ? "포인트 (최소 ~ 최대)" : "포인트"}</span>
+                <div className={styles.inline}>
+                  <input type="number" className="input" min={1} value={points} onChange={(e) => setPoints(e.target.value)} aria-label={random ? "최소 포인트" : "포인트"} />
+                  {random && (
+                    <>
+                      <span>~</span>
+                      <input type="number" className="input" min={1} value={pointsMax} onChange={(e) => setPointsMax(e.target.value)} aria-label="최대 포인트" />
+                    </>
+                  )}
+                </div>
+              </div>
+              <button type="submit" className={`btn btn-primary ${styles.submit}`} disabled={busy}>
+                코드 만들기
+              </button>
+            </div>
+          )}
         </form>
         {msg && <p className={`status ${msg.ok ? "ok" : "error"}`}>{msg.text}</p>}
         {q.isError && <p className="status error">방송 코드를 불러오지 못했어요.</p>}
