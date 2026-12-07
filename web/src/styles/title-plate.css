@@ -1063,13 +1063,13 @@
   width: 36%;
   height: 100%;
 }
-.tp-radio .tp-glass {
+.tp-radio .tp-rglass {
   inset: 0;
   background: linear-gradient(180deg, transparent, rgba(255, 175, 90, 0.1) 60%, rgba(255, 175, 90, 0.16));
   -webkit-mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent);
   mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent);
 }
-.tp:not(.tp-card) .tp-radio .tp-glass {
+.tp:not(.tp-card) .tp-radio .tp-rglass {
   /* 다이얼 칸 안에서 가장자리로 갈수록 완전히 사라지게(가로 반지름 = 칸 폭 절반) — 불빛이 잘려 보이지 않게 */
   background: radial-gradient(50% 100% at 50% 100%, rgba(255, 175, 90, 0.2), rgba(255, 175, 90, 0.06) 60%, transparent 100%);
   -webkit-mask-image: none;
@@ -1131,8 +1131,9 @@
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='90' height='90'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.4' numOctaves='1'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
   mix-blend-mode: screen;
   animation: tp-r-static 10s linear infinite, tp-r-jit 0.18s steps(2) infinite;
-  -webkit-mask-image: linear-gradient(0deg, #000, transparent 70%);
-  mask-image: linear-gradient(0deg, #000, transparent 70%);
+  /* 잡음도 다이얼 칸 가운데 아래에서만 — 양옆·위로 갈수록 사라져서 네모 칸 모양이 드러나지 않게 */
+  -webkit-mask-image: radial-gradient(50% 100% at 50% 100%, #000 35%, transparent 100%);
+  mask-image: radial-gradient(50% 100% at 50% 100%, #000 35%, transparent 100%);
 }
 .tp-radio .tp-onair {
   right: 14px;

@@ -265,7 +265,7 @@ export function PlateRadio() {
       <span className="tp-rmoon" />
       <span className="tp-rcloud" />
       <span className="tp-dial">
-        <span className="tp-glass" />
+        <span className="tp-rglass" />
         <span className="tp-static" />
         <span className="tp-nums">
           {[88, 92, 96, 100, 104, 108].map((n) => (
