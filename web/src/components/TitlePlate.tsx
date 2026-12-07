@@ -375,10 +375,10 @@ export function PlateWard() {
         DAY 6
         <span className="tp-co">
           {" "}
-          · JUL 14, 1993 · 04<i>:</i>12
+          · 07.14 · 04<i>:</i>12
         </span>
       </span>
-      <span className="tp-lab">KNOX CO. · 응급실 · 당직 38시간째</span>
+      <span className="tp-lab">KNOX CO. · 당직 38시간째</span>
       <span className="tp-dim" />
       <span className="tp-grain" />
       <span className="tp-vig" />
