@@ -1642,31 +1642,31 @@
   animation: tp-l-msg 24s steps(1) infinite;
 }
 .tp:not(.tp-card) .tp-lock .tp-pill {
-  top: 2px;
+  top: 4px;
   animation-name: tp-l-pill-row;
 }
 .tp:not(.tp-card) .tp-lock .tp-pill {
-  gap: 4px;
-  padding: 0 7px 0 2px;
-  min-width: 30px;
-  max-width: 30px;
+  gap: 5px;
+  padding: 0 8px 0 2.5px;
+  min-width: 34px;
+  max-width: 34px;
 }
 .tp:not(.tp-card) .tp-lock .tp-pill i {
-  width: 10px;
-  height: 10px;
+  width: 11px;
+  height: 11px;
 }
 .tp:not(.tp-card) .tp-lock .tp-pill i::after {
-  left: 2.5px;
-  top: 3px;
-  width: 5px;
-  height: 4px;
+  left: 2.75px;
+  top: 3.25px;
+  width: 5.5px;
+  height: 4.2px;
 }
 .tp:not(.tp-card) .tp-lock .tp-pill b {
   font-size: 0;
-  line-height: 13px;
+  line-height: 16px;
 }
 .tp:not(.tp-card) .tp-lock .tp-pill b em {
-  font-size: 7.5px;
+  font-size: 8.5px;
   margin-left: 0;
   color: rgba(255, 255, 255, 0.9);
 }
@@ -1893,9 +1893,9 @@
   94%, 100% { max-width: 40px; height: 14px; }
 }
 @keyframes tp-l-pill-row {
-  0%, 52% { max-width: 30px; height: 10px; }
-  58%, 88% { max-width: 140px; height: 13px; }
-  94%, 100% { max-width: 30px; height: 10px; }
+  0%, 52% { max-width: 34px; height: 12px; }
+  58%, 88% { max-width: 160px; height: 16px; }
+  94%, 100% { max-width: 34px; height: 12px; }
 }
 @keyframes tp-l-pin {
   0%, 58% { opacity: 0; }
