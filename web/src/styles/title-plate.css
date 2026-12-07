@@ -1070,7 +1070,8 @@
   mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent);
 }
 .tp:not(.tp-card) .tp-radio .tp-glass {
-  background: radial-gradient(60% 90% at 50% 115%, rgba(255, 175, 90, 0.18), transparent 70%);
+  /* 다이얼 칸 안에서 가장자리로 갈수록 완전히 사라지게(가로 반지름 = 칸 폭 절반) — 불빛이 잘려 보이지 않게 */
+  background: radial-gradient(50% 100% at 50% 100%, rgba(255, 175, 90, 0.2), rgba(255, 175, 90, 0.06) 60%, transparent 100%);
   -webkit-mask-image: none;
   mask-image: none;
 }
