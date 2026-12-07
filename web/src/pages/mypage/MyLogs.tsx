@@ -49,7 +49,7 @@ export function PointsLog() {
               <span className={styles.logTime}>{fmtDateTime(e.createdAt)}</span>
             </div>
             <div className={styles.logAmt}>
-              <b className={`num ${e.amount > 0 ? styles.plus : styles.minus}`}>
+              <b className={`num ${e.amount > 0 ? styles.plus : e.amount === 0 ? styles.amtZero : styles.minus}`}>
                 {e.amount > 0 ? "+" : ""}
                 {fmt(e.amount)}P
               </b>

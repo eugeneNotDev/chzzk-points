@@ -26,7 +26,7 @@ export function LogRow({ e, onUndone, showName = true, balance }: { e: LogEntry;
         <span>{e.reason || ""}</span>
       </div>
       <span className={styles.amtCol}>
-        <span className={`${styles.amt} ${positive ? styles.plus : styles.minus} num`}>
+        <span className={`${styles.amt} ${positive ? styles.plus : e.amount === 0 ? styles.amtZero : styles.minus} num`}>
           {positive ? "+" : ""}
           {num(e.amount)}P
         </span>

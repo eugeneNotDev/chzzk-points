@@ -301,6 +301,10 @@
 .minus {
   color: var(--c-red-text);
 }
+/* 0P 기록(카드 뽑기 꽝) */
+.amtZero {
+  color: var(--c-text-3);
+}
 .time {
   color: var(--c-text-4);
   font-size: 12.5px;
