@@ -157,6 +157,25 @@
     repeating-linear-gradient(-62deg, transparent 0 4px, rgba(170, 190, 225, 0.08) 4px 6px),
     linear-gradient(90deg, #15110e, #0b0a09);
 }
+.bg_radio {
+  background:
+    radial-gradient(1px 1px at 20% 30%, #fff 99%, transparent),
+    radial-gradient(1px 1px at 60% 20%, #fff 99%, transparent),
+    radial-gradient(70% 60% at 50% 120%, rgba(255, 150, 60, 0.45), transparent 70%),
+    linear-gradient(180deg, #070a18, #06070d);
+}
+.bg_ward {
+  background:
+    radial-gradient(50% 90% at 50% -10%, rgba(170, 255, 228, 0.35), transparent 70%),
+    radial-gradient(14% 30% at 22% 60%, rgba(110, 18, 23, 0.8), transparent 70%),
+    linear-gradient(180deg, #0e1716, #060a0a);
+}
+.bg_lock {
+  background:
+    radial-gradient(40% 60% at 25% 70%, rgba(70, 105, 230, 0.8), transparent 70%),
+    radial-gradient(40% 60% at 75% 25%, rgba(140, 80, 220, 0.75), transparent 70%),
+    #0a0c18;
+}
 .iconBtn {
   gap: 6px;
 }

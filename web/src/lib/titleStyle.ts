@@ -17,11 +17,11 @@ export type TitleStyle = {
   star: boolean;
   bg: TitleBg | null;
 };
-export type TitleBg = "night" | "sky" | "vital" | "counsel";
+export type TitleBg = "night" | "sky" | "vital" | "counsel" | "radio" | "ward" | "lock";
 
 const DEFAULT_TITLE_COLOR = "#00e5a0";
 const DESIGNS = new Set(["basic", "shine", "glow", "glass"]);
-const BGS = new Set(["night", "sky", "vital", "counsel"]);
+const BGS = new Set(["night", "sky", "vital", "counsel", "radio", "ward", "lock"]);
 
 export function parseTitleStyle(value: unknown): TitleStyle {
   const fallback: TitleStyle = { color: DEFAULT_TITLE_COLOR, color2: null, mix: "grad", design: "basic", icon: null, star: false, bg: null };
@@ -173,4 +173,7 @@ export const TITLE_BACKGROUNDS = [
   { id: "sky", name: "무지개 하늘" },
   { id: "vital", name: "생체 모니터" },
   { id: "counsel", name: "상담실" },
+  { id: "radio", name: "심야 주파수" },
+  { id: "ward", name: "당직실" },
+  { id: "lock", name: "잠금 화면" },
 ] as const;

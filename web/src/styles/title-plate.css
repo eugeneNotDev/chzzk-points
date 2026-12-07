@@ -912,6 +912,978 @@
   }
 }
 
+/* ── 공통: 칭호 배경용 잔결(노이즈) + 가장자리 어둡게 ── */
+.tp-radio > *,
+.tp-ward > *,
+.tp-lock > * {
+  position: absolute;
+}
+.tp-sky .tp-grain {
+  inset: 0;
+  opacity: 0.07;
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+.tp-sky .tp-vig {
+  inset: 0;
+  background: radial-gradient(130% 170% at 50% 45%, transparent 50%, rgba(0, 0, 0, 0.55) 100%);
+}
+.tp-radio .tp-lab,
+.tp-ward .tp-lab {
+  left: 14px;
+  top: 11px;
+  font: 600 9px/1 ui-monospace, Consolas, monospace;
+  letter-spacing: 0.14em;
+  white-space: nowrap;
+}
+.tp:not(.tp-card) :is(.tp-ward .tp-lab, .tp-radio .tp-onair, .tp-radio .tp-co, .tp-ward .tp-co, .tp-radio .tp-nums) {
+  display: none;
+}
+
+/* ── 심야 주파수(radio, 현야기담) ──
+   심야 하늘(별·초승달·구름) 아래 라디오 다이얼. 바늘이 채널을 찾는 동안 잡음이 끼고 주파수 숫자가 바뀌다가
+   97.3에 맞으면 잡음이 걷히고 칭호 앞 전파 아이콘이 켜짐. */
+.tp-bg-radio,
+.tp-bg-ward,
+.tp-bg-lock {
+  --c-text: #f1f4f6;
+  --c-text-2: #aeb6be;
+  --c-text-3: #8a939c;
+  --c-text-4: #6e7781;
+  color: var(--c-text);
+  color-scheme: dark;
+}
+.tp.tp-bg-radio,
+.tp.tp-card.tp-bg-radio,
+.tp.tp-card.tp-bg-radio.tp-two {
+  background: radial-gradient(70% 55% at 50% 118%, rgba(255, 150, 60, 0.17), transparent 70%), linear-gradient(180deg, #070a18 0%, #0a0d1f 45%, #06070d 100%);
+}
+.tp.tp-bg-radio:not(.tp-card) {
+  background: radial-gradient(40% 120% at 66% 130%, rgba(255, 150, 60, 0.16), transparent 70%), linear-gradient(90deg, #090c1c, #05060c);
+}
+.tp.tp-basic.tp-bg-radio {
+  --bd: linear-gradient(180deg, rgba(240, 205, 150, 0.36), rgba(90, 95, 130, 0.16));
+}
+.tp-bg-radio .tp-tag .tp-tx {
+  font-family: "Noto Serif KR", "Nanum Myeongjo", serif;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-shadow: 0 0 12px rgba(255, 170, 80, 0.45);
+}
+.tp-bg-radio .tp-tag .tp-icon {
+  color: #ffb35c !important;
+}
+.tp-tag .tp-icon .tp-a1,
+.tp-tag .tp-icon .tp-a2 {
+  animation: tp-r-arc 10s linear infinite;
+}
+.tp-tag .tp-icon .tp-a2 {
+  animation-name: tp-r-arc2;
+}
+.tp-radio .tp-stars {
+  inset: 0;
+  background: radial-gradient(1px 1px at 8% 22%, rgba(230, 230, 255, 0.55) 99%, transparent), radial-gradient(1px 1px at 18% 58%, rgba(230, 230, 255, 0.35) 99%, transparent),
+    radial-gradient(1.2px 1.2px at 27% 14%, rgba(230, 230, 255, 0.5) 99%, transparent), radial-gradient(1px 1px at 37% 42%, rgba(230, 230, 255, 0.3) 99%, transparent),
+    radial-gradient(1px 1px at 46% 12%, rgba(230, 230, 255, 0.45) 99%, transparent), radial-gradient(1.3px 1.3px at 58% 30%, rgba(230, 230, 255, 0.4) 99%, transparent),
+    radial-gradient(1px 1px at 64% 9%, rgba(230, 230, 255, 0.5) 99%, transparent), radial-gradient(1px 1px at 86% 48%, rgba(230, 230, 255, 0.3) 99%, transparent),
+    radial-gradient(1px 1px at 93% 24%, rgba(230, 230, 255, 0.45) 99%, transparent), radial-gradient(1px 1px at 12% 80%, rgba(230, 230, 255, 0.2) 99%, transparent);
+  -webkit-mask-image: linear-gradient(180deg, #000 40%, transparent 80%);
+  mask-image: linear-gradient(180deg, #000 40%, transparent 80%);
+}
+.tp-radio .tp-tw {
+  left: var(--x);
+  top: var(--y);
+  width: 7px;
+  height: 7px;
+  margin: -3.5px;
+  opacity: 0;
+  animation: tp-r-tw var(--d) ease-in-out infinite;
+  animation-delay: var(--dl);
+  background: radial-gradient(circle, #fff 0 18%, transparent 22%), linear-gradient(90deg, transparent 46%, rgba(230, 230, 255, 0.8) 50%, transparent 54%),
+    linear-gradient(0deg, transparent 46%, rgba(230, 230, 255, 0.8) 50%, transparent 54%);
+}
+.tp-radio .tp-halo {
+  right: calc(24% - 30px);
+  top: -12px;
+  width: 80px;
+  height: 80px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(246, 236, 210, 0.12), transparent 65%);
+}
+.tp-radio .tp-rmoon {
+  right: 24%;
+  top: 18px;
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  box-shadow: -5px 2.5px 0 0 #f6ecd2;
+  transform: rotate(-22deg);
+  filter: drop-shadow(0 0 6px rgba(246, 236, 210, 0.45));
+}
+.tp:not(.tp-card) .tp-radio .tp-rmoon {
+  right: auto;
+  left: 58%;
+  top: 7px;
+  width: 10px;
+  height: 10px;
+  box-shadow: -3px 1.5px 0 0 #f6ecd2;
+}
+.tp:not(.tp-card) .tp-radio .tp-halo {
+  right: auto;
+  left: calc(58% - 18px);
+  top: -14px;
+  width: 50px;
+  height: 50px;
+}
+.tp-radio .tp-rcloud {
+  right: -40%;
+  top: 14px;
+  width: 120%;
+  height: 22px;
+  background: radial-gradient(40% 50% at 30% 50%, rgba(150, 160, 200, 0.16), transparent 70%), radial-gradient(30% 45% at 62% 55%, rgba(150, 160, 200, 0.12), transparent 70%);
+  filter: blur(4px);
+  animation: tp-r-cloud 34s linear infinite;
+}
+.tp:not(.tp-card) .tp-radio .tp-rcloud {
+  top: 3px;
+  height: 14px;
+}
+.tp-radio .tp-dial {
+  left: 10%;
+  right: 10%;
+  bottom: 0;
+  height: 34px;
+}
+.tp-radio .tp-dial > * {
+  position: absolute;
+}
+.tp:not(.tp-card) .tp-radio .tp-dial {
+  left: auto;
+  right: 78px;
+  width: 36%;
+  height: 100%;
+}
+.tp-radio .tp-glass {
+  inset: 0;
+  background: linear-gradient(180deg, transparent, rgba(255, 175, 90, 0.1) 60%, rgba(255, 175, 90, 0.16));
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent);
+}
+.tp:not(.tp-card) .tp-radio .tp-glass {
+  background: radial-gradient(60% 90% at 50% 115%, rgba(255, 175, 90, 0.18), transparent 70%);
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+.tp-radio .tp-ticks {
+  left: 0;
+  right: 0;
+  bottom: 6px;
+  width: 100%;
+  height: 12px;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 10%, #000 90%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 10%, #000 90%, transparent);
+}
+.tp:not(.tp-card) .tp-radio .tp-ticks {
+  bottom: 7px;
+  height: 9px;
+}
+.tp-radio .tp-ticks line {
+  stroke: rgba(255, 214, 160, 0.55);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+.tp-radio .tp-ticks line.mj {
+  stroke: rgba(255, 214, 160, 0.9);
+}
+.tp-radio .tp-nums {
+  left: 0;
+  right: 0;
+  bottom: 20px;
+  height: 9px;
+}
+.tp-radio .tp-nums i {
+  position: absolute;
+  transform: translateX(-50%);
+  font: 500 8px/1 "Noto Serif KR", serif;
+  font-style: normal;
+  color: rgba(255, 214, 160, 0.5);
+  letter-spacing: 0.04em;
+}
+.tp-radio .tp-ndl {
+  bottom: 3px;
+  height: 26px;
+  width: 2px;
+  margin-left: -1px;
+  border-radius: 1px;
+  background: linear-gradient(180deg, transparent, #ff6b3d 25%, #ff6b3d);
+  box-shadow: 0 0 8px 1px rgba(255, 107, 61, 0.7);
+  left: 46.5%;
+  animation: tp-r-tune 10s cubic-bezier(0.45, 0, 0.3, 1) infinite;
+}
+.tp:not(.tp-card) .tp-radio .tp-ndl {
+  bottom: 5px;
+  height: 18px;
+}
+.tp-radio .tp-static {
+  inset: 0;
+  opacity: 0;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='90' height='90'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.4' numOctaves='1'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  mix-blend-mode: screen;
+  animation: tp-r-static 10s linear infinite, tp-r-jit 0.18s steps(2) infinite;
+  -webkit-mask-image: linear-gradient(0deg, #000, transparent 70%);
+  mask-image: linear-gradient(0deg, #000, transparent 70%);
+}
+.tp-radio .tp-onair {
+  right: 14px;
+  top: 10px;
+  font: 700 9px/1 ui-monospace, Consolas, monospace;
+  letter-spacing: 0.16em;
+  color: rgba(255, 120, 95, 0.9);
+  text-shadow: 0 0 6px rgba(255, 77, 61, 0.7);
+  white-space: nowrap;
+}
+.tp-radio .tp-onair::before {
+  content: "";
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #ff4d3d;
+  box-shadow: 0 0 6px 1px #ff4d3d;
+  margin-right: 6px;
+  vertical-align: 1px;
+  animation: tp-r-air 2.4s ease-in-out infinite;
+}
+.tp-radio .tp-freq {
+  left: 14px;
+  top: 11px;
+  font: 600 9px/1 ui-monospace, Consolas, monospace;
+  letter-spacing: 0.08em;
+  color: rgba(255, 214, 160, 0.55);
+  white-space: nowrap;
+}
+.tp:not(.tp-card) .tp-radio .tp-freq {
+  left: auto;
+  right: 10px;
+  top: 6px;
+  font-size: 8.5px;
+}
+.tp-radio .tp-freq b {
+  font-weight: 600;
+}
+.tp-radio .tp-freq b::after {
+  content: "97.3";
+  animation: tp-r-num 10s steps(1) infinite;
+}
+
+/* ── 당직실(ward, 장의사) ──
+   새벽 응급실. 금속 갓 형광등 빛이 닿는 곳에만 낡은 타일 벽이 드러나고, 형광등이 깜빡이면 방 전체와 칭호까지 같이 어두워짐.
+   오른쪽 링거에선 약이 한 방울씩, 벽엔 미끄러진 핏자국 손바닥, 바닥엔 끌린 핏자국. */
+.tp.tp-bg-ward,
+.tp.tp-card.tp-bg-ward,
+.tp.tp-card.tp-bg-ward.tp-two {
+  background: radial-gradient(60% 120% at 50% -25%, rgba(170, 255, 228, 0.13), transparent 70%), radial-gradient(30% 60% at 12% 80%, rgba(0, 0, 0, 0.35), transparent 70%),
+    radial-gradient(25% 50% at 70% 95%, rgba(40, 25, 10, 0.35), transparent 70%), linear-gradient(180deg, #0e1716, #060a0a);
+}
+.tp.tp-basic.tp-bg-ward {
+  --bd: linear-gradient(180deg, rgba(180, 235, 218, 0.36), rgba(80, 105, 100, 0.16));
+}
+.tp-bg-ward .tp-tag .tp-tx {
+  letter-spacing: 0.06em;
+  background: linear-gradient(180deg, #ffffff, #cfe9e0);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 0 8px rgba(150, 255, 220, 0.28));
+}
+.tp-bg-ward .tp-tag .tp-icon {
+  color: #ff4f58 !important;
+  filter: drop-shadow(0 0 4px rgba(255, 79, 88, 0.6));
+}
+.tp-bg-ward .tp-tag,
+.tp-bg-ward .tp-stage-sub {
+  animation: tp-w-txt 11s steps(1) infinite;
+}
+.tp-ward .tp-tiles {
+  inset: 0;
+  background-image: linear-gradient(rgba(220, 255, 240, 0.07) 1px, transparent 1px), linear-gradient(90deg, rgba(220, 255, 240, 0.07) 1px, transparent 1px);
+  background-size: 15px 15px;
+  background-position: -1px -1px;
+  -webkit-mask-image: radial-gradient(52% 130% at 50% -10%, #000 25%, transparent 78%);
+  mask-image: radial-gradient(52% 130% at 50% -10%, #000 25%, transparent 78%);
+}
+.tp-card .tp-ward .tp-tiles {
+  background-size: 18px 18px;
+}
+.tp-ward .tp-band {
+  left: 0;
+  right: 0;
+  top: 64%;
+  height: 7px;
+  background: linear-gradient(180deg, rgba(120, 190, 170, 0.1), rgba(120, 190, 170, 0.05));
+  border-top: 1px solid rgba(160, 220, 200, 0.1);
+  border-bottom: 1px solid rgba(0, 0, 0, 0.35);
+  -webkit-mask-image: radial-gradient(60% 400% at 50% 0%, #000 20%, transparent 80%);
+  mask-image: radial-gradient(60% 400% at 50% 0%, #000 20%, transparent 80%);
+}
+.tp:not(.tp-card) .tp-ward .tp-band {
+  display: none;
+}
+.tp-ward .tp-cone {
+  inset: 0;
+  background: radial-gradient(34% 120% at 50% 0%, rgba(175, 255, 232, 0.15), rgba(175, 255, 232, 0.05) 55%, transparent 75%);
+  animation: tp-w-flick 11s steps(1) infinite;
+}
+.tp-ward .tp-fix {
+  left: 36%;
+  width: 28%;
+  top: 0;
+  height: 6px;
+  border-radius: 0 0 3px 3px;
+  background: linear-gradient(180deg, #5a6466, #2a3133);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.08) inset, 0 2px 4px rgba(0, 0, 0, 0.6);
+}
+.tp-card .tp-ward .tp-fix {
+  height: 8px;
+}
+.tp-ward .tp-fix::after {
+  content: "";
+  position: absolute;
+  left: 6%;
+  right: 6%;
+  bottom: -2px;
+  height: 3px;
+  border-radius: 2px;
+  background: #effff9;
+  box-shadow: 0 0 6px 1px rgba(170, 255, 230, 0.75), 0 2px 16px 4px rgba(150, 255, 220, 0.25);
+  animation: tp-w-flick 11s steps(1) infinite;
+}
+.tp-ward .tp-motes {
+  left: 34%;
+  width: 32%;
+  top: 0;
+  bottom: 0;
+  overflow: hidden;
+  -webkit-mask-image: radial-gradient(60% 100% at 50% 0%, #000 30%, transparent 85%);
+  mask-image: radial-gradient(60% 100% at 50% 0%, #000 30%, transparent 85%);
+}
+.tp-ward .tp-motes::before {
+  content: "";
+  position: absolute;
+  inset: -40px 0 0 0;
+  background-image: radial-gradient(1px 1px at 20% 30%, rgba(220, 255, 240, 0.8) 99%, transparent), radial-gradient(1px 1px at 60% 70%, rgba(220, 255, 240, 0.6) 99%, transparent),
+    radial-gradient(1.2px 1.2px at 80% 20%, rgba(220, 255, 240, 0.7) 99%, transparent), radial-gradient(1px 1px at 40% 85%, rgba(220, 255, 240, 0.5) 99%, transparent);
+  background-size: 90px 50px;
+  animation: tp-w-motes 16s linear infinite;
+}
+.tp-ward .tp-smear {
+  left: 18%;
+  bottom: 24px;
+  width: 56%;
+  height: 18px;
+  opacity: 0.7;
+}
+.tp:not(.tp-card) .tp-ward .tp-smear {
+  left: 6%;
+  width: 58%;
+  bottom: 0;
+  height: 13px;
+  opacity: 0.75;
+}
+.tp-ward .tp-smear svg {
+  width: 100%;
+  height: 100%;
+  fill: #6a1217;
+  filter: blur(0.3px);
+}
+.tp-ward .tp-hand {
+  left: 7%;
+  top: 18px;
+  width: 46px;
+  height: 84px;
+  opacity: 0.42;
+}
+.tp:not(.tp-card) .tp-ward .tp-hand {
+  left: 44%;
+  top: 1px;
+  width: 24px;
+  height: 44px;
+  opacity: 0.4;
+}
+.tp-ward .tp-hand svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.tp-ward .tp-hand .h {
+  fill: #6e1217;
+}
+.tp-ward .tp-iv,
+.tp-ward .tp-ivsh {
+  right: 26px;
+  top: 0;
+  height: 100%;
+  width: auto;
+  aspect-ratio: 40 / 112;
+  overflow: visible;
+}
+.tp-ward .tp-ivsh {
+  right: 20px;
+  top: 6px;
+  opacity: 0.35;
+  filter: blur(2px) brightness(0);
+  transform: skewX(-6deg);
+}
+.tp:not(.tp-card) .tp-ward .tp-iv {
+  right: 82px;
+}
+.tp:not(.tp-card) .tp-ward .tp-ivsh {
+  right: 76px;
+}
+.tp-ward .tp-iv .pole {
+  fill: none;
+  stroke: rgba(200, 215, 212, 0.5);
+  stroke-width: 1.2;
+  vector-effect: non-scaling-stroke;
+}
+.tp-ward .tp-iv .bag {
+  fill: rgba(215, 245, 236, 0.07);
+  stroke: rgba(215, 245, 236, 0.5);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+.tp-ward .tp-iv .hl {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.35);
+  stroke-width: 1.2;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+.tp-ward .tp-iv .grad {
+  stroke: rgba(215, 245, 236, 0.45);
+  stroke-width: 0.8;
+  vector-effect: non-scaling-stroke;
+}
+.tp-ward .tp-iv .lbl {
+  fill: rgba(240, 236, 224, 0.82);
+}
+.tp-ward .tp-iv .lx {
+  fill: #d9363e;
+}
+.tp-ward .tp-iv .lt {
+  stroke: rgba(80, 80, 80, 0.55);
+  stroke-width: 0.6;
+}
+.tp-ward .tp-iv .port {
+  fill: rgba(215, 245, 236, 0.35);
+}
+.tp-ward .tp-iv .ch {
+  fill: rgba(215, 245, 236, 0.06);
+  stroke: rgba(215, 245, 236, 0.55);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+.tp-ward .tp-iv .pool {
+  fill: rgba(190, 240, 225, 0.32);
+}
+.tp-ward .tp-iv .drop {
+  fill: #e4fbf3;
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+  animation: tp-w-drop 2.4s cubic-bezier(0.5, 0, 1, 0.6) infinite;
+}
+.tp-ward .tp-iv .tubing {
+  fill: none;
+  stroke: rgba(215, 245, 236, 0.42);
+  stroke-width: 1.4;
+  vector-effect: non-scaling-stroke;
+}
+.tp-ward .tp-iv .tubing2 {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.12);
+  stroke-width: 0.6;
+  vector-effect: non-scaling-stroke;
+}
+.tp-ward .tp-iv .clamp {
+  fill: rgba(215, 240, 232, 0.16);
+  stroke: rgba(215, 245, 236, 0.5);
+  stroke-width: 0.8;
+  vector-effect: non-scaling-stroke;
+}
+.tp-ward .tp-iv .wheel {
+  fill: rgba(215, 245, 236, 0.4);
+}
+.tp-ward .tp-iv .tape {
+  fill: rgba(235, 225, 200, 0.55);
+}
+.tp-ward .tp-iv .bl {
+  fill: #7a1418;
+  opacity: 0.65;
+}
+.tp:not(.tp-card) .tp-ward .tp-iv :is(.lt, .grad) {
+  display: none;
+}
+.tp-ward .tp-clock {
+  right: 10px;
+  top: 6px;
+  font: 600 8.5px/1 ui-monospace, Consolas, monospace;
+  letter-spacing: 0.1em;
+  color: rgba(190, 240, 225, 0.5);
+  white-space: nowrap;
+}
+.tp-card .tp-ward .tp-clock {
+  right: auto;
+  left: 14px;
+  top: auto;
+  bottom: 11px;
+  font-size: 9px;
+}
+.tp-ward .tp-clock i {
+  font-style: normal;
+  animation: tp-blink 1s steps(1) infinite;
+}
+.tp-ward .tp-lab {
+  color: rgba(190, 240, 225, 0.4);
+}
+.tp-ward .tp-dim {
+  inset: 0;
+  background: #000;
+  opacity: 0;
+  animation: tp-w-dim 11s steps(1) infinite;
+}
+
+/* ── 잠금 화면(lock, 비서) ──
+   칸 전체가 휴대폰 잠금 화면. 배경화면 색이 천천히 흐르고, 위 가운데 알림 섬이 늘어나며 유진의 업무 지시를 보여줌.
+   시상대·상점 칸엔 알림이 겹겹이 쌓이고, 칭호 앞 빨간 안 읽음 배지 숫자가 계속 늘어남. */
+.tp.tp-bg-lock,
+.tp.tp-card.tp-bg-lock,
+.tp.tp-card.tp-bg-lock.tp-two {
+  background: #0a0c18;
+}
+.tp.tp-basic.tp-bg-lock {
+  --bd: linear-gradient(180deg, rgba(215, 220, 255, 0.42), rgba(100, 105, 150, 0.18));
+}
+.tp-bg-lock .tp-tag .tp-tx {
+  letter-spacing: 0.04em;
+  text-shadow: 0 1px 10px rgba(0, 0, 0, 0.4);
+}
+.tp-bg-lock .tp-tag .tp-tx::before {
+  content: "1";
+  display: inline-block;
+  min-width: 1.25em;
+  height: 1.25em;
+  padding: 0 0.32em;
+  margin-right: 0.45em;
+  border-radius: 0.7em;
+  background: linear-gradient(180deg, #ff5a52, #e0262c);
+  color: #fff;
+  -webkit-text-fill-color: #fff;
+  font: 800 0.62em/1.25em system-ui, sans-serif;
+  letter-spacing: 0;
+  text-align: center;
+  vertical-align: 0.28em;
+  box-shadow: 0 0 10px rgba(255, 60, 60, 0.5), 0 0 0 1.5px rgba(0, 0, 0, 0.25);
+  animation: tp-l-count 24s steps(1) infinite, tp-l-pop 3s ease-out infinite;
+}
+.tp-bg-lock .tp-stage-sub {
+  color: rgba(255, 255, 255, 0.7);
+}
+.tp-lock .tp-wall {
+  inset: -30%;
+  background: radial-gradient(28% 40% at 22% 70%, rgba(70, 105, 230, 0.55), transparent 70%), radial-gradient(26% 38% at 74% 24%, rgba(140, 80, 220, 0.5), transparent 70%),
+    radial-gradient(18% 26% at 58% 82%, rgba(220, 90, 150, 0.35), transparent 70%), radial-gradient(22% 30% at 40% 30%, rgba(60, 170, 220, 0.25), transparent 70%);
+  filter: blur(6px);
+  animation: tp-l-wall 18s ease-in-out infinite alternate;
+}
+.tp-lock .tp-shade {
+  inset: 0;
+  background: linear-gradient(180deg, rgba(5, 6, 14, 0.15), rgba(5, 6, 14, 0.45));
+}
+.tp-lock .tp-sb {
+  left: 16px;
+  right: 16px;
+  top: 9px;
+  height: 10px;
+  text-align: left;
+  font: 700 8.5px/10px system-ui, sans-serif;
+  color: rgba(255, 255, 255, 0.88);
+  letter-spacing: 0.02em;
+}
+.tp:not(.tp-card) .tp-lock .tp-sb {
+  left: auto;
+  right: 10px;
+  top: 5px;
+  width: 40px;
+}
+.tp:not(.tp-card) .tp-lock .tp-sb .t {
+  display: none;
+}
+.tp-lock .tp-sb .ic {
+  position: absolute;
+  right: 0;
+  top: 1px;
+  display: flex;
+  gap: 3px;
+  align-items: flex-end;
+}
+.tp-lock .tp-sb .sig {
+  display: flex;
+  gap: 1px;
+  align-items: flex-end;
+  height: 7px;
+}
+.tp-lock .tp-sb .sig i {
+  width: 1.6px;
+  background: #fff;
+  border-radius: 0.5px;
+}
+.tp-lock .tp-sb .bat {
+  width: 15px;
+  height: 7px;
+  border-radius: 2px;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.55);
+  position: relative;
+  margin-left: 2px;
+}
+.tp-lock .tp-sb .bat::before {
+  content: "";
+  position: absolute;
+  left: 1.5px;
+  top: 1.5px;
+  bottom: 1.5px;
+  width: 22%;
+  border-radius: 1px;
+  background: #ff4a3d;
+}
+.tp-lock .tp-sb .bat::after {
+  content: "";
+  position: absolute;
+  right: -2px;
+  top: 2.2px;
+  width: 1.2px;
+  height: 2.6px;
+  border-radius: 0 1px 1px 0;
+  background: rgba(255, 255, 255, 0.55);
+}
+.tp-lock .tp-pill {
+  left: 50%;
+  top: 7px;
+  height: 14px;
+  width: 40px;
+  margin-left: -20px;
+  border-radius: 8px;
+  background: #000;
+  box-shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+  z-index: 3;
+  text-align: left;
+  animation: tp-l-pill 6s cubic-bezier(0.3, 1.3, 0.5, 1) infinite;
+}
+.tp-lock .tp-pill i {
+  position: absolute;
+  left: 4px;
+  top: 3px;
+  width: 12px;
+  height: 12px;
+  border-radius: 4px;
+  background: linear-gradient(180deg, #6fa8ff, #3d6fe0);
+  opacity: 0;
+  animation: tp-l-pin 6s ease infinite;
+}
+.tp-lock .tp-pill i::after {
+  content: "";
+  position: absolute;
+  left: 3px;
+  top: 3.5px;
+  width: 6px;
+  height: 4.5px;
+  border-radius: 3px 3px 3px 1px;
+  background: #fff;
+}
+.tp-lock .tp-pill b {
+  position: absolute;
+  left: 21px;
+  top: 0;
+  white-space: nowrap;
+  font: 700 8px/18px system-ui, sans-serif;
+  color: #fff;
+  opacity: 0;
+  animation: tp-l-pin 6s ease infinite;
+}
+.tp-lock .tp-pill b em {
+  font-style: normal;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.7);
+  margin-left: 4px;
+}
+.tp-lock .tp-pill b em::after {
+  content: "클립 따주세요";
+  animation: tp-l-msg 24s steps(1) infinite;
+}
+.tp:not(.tp-card) .tp-lock .tp-pill {
+  top: 2px;
+  animation-name: tp-l-pill-row;
+}
+.tp:not(.tp-card) .tp-lock .tp-pill i {
+  left: 3px;
+  top: 1.5px;
+  width: 10px;
+  height: 10px;
+}
+.tp:not(.tp-card) .tp-lock .tp-pill i::after {
+  left: 2.5px;
+  top: 3px;
+  width: 5px;
+  height: 4px;
+}
+.tp:not(.tp-card) .tp-lock .tp-pill b {
+  left: 16px;
+  font-size: 0;
+  line-height: 13px;
+}
+.tp:not(.tp-card) .tp-lock .tp-pill b em {
+  font-size: 7.5px;
+  margin-left: 0;
+  color: rgba(255, 255, 255, 0.9);
+}
+.tp-lock .tp-stack {
+  right: 12px;
+  top: 28px;
+  width: 114px;
+  height: 44px;
+}
+.tp:not(.tp-card) .tp-lock .tp-stack,
+.tp:not(.tp-card) .tp-lock .tp-lk,
+.tp:not(.tp-card) .tp-lock .tp-home {
+  display: none;
+}
+.tp-lock .tp-toast {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 27px;
+  border-radius: 8px;
+  padding: 4px 6px 0 24px;
+  transform-origin: 50% 100%;
+  text-align: left;
+  overflow: hidden;
+  background: rgba(38, 42, 68, 0.86);
+  -webkit-backdrop-filter: blur(10px) saturate(1.5);
+  backdrop-filter: blur(10px) saturate(1.5);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16), 0 4px 12px rgba(0, 0, 0, 0.25);
+  opacity: 0;
+  animation: tp-l-toast 12s cubic-bezier(0.2, 0.8, 0.2, 1) infinite;
+  animation-delay: var(--dl);
+}
+.tp-lock .tp-toast::before {
+  content: "";
+  position: absolute;
+  left: 6px;
+  top: 7px;
+  width: 13px;
+  height: 13px;
+  border-radius: 4px;
+  background: linear-gradient(180deg, #6fa8ff, #3d6fe0);
+}
+.tp-lock .tp-toast::after {
+  content: "";
+  position: absolute;
+  left: 9px;
+  top: 10.5px;
+  width: 7px;
+  height: 5px;
+  border-radius: 3px 3px 3px 1px;
+  background: #fff;
+}
+.tp-lock .tp-toast b {
+  display: block;
+  font: 700 7.5px/1.15 system-ui, sans-serif;
+  color: #fff;
+}
+.tp-lock .tp-toast b em {
+  font-style: normal;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.55);
+  margin-left: 4px;
+}
+.tp-lock .tp-toast span {
+  display: block;
+  font: 500 7.5px/1.4 system-ui, sans-serif;
+  color: rgba(255, 255, 255, 0.85);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tp-lock .tp-lk {
+  bottom: 10px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.12);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14);
+  display: grid;
+  place-items: center;
+}
+.tp-lock .tp-lk svg {
+  width: 10px;
+  height: 10px;
+  fill: none;
+  stroke: #fff;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.85;
+}
+.tp-lock .tp-lk.l {
+  left: 14px;
+}
+.tp-lock .tp-lk.r {
+  right: 14px;
+}
+.tp-lock .tp-home {
+  left: 50%;
+  bottom: 5px;
+  width: 54px;
+  height: 3px;
+  margin-left: -27px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.55);
+}
+
+@keyframes tp-r-arc {
+  0%, 50% { opacity: 0.15; }
+  54%, 62% { opacity: 1; }
+  70% { opacity: 0.25; }
+  74%, 82% { opacity: 1; }
+  90%, 100% { opacity: 0.3; }
+}
+@keyframes tp-r-arc2 {
+  0%, 52% { opacity: 0.08; }
+  57%, 62% { opacity: 1; }
+  72% { opacity: 0.15; }
+  77%, 82% { opacity: 1; }
+  92%, 100% { opacity: 0.2; }
+}
+@keyframes tp-r-tw {
+  0%, 100% { opacity: 0; transform: scale(0.4); }
+  50% { opacity: 0.9; transform: scale(1); }
+}
+@keyframes tp-r-cloud {
+  from { transform: translateX(0); }
+  to { transform: translateX(-60%); }
+}
+@keyframes tp-r-tune {
+  0% { left: 46.5%; }
+  10% { left: 20%; }
+  18% { left: 24%; }
+  30% { left: 82%; }
+  40% { left: 76%; }
+  48%, 93% { left: 46.5%; }
+  95% { left: 47.1%; }
+  97% { left: 46.1%; }
+  100% { left: 46.5%; }
+}
+@keyframes tp-r-static {
+  0% { opacity: 0.05; }
+  4%, 44% { opacity: 0.16; }
+  50%, 100% { opacity: 0; }
+}
+@keyframes tp-r-jit {
+  50% { background-position: 37px 21px; }
+}
+@keyframes tp-r-air {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.3; }
+}
+@keyframes tp-r-num {
+  0% { content: "97.3"; }
+  3% { content: "95.1"; }
+  6% { content: "93.4"; }
+  10% { content: "92.0"; }
+  18% { content: "92.8"; }
+  22% { content: "96.6"; }
+  26% { content: "101.2"; }
+  30% { content: "104.4"; }
+  40% { content: "103.2"; }
+  44% { content: "99.0"; }
+  48%, 100% { content: "97.3"; }
+}
+@keyframes tp-w-flick {
+  0%, 74%, 75.6%, 77%, 100% { opacity: 1; }
+  74.6% { opacity: 0.08; }
+  76.3% { opacity: 0.3; }
+}
+@keyframes tp-w-dim {
+  0%, 74%, 75.6%, 77%, 100% { opacity: 0; }
+  74.6% { opacity: 0.55; }
+  76.3% { opacity: 0.35; }
+}
+@keyframes tp-w-txt {
+  0%, 74%, 75.6%, 77%, 100% { filter: none; }
+  74.6% { filter: brightness(0.45); }
+  76.3% { filter: brightness(0.7); }
+}
+@keyframes tp-w-motes {
+  from { background-position: 0 0; }
+  to { background-position: 14px 50px; }
+}
+@keyframes tp-w-drop {
+  0% { transform: translateY(0) scale(0.4); opacity: 0; }
+  30% { transform: translateY(0) scale(1); opacity: 1; }
+  58% { transform: translateY(8px) scale(1); opacity: 1; }
+  62%, 100% { transform: translateY(9px) scale(1.4, 0.3); opacity: 0; }
+}
+@keyframes tp-l-count {
+  0% { content: "1"; }
+  12.5% { content: "2"; }
+  25% { content: "3"; }
+  37.5% { content: "5"; }
+  50% { content: "9"; }
+  62.5% { content: "17"; }
+  75% { content: "48"; }
+  87.5% { content: "99+"; }
+}
+@keyframes tp-l-pop {
+  0% { transform: scale(1.35); }
+  12%, 100% { transform: scale(1); }
+}
+@keyframes tp-l-wall {
+  0% { transform: translate(0, 0) rotate(0); }
+  50% { transform: translate(4%, -3%) rotate(6deg); }
+  100% { transform: translate(-4%, 2%) rotate(-4deg); }
+}
+@keyframes tp-l-pill {
+  0%, 52% { width: 40px; margin-left: -20px; height: 14px; }
+  58%, 88% { width: 150px; margin-left: -75px; height: 18px; }
+  94%, 100% { width: 40px; margin-left: -20px; height: 14px; }
+}
+@keyframes tp-l-pill-row {
+  0%, 52% { width: 30px; margin-left: -15px; height: 10px; }
+  58%, 88% { width: 104px; margin-left: -52px; height: 13px; }
+  94%, 100% { width: 30px; margin-left: -15px; height: 10px; }
+}
+@keyframes tp-l-pin {
+  0%, 58% { opacity: 0; }
+  64%, 84% { opacity: 1; }
+  88%, 100% { opacity: 0; }
+}
+@keyframes tp-l-msg {
+  0% { content: "클립 따주세요"; }
+  25% { content: "이거 찾아주세요"; }
+  50% { content: "이거 기억해주세요"; }
+  75% { content: "메모해주세요"; }
+}
+@keyframes tp-l-toast {
+  0% { transform: translateY(-30px) scale(1); opacity: 0; z-index: 3; }
+  3%, 25% { transform: translateY(0) scale(1); opacity: 1; z-index: 3; }
+  28%, 50% { transform: translateY(7px) scale(0.93); opacity: 1; z-index: 2; filter: brightness(0.7); }
+  53%, 75% { transform: translateY(13px) scale(0.86); opacity: 1; z-index: 1; filter: brightness(0.45); }
+  79%, 100% { transform: translateY(17px) scale(0.8); opacity: 0; z-index: 0; filter: brightness(0.4); }
+}
+
 /* 칭호 효과는 꾸미기 상품이라 운영체제 "동작 줄이기"(애니메이션 끄기)와 상관없이 항상 움직임
    (global.css가 그 설정일 때 모든 애니메이션을 멈추는 걸 칭호만 되살림) */
 @media (prefers-reduced-motion: reduce) {
@@ -966,6 +1938,71 @@
   }
   .tp-counsel .tp-steam {
     animation-duration: 3.2s !important;
+    animation-iteration-count: infinite !important;
+  }
+  .tp-tag .tp-icon .tp-a1,
+  .tp-tag .tp-icon .tp-a2,
+  .tp-radio .tp-ndl,
+  .tp-radio .tp-freq b::after {
+    animation-duration: 10s !important;
+    animation-iteration-count: infinite !important;
+  }
+  .tp-radio .tp-static {
+    animation-duration: 10s, 0.18s !important;
+    animation-iteration-count: infinite !important;
+  }
+  .tp-radio .tp-tw {
+    animation-duration: var(--d) !important;
+    animation-iteration-count: infinite !important;
+  }
+  .tp-radio .tp-rcloud {
+    animation-duration: 34s !important;
+    animation-iteration-count: infinite !important;
+  }
+  .tp-radio .tp-onair::before {
+    animation-duration: 2.4s !important;
+    animation-iteration-count: infinite !important;
+  }
+  .tp-ward .tp-cone,
+  .tp-ward .tp-fix::after,
+  .tp-ward .tp-dim,
+  .tp-bg-ward .tp-tag,
+  .tp-bg-ward .tp-stage-sub {
+    animation-duration: 11s !important;
+    animation-iteration-count: infinite !important;
+  }
+  .tp-ward .tp-motes::before {
+    animation-duration: 16s !important;
+    animation-iteration-count: infinite !important;
+  }
+  .tp-ward .tp-iv .drop {
+    animation-duration: 2.4s !important;
+    animation-iteration-count: infinite !important;
+  }
+  .tp-ward .tp-clock i {
+    animation-duration: 1s !important;
+    animation-iteration-count: infinite !important;
+  }
+  .tp-bg-lock .tp-tag .tp-tx::before {
+    animation-duration: 24s, 3s !important;
+    animation-iteration-count: infinite !important;
+  }
+  .tp-lock .tp-wall {
+    animation-duration: 18s !important;
+    animation-iteration-count: infinite !important;
+  }
+  .tp-lock .tp-pill,
+  .tp-lock .tp-pill i,
+  .tp-lock .tp-pill b {
+    animation-duration: 6s !important;
+    animation-iteration-count: infinite !important;
+  }
+  .tp-lock .tp-pill b em::after {
+    animation-duration: 24s !important;
+    animation-iteration-count: infinite !important;
+  }
+  .tp-lock .tp-toast {
+    animation-duration: 12s !important;
     animation-iteration-count: infinite !important;
   }
 }

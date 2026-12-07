@@ -109,6 +109,9 @@ export function PlateBg({ bg }: { bg: TitlePlateT["bg"] | undefined }) {
   if (bg === "sky") return <PlateSky />;
   if (bg === "vital") return <PlateVital />;
   if (bg === "counsel") return <PlateCounsel />;
+  if (bg === "radio") return <PlateRadio />;
+  if (bg === "ward") return <PlateWard />;
+  if (bg === "lock") return <PlateLock />;
   return null;
 }
 
@@ -233,6 +236,208 @@ export function PlateCounsel() {
       </span>
       <span className="tp-lab">COUNSEL · ROOM 03</span>
       <span className="tp-sess">SESSION 17</span>
+    </span>
+  );
+}
+
+// 심야 주파수 배경(현야기담) — 별·초승달 밤하늘 아래 라디오 다이얼. 바늘이 채널을 찾다 97.3에 맞으면 잡음이 걷힘.
+const RADIO_TICKS = Array.from({ length: 41 }, (_, i) => {
+  const f = 88 + i * 0.5;
+  const x = (i * 5).toFixed(2);
+  const major = Number.isInteger(f) && f % 2 === 0;
+  const y1 = major ? 0 : Number.isInteger(f) ? 5 : 8;
+  return <line key={i} className={major ? "mj" : undefined} x1={x} x2={x} y1={y1} y2={12} />;
+});
+const RADIO_TW = [
+  [14, 30, 5.5, 1],
+  [33, 18, 7, 4],
+  [52, 40, 6, 2.5],
+  [88, 36, 8, 6],
+] as const;
+export function PlateRadio() {
+  return (
+    <span className="tp-sky tp-radio" aria-hidden="true">
+      <span className="tp-halo" />
+      <span className="tp-stars" />
+      {RADIO_TW.map(([x, y, d, dl], i) => (
+        <i key={i} className="tp-tw" style={{ "--x": `${x}%`, "--y": `${y}%`, "--d": `${d}s`, "--dl": `-${dl}s` } as CSSProperties} />
+      ))}
+      <span className="tp-rmoon" />
+      <span className="tp-rcloud" />
+      <span className="tp-dial">
+        <span className="tp-glass" />
+        <span className="tp-static" />
+        <span className="tp-nums">
+          {[88, 92, 96, 100, 104, 108].map((n) => (
+            <i key={n} style={{ left: `${((n - 88) / 20) * 100}%` }}>
+              {n}
+            </i>
+          ))}
+        </span>
+        <svg className="tp-ticks" viewBox="0 0 200 12" preserveAspectRatio="none">
+          {RADIO_TICKS}
+        </svg>
+        <span className="tp-ndl" />
+      </span>
+      <span className="tp-onair">ON AIR</span>
+      <span className="tp-freq">
+        FM <b /> MHz<span className="tp-co"> · AM 02:00</span>
+      </span>
+      <span className="tp-grain" />
+      <span className="tp-vig" />
+    </span>
+  );
+}
+
+// 당직실 배경(장의사) — 금속 갓 형광등 아래 낡은 타일 벽, 링거(한 방울씩), 미끄러진 핏자국 손바닥, 끌린 핏자국.
+// 형광등이 깜빡이면 방(.tp-dim)과 칭호 글자가 같이 어두워짐. 시상대·상점 칸에만 라벨·날짜.
+function WardIv({ className, uid }: { className: string; uid: string }) {
+  const liq = `wl${uid}`;
+  const clip = `wc${uid}`;
+  return (
+    <svg className={className} viewBox="0 0 40 112">
+      <defs>
+        <linearGradient id={liq} x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0" stopColor="rgba(190,240,225,.10)" />
+          <stop offset=".5" stopColor="rgba(200,245,232,.24)" />
+          <stop offset="1" stopColor="rgba(190,240,225,.10)" />
+        </linearGradient>
+        <clipPath id={clip}>
+          <path d="M9 9 Q20 5.5 31 9 L32 40 Q32 48 24 50 L16 50 Q8 48 8 40 Z" />
+        </clipPath>
+      </defs>
+      <path className="pole" d="M20 0 V4 M16 4 H24 M20 4 V7.5" />
+      <rect x="6" y="24" width="28" height="30" fill={`url(#${liq})`} clipPath={`url(#${clip})`} />
+      <path className="bag" d="M9 9 Q20 5.5 31 9 L32 40 Q32 48 24 50 L16 50 Q8 48 8 40 Z" />
+      <path className="hl" d="M11 13 Q10.5 26 11 40" />
+      <path className="grad" d="M27 16 H30 M28 22 H30 M27 28 H30 M28 34 H30 M27 40 H30" />
+      <rect className="lbl" x="12" y="13" width="12" height="9" rx="1" />
+      <path className="lx" d="M14.6 14.8 h1.4 v1.4 h1.4 v1.4 h-1.4 v1.4 h-1.4 v-1.4 h-1.4 v-1.4 h1.4z" />
+      <path className="lt" d="M19 15.6 H23 M19 17.6 H22.5 M19 19.6 H23" />
+      <rect className="port" x="18.2" y="50" width="3.6" height="5" rx=".8" />
+      <rect className="ch" x="16" y="55" width="8" height="17" rx="3" />
+      <rect className="pool" x="16.6" y="65" width="6.8" height="6.4" rx="2.6" />
+      <circle className="drop" cx="20" cy="58.5" r="1.3" />
+      <path className="tubing" d="M20 72 C20 80 20.5 84 20 88 C19.5 96 23 104 19 112" />
+      <path className="tubing2" d="M20.6 73 C20.6 80 21 84 20.6 88" />
+      <rect className="clamp" x="16" y="80" width="8" height="8" rx="1.6" />
+      <circle className="wheel" cx="20" cy="84" r="1.8" />
+      <rect className="tape" x="17.5" y="96" width="6" height="3" rx=".5" transform="rotate(-10 20 97)" />
+      <circle className="bl" cx="22" cy="99.5" r=".9" />
+    </svg>
+  );
+}
+export function PlateWard() {
+  const uid = useId().replace(/[^a-zA-Z0-9]/g, "");
+  const drag = `wd${uid}`;
+  return (
+    <span className="tp-sky tp-ward" aria-hidden="true">
+      <span className="tp-tiles" />
+      <span className="tp-band" />
+      <span className="tp-cone" />
+      <span className="tp-fix" />
+      <span className="tp-motes" />
+      <span className="tp-smear">
+        <svg viewBox="0 0 200 16" preserveAspectRatio="none">
+          <path d="M0 11 C20 9 40 8 70 8.5 C100 9 120 7 150 7.5 C170 8 185 9 200 10 C186 12 170 12.5 150 12 C120 11.5 96 13 70 12.6 C44 12.2 22 12.5 0 11Z" opacity=".55" />
+          <path d="M150 6.5 C170 6 188 7 200 9.5 C190 13 172 13.5 150 13 C140 12.6 136 7 150 6.5Z" />
+          <circle cx="128" cy="4" r="1.2" />
+          <circle cx="112" cy="14.6" r=".9" />
+          <circle cx="84" cy="5" r=".8" />
+          <circle cx="60" cy="14.8" r=".7" />
+        </svg>
+      </span>
+      <WardIv className="tp-ivsh" uid={uid + "s"} />
+      <span className="tp-hand">
+        <svg viewBox="0 0 46 84">
+          <defs>
+            <linearGradient id={drag} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stopColor="#6e1217" stopOpacity=".9" />
+              <stop offset="1" stopColor="#6e1217" stopOpacity="0" />
+            </linearGradient>
+          </defs>
+          <g className="h" transform="rotate(-8 23 30)">
+            <ellipse cx="23" cy="34" rx="12" ry="12.5" />
+            <ellipse cx="9.5" cy="25" rx="3.2" ry="8.4" transform="rotate(-28 9.5 25)" />
+            <ellipse cx="15" cy="12" rx="3.1" ry="9.5" transform="rotate(-8 15 12)" />
+            <ellipse cx="23.5" cy="9" rx="3.2" ry="10.5" />
+            <ellipse cx="31.5" cy="12" rx="3" ry="9.5" transform="rotate(8 31.5 12)" />
+            <ellipse cx="37.5" cy="21" rx="2.6" ry="7.6" transform="rotate(22 37.5 21)" />
+          </g>
+          <path
+            fill={`url(#${drag})`}
+            d="M13 40 C13.5 56 14 70 15 84 L18.5 84 C18 70 17.6 56 17.4 42Z M20.5 45 C21 60 21.5 72 22 80 L25 80 C24.6 70 24.4 58 24.6 45Z M27.5 43 C28.5 56 29 66 29 74 L31.6 74 C31.8 64 31.6 54 31 43Z"
+          />
+        </svg>
+      </span>
+      <WardIv className="tp-iv" uid={uid} />
+      <span className="tp-clock">
+        DAY 6
+        <span className="tp-co">
+          {" "}
+          · JUL 14, 1993 · 04<i>:</i>12
+        </span>
+      </span>
+      <span className="tp-lab">KNOX CO. · 응급실 · 당직 38시간째</span>
+      <span className="tp-dim" />
+      <span className="tp-grain" />
+      <span className="tp-vig" />
+    </span>
+  );
+}
+
+// 잠금 화면 배경(비서) — 휴대폰 잠금 화면. 알림 섬이 늘어나며 유진의 업무 지시를 보여주고, 알림이 겹겹이 쌓임.
+// 칭호 앞 빨간 안 읽음 배지는 CSS(.tp-bg-lock .tp-tx::before)가 그림.
+const LOCK_MSGS = ["클립 따주세요", "이거 찾아주세요", "이거 기억해주세요", "메모해주세요"];
+export function PlateLock() {
+  return (
+    <span className="tp-sky tp-lock" aria-hidden="true">
+      <span className="tp-wall" />
+      <span className="tp-shade" />
+      <span className="tp-sb">
+        <span className="t">02:40</span>
+        <span className="ic">
+          <span className="sig">
+            <i style={{ height: 3 }} />
+            <i style={{ height: 4.5 }} />
+            <i style={{ height: 6 }} />
+            <i style={{ height: 7, opacity: 0.35 }} />
+          </span>
+          <span className="bat" />
+        </span>
+      </span>
+      <span className="tp-pill">
+        <i />
+        <b>
+          유진 알파
+          <em />
+        </b>
+      </span>
+      <span className="tp-stack">
+        {LOCK_MSGS.map((m, i) => (
+          <i key={i} className="tp-toast" style={{ "--dl": `-${(3 - i) * 3}s` } as CSSProperties}>
+            <b>
+              유진 알파<em>지금</em>
+            </b>
+            <span>{m}</span>
+          </i>
+        ))}
+      </span>
+      <span className="tp-lk l">
+        <svg viewBox="0 0 24 24">
+          <path d="M6 2h12v5l-2 4v11H8V11L6 7z" />
+          <path d="M12 13v3" />
+        </svg>
+      </span>
+      <span className="tp-lk r">
+        <svg viewBox="0 0 24 24">
+          <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3z" />
+          <circle cx="12" cy="13" r="3" />
+        </svg>
+      </span>
+      <span className="tp-home" />
+      <span className="tp-grain" />
+      <span className="tp-vig" />
     </span>
   );
 }
