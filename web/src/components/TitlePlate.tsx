@@ -386,9 +386,8 @@ export function PlateWard() {
   );
 }
 
-// 잠금 화면 배경(비서) — 휴대폰 잠금 화면. 알림 섬이 늘어나며 유진의 업무 지시를 보여주고, 알림이 겹겹이 쌓임.
+// 잠금 화면 배경(비서) — 휴대폰 잠금 화면. 위 가운데 알림 섬이 늘어나며 유진의 업무 지시를 보여줌(메시지는 CSS tp-l-msg).
 // 칭호 앞 빨간 안 읽음 배지는 CSS(.tp-bg-lock .tp-tx::before)가 그림.
-const LOCK_MSGS = ["클립 따주세요", "이거 찾아주세요", "이거 기억해주세요", "메모해주세요"];
 export function PlateLock() {
   return (
     <span className="tp-sky tp-lock" aria-hidden="true">
@@ -412,16 +411,6 @@ export function PlateLock() {
           유진 알파
           <em />
         </b>
-      </span>
-      <span className="tp-stack">
-        {LOCK_MSGS.map((m, i) => (
-          <i key={i} className="tp-toast" style={{ "--dl": `-${(3 - i) * 3}s` } as CSSProperties}>
-            <b>
-              유진 알파<em>지금</em>
-            </b>
-            <span>{m}</span>
-          </i>
-        ))}
       </span>
       <span className="tp-lk l">
         <svg viewBox="0 0 24 24">
