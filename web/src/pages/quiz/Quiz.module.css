@@ -208,14 +208,17 @@
   font-weight: 500;
   color: var(--c-text-3);
 }
+/* 문제 그림·듣기는 아래 보기 번호(①②③④)와 같은 선에서 시작 — 보기 목록 들여쓰기(14px) + 보기 안쪽 여백(12px) + 테두리(1px) */
 .qAudio {
-  width: 100%;
+  width: calc(100% - 27px);
   max-width: 360px;
   height: 40px;
+  margin-left: 27px;
   align-self: flex-start;
 }
 .qImage {
-  max-width: 100%;
+  max-width: calc(100% - 27px);
+  margin-left: 27px;
   max-height: 260px;
   border-radius: var(--r-md);
   object-fit: contain;
@@ -306,11 +309,13 @@
   background: var(--c-danger);
   color: #fff;
 }
+/* 그림 보기 — 너무 커지지 않게 2칸 합쳐 최대 360px, 시작선은 글자 보기 번호와 같게 */
 .imgChoices {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
-  padding-left: 14px;
+  max-width: calc(360px + 27px);
+  padding-left: 27px;
 }
 .imgChoice {
   display: flex;
