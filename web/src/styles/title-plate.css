@@ -1530,10 +1530,8 @@
   left: auto;
   right: 10px;
   top: 5px;
-  width: 40px;
-}
-.tp:not(.tp-card) .tp-lock .tp-sb .t {
-  display: none;
+  width: 74px;
+  font-size: 8px;
 }
 .tp-lock .tp-sb .ic {
   position: absolute;
@@ -1568,9 +1566,9 @@
   left: 1.5px;
   top: 1.5px;
   bottom: 1.5px;
-  width: 22%;
+  width: 80%;
   border-radius: 1px;
-  background: #ff4a3d;
+  background: #34c759;
   animation: tp-l-bat 24s steps(1) infinite;
 }
 /* 알림(안 읽음 숫자)이 쌓일 때마다 시간은 흐르고 배터리는 닳음 — 배지와 같은 24초 주기 */
@@ -1631,8 +1629,12 @@
   background: #fff;
 }
 .tp-lock .tp-pill b {
+  /* 글자를 검은 알약 높이의 정가운데에 — 줄 높이 대신 flex로 세로 가운데 맞춤 */
+  display: flex;
+  align-items: center;
+  align-self: stretch;
   white-space: nowrap;
-  font: 700 8px/18px system-ui, sans-serif;
+  font: 700 8px/1 system-ui, sans-serif;
   color: #fff;
   opacity: 0;
   animation: tp-l-pin 6s ease infinite;
@@ -1669,9 +1671,9 @@
 }
 .tp:not(.tp-card) .tp-lock .tp-pill b {
   font-size: 0;
-  line-height: 16px;
 }
 .tp:not(.tp-card) .tp-lock .tp-pill b em {
+  line-height: 1;
   font-size: 8.5px;
   margin-left: 0;
   color: rgba(255, 255, 255, 0.9);
@@ -1822,14 +1824,14 @@
   87.5% { content: "07:30"; }
 }
 @keyframes tp-l-bat {
-  0% { width: 30%; }
-  12.5% { width: 25%; }
-  25% { width: 21%; }
-  37.5% { width: 17%; }
-  50% { width: 13%; }
-  62.5% { width: 9%; }
-  75% { width: 6%; }
-  87.5% { width: 3%; }
+  0% { width: 80%; background: #34c759; }
+  12.5% { width: 66%; background: #34c759; }
+  25% { width: 52%; background: #34c759; }
+  37.5% { width: 40%; background: #ffcc00; }
+  50% { width: 29%; background: #ffcc00; }
+  62.5% { width: 19%; background: #ff4a3d; }
+  75% { width: 10%; background: #ff4a3d; }
+  87.5% { width: 4%; background: #ff4a3d; }
 }
 @keyframes tp-l-pop {
   0% { transform: scale(1.35); }
