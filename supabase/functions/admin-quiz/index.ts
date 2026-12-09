@@ -7,6 +7,8 @@
 //   create { kind, title, subtitle?, isTest?, oxMode?, timeLimitSec?, rewardRanks?, rewardSurvivor? } → { id }
 //   update { quizId, title?, subtitle?, isTest?, oxMode?, timeLimitSec?, rewardRanks?, rewardSurvivor? }
 //   delete { quizId }             → 진행 중(제출 받는 중·채점 중)인 실제 회차만 빼고 지울 수 있음. 이미 지급한 포인트는 그대로 남음
+//   test-copy { quizId }          → 준비 중인 실제 회차의 설정·문항을 그대로 복사한 "관리자 테스트" 회차(준비 중)를 만듦 → { id }
+//                                   테스트 회차는 관리자 계정 퀴즈 탭에만 보이고, 보상 지급을 눌러도 기록만 남음. 원본엔 아무것도 안 남음
 // 문항(모의고사)
 //   save-question { quizId, question: { id?, qtype, prompt, imageUrl?, audioUrl?, choices, answer } } → { id }
 //   delete-question { questionId } / reorder { quizId, ids }
@@ -267,6 +269,50 @@ Deno.serve(async (req: Request) => {
         return json({ ok: true }, 200);
       }
 
+      case "test-copy": {
+        const src = await getQuiz(admin, body.quizId);
+        if (src.status !== "draft" || src.is_test) bad("invalid_request");
+        const { data: nq, error: ne } = await admin
+          .from("quizzes")
+          .insert({
+            kind: src.kind,
+            title: `[테스트] ${src.title}`.slice(0, 60),
+            subtitle: src.subtitle,
+            is_test: true,
+            ox_mode: src.ox_mode,
+            time_limit_sec: src.time_limit_sec,
+            reward_ranks: src.reward_ranks,
+            reward_survivor: src.reward_survivor,
+          })
+          .select("id")
+          .single();
+        if (ne || !nq) throw new Error(`테스트 회차 생성 실패: ${ne?.message}`);
+        const qs = await loadQuestions(admin, src.id);
+        // OX는 아직 안 낸 대기열 문제만 옮김(준비 중이면 전부 안 낸 문제)
+        const rows = qs
+          .filter((q) => !q.asked_at)
+          .map((q) => ({
+            quiz_id: nq.id,
+            position: q.position,
+            qtype: q.qtype,
+            prompt: q.prompt,
+            image_url: q.image_url,
+            audio_url: q.audio_url,
+            choices: q.choices,
+            answer: q.answer,
+            points: q.points,
+            grading: q.grading,
+          }));
+        if (rows.length) {
+          const { error: qe } = await admin.from("quiz_questions").insert(rows);
+          if (qe) {
+            await admin.from("quizzes").delete().eq("id", nq.id);
+            throw new Error(`테스트 문항 복사 실패: ${qe.message}`);
+          }
+        }
+        return json({ id: nq.id }, 200);
+      }
+
       case "delete": {
         const quiz = await getQuiz(admin, body.quizId);
         if ((quiz.status === "open" || quiz.status === "closed") && !quiz.is_test) bad("not_deletable");
@@ -332,7 +378,8 @@ Deno.serve(async (req: Request) => {
         const quiz = await getQuiz(admin, body.quizId);
         if (quiz.status !== "draft") bad("already_open");
         // 종류마다 한 번에 하나만 — 같은 종류의 다른 회차가 진행 중이면 막음(모의고사가 열려 있는 동안 OX는 따로 열 수 있음)
-        const { data: running } = await admin.from("quizzes").select("id").eq("kind", quiz.kind).in("status", ["open", "closed"]).neq("id", quiz.id).limit(1);
+        // 관리자 테스트 회차와 실제 회차는 서로 막지 않음(테스트가 열려 있어도 실제 회차를 열 수 있음)
+        const { data: running } = await admin.from("quizzes").select("id").eq("kind", quiz.kind).eq("is_test", quiz.is_test).in("status", ["open", "closed"]).neq("id", quiz.id).limit(1);
         if (running && running.length) bad("other_running");
         if (quiz.kind === "exam") {
           const qs = await loadQuestions(admin, quiz.id);

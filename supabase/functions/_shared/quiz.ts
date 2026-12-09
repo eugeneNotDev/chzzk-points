@@ -185,16 +185,21 @@ export async function loadNames(admin: Admin, ids: string[], adminView: boolean)
 
 // 지금 화면에 띄울 회차 — 종류(모의고사/OX)마다 하나씩: 진행 중(open/closed)이거나 발표 후 30분 이내. 준비중(draft)은 안 보임.
 // 모의고사는 며칠씩 열어두니까 그 사이에 OX를 따로 열 수 있음. 둘 다 있으면 OX가 먼저.
-export async function findActiveQuizzes(admin: Admin): Promise<QuizRow[]> {
-  const { data, error } = await admin.from("quizzes").select(QUIZ_COLS).neq("status", "draft").order("created_at", { ascending: false }).limit(10);
+// includeTest: 관리자 테스트 회차까지 볼지(관리자 계정만 true). 시청자에겐 테스트 회차가 아예 없는 것처럼 보임.
+// 관리자에게 같은 종류의 실제 회차와 테스트 회차가 같이 진행 중이면 실제 회차를 먼저 보여줌.
+export async function findActiveQuizzes(admin: Admin, includeTest = false): Promise<QuizRow[]> {
+  let q = admin.from("quizzes").select(QUIZ_COLS).neq("status", "draft");
+  if (!includeTest) q = q.eq("is_test", false);
+  const { data, error } = await q.order("created_at", { ascending: false }).limit(10);
   if (error) throw new Error(`quizzes 조회 실패: ${error.message}`);
   const now = Date.now();
   const out: QuizRow[] = [];
   for (const kind of ["ox", "exam"] as const) {
-    const q = ((data ?? []) as QuizRow[]).find(
+    const live = ((data ?? []) as QuizRow[]).filter(
       (x) => x.kind === kind && (x.status === "open" || x.status === "closed" || (x.status === "revealed" && !!x.revealed_at && now - new Date(x.revealed_at).getTime() < REVEALED_VISIBLE_MS)),
     );
-    if (q) out.push(q);
+    const pick = live.find((x) => !x.is_test) ?? live[0];
+    if (pick) out.push(pick);
   }
   return out;
 }

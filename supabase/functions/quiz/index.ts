@@ -10,6 +10,7 @@
 //   실패 400 { error }: quiz_not_found / quiz_closed / already_submitted / question_closed / eliminated / invalid_request
 //
 // 정답은 공개 전까지 절대 응답에 넣지 않음(모의고사: 결과 발표 후, OX: 문제별 정답 공개 후).
+// 관리자 테스트 회차(is_test)는 관리자 계정에만 보이고 관리자만 제출·응답할 수 있음(시청자에겐 목록·기록·메뉴 어디에도 안 나옴).
 
 import { handleCors } from "../_shared/cors.ts";
 import { json } from "../_shared/http.ts";
@@ -199,7 +200,7 @@ async function history(admin: Admin, channelId: string) {
   const ids = [...new Set([...(subs ?? []).map((s) => s.quiz_id), ...(oxs ?? []).map((o) => o.quiz_id)])];
   if (ids.length === 0 && !isOwner) return [];
   let hq = admin.from("quizzes").select(QUIZ_COLS).eq("status", "revealed");
-  if (!isOwner) hq = hq.in("id", ids);
+  if (!isOwner) hq = hq.in("id", ids).eq("is_test", false);
   const { data: quizzes, error } = await hq.order("revealed_at", { ascending: false }).limit(200);
   if (error) throw new Error(`history 조회 실패: ${error.message}`);
   return ((quizzes ?? []) as QuizRow[]).map((q) => {
@@ -238,6 +239,7 @@ Deno.serve(async (req: Request) => {
     const { data: u, error: ue } = await admin.from("users").select("banned").eq("channel_id", session.channelId).maybeSingle();
     if (ue) throw new Error(`users 조회 실패: ${ue.message}`);
     if (u?.banned === true) return json({ error: "banned" }, 403);
+    const isOwner = session.channelId === OWNER_CHANNEL_ID;
 
     if (req.method === "GET") {
       const quizId = Number(url.searchParams.get("quizId"));
@@ -245,11 +247,12 @@ Deno.serve(async (req: Request) => {
         if (!Number.isInteger(quizId)) return json({ error: "invalid_request" }, 400);
         const { data, error } = await admin.from("quizzes").select(QUIZ_COLS).eq("id", quizId).neq("status", "draft").maybeSingle();
         if (error) throw new Error(`quizzes 조회 실패: ${error.message}`);
-        return json({ quiz: data ? await buildView(admin, data as QuizRow, session.channelId) : null }, 200);
+        const visible = data && (isOwner || !(data as QuizRow).is_test);
+        return json({ quiz: visible ? await buildView(admin, data as QuizRow, session.channelId) : null }, 200);
       }
       // ?nohist=1: 진행 중 화면을 자주 새로 받을 때(지난 기록 계산은 빼서 가볍게) / ?histOnly=1: 지난 기록만
       if (url.searchParams.get("histOnly") === "1") return json({ quizzes: [], history: await history(admin, session.channelId) }, 200);
-      const active = await findActiveQuizzes(admin);
+      const active = await findActiveQuizzes(admin, isOwner);
       const noHist = url.searchParams.get("nohist") === "1";
       const [views, hist] = await Promise.all([Promise.all(active.map((q) => buildView(admin, q, session.channelId))), noHist ? Promise.resolve([]) : history(admin, session.channelId)]);
       return json({ quizzes: views, history: hist }, 200);
@@ -262,7 +265,7 @@ Deno.serve(async (req: Request) => {
       if (!Number.isInteger(quizId) || typeof body.answers !== "object" || body.answers === null) return json({ error: "invalid_request" }, 400);
       const { data: quiz, error } = await admin.from("quizzes").select(QUIZ_COLS).eq("id", quizId).maybeSingle();
       if (error) throw new Error(`quizzes 조회 실패: ${error.message}`);
-      if (!quiz || quiz.kind !== "exam") return json({ error: "quiz_not_found" }, 400);
+      if (!quiz || quiz.kind !== "exam" || ((quiz as QuizRow).is_test && !isOwner)) return json({ error: "quiz_not_found" }, 400);
       const q = quiz as QuizRow;
       if (q.status !== "open") return json({ error: "quiz_closed" }, 400);
 
@@ -299,6 +302,7 @@ Deno.serve(async (req: Request) => {
       if (question.revealed_at || !question.closes_at || Date.now() > new Date(question.closes_at).getTime()) return json({ error: "question_closed" }, 400);
       const { data: quiz, error: qe } = await admin.from("quizzes").select(QUIZ_COLS).eq("id", question.quiz_id).maybeSingle();
       if (qe) throw new Error(`quizzes 조회 실패: ${qe.message}`);
+      if (quiz && (quiz as QuizRow).is_test && !isOwner) return json({ error: "quiz_not_found" }, 400);
       if (!quiz || quiz.status !== "open") return json({ error: "quiz_closed" }, 400);
 
       if ((quiz as QuizRow).ox_mode === "deathmatch") {

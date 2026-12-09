@@ -2,10 +2,12 @@
 //  모의고사: 문항 만들기 → 제출 받기(제한시간 없음) → 제출 마감 → 방송에서 시험지 한 장씩 ○/✕ 채점 → 결과 발표 → 보상 지급
 //  OX: 진행 시작 → 문제 출제(대기열/즉석) → 정답 공개 → 종료 → 보상 지급
 // 테스트 회차는 보상 지급을 눌러도 포인트가 안 들어가고 "누구에게 얼마"만 남음.
+// 관리자 테스트: 준비 중인 회차에서 "관리자 테스트"를 누르면 설정·문항을 복사한 테스트 회차가 생김.
+//  테스트 회차는 관리자 계정 퀴즈 탭에만 보여서 시청자처럼 직접 풀어보고 채점·발표·지급까지 돌려볼 수 있음. 원본은 그대로.
 // 모의고사는 QuizAdminExam, OX는 QuizAdminOx, 같이 쓰는 건 quizAdminShared에 있음
 import { useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Plus, Settings, Trash2 } from "lucide-react";
+import { FlaskConical, Plus, Settings, Trash2 } from "lucide-react";
 import { Card, EmptyState } from "../../components/Card";
 import { Select } from "../../components/Select";
 import { Modal } from "../../components/ui";
@@ -107,6 +109,7 @@ export default function QuizAdmin() {
         <QuizDetail
           key={d.quiz.id}
           d={d}
+          onSelect={(id) => setSelId(id)}
           onFinished={() => {
             // 지운 회차는 바로 화면에서 빼기(목록 새로 받기 전에 다시 골라지지 않게)
             qc.setQueryData<{ quizzes: ListItem[] }>(["quiz-admin-list"], (old) => (old ? { quizzes: old.quizzes.filter((x) => x.id !== d.quiz.id) } : old));
@@ -141,10 +144,17 @@ function Steps({ quiz }: { quiz: QuizRow }) {
   );
 }
 
-function QuizDetail({ d, onFinished }: { d: Detail; onFinished: () => void }) {
+function QuizDetail({ d, onFinished, onSelect }: { d: Detail; onFinished: () => void; onSelect: (id: number) => void }) {
   const { act, busy } = useAct();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const quiz = d.quiz;
+
+  async function testCopy() {
+    const msg = `"${quiz.title}"의 설정과 문항을 그대로 복사한 테스트 회차를 만들까요? 테스트 회차는 관리자 계정 퀴즈 탭에만 보이고, 보상 지급을 눌러도 포인트는 안 나가요. 원본은 그대로 남아요.`;
+    if (!(await confirmDialog(msg))) return;
+    const r = await act<{ id: number }>({ action: "test-copy", quizId: quiz.id }, "테스트 회차를 만들었어요.");
+    if (r) onSelect(r.id);
+  }
 
   async function remove() {
     if (!(await confirmDialog(`"${quiz.title}" 회차를 삭제할까요? 답안·응답도 같이 지워져요.`, { danger: true }))) return;
@@ -162,6 +172,11 @@ function QuizDetail({ d, onFinished }: { d: Detail; onFinished: () => void }) {
             <button type="button" className="btn btn-sm btn-ghost" onClick={() => setSettingsOpen(true)}>
               <Settings size={16} aria-hidden="true" /> 설정
             </button>
+            {quiz.status === "draft" && !quiz.is_test && (
+              <button type="button" className="btn btn-sm btn-ghost" disabled={busy} onClick={testCopy}>
+                <FlaskConical size={16} aria-hidden="true" /> 관리자 테스트
+              </button>
+            )}
             {(quiz.status === "draft" || quiz.is_test) && (
               <button type="button" className="btn btn-sm btn-ghost" disabled={busy} onClick={remove}>
                 <Trash2 size={16} aria-hidden="true" /> 삭제
@@ -171,6 +186,11 @@ function QuizDetail({ d, onFinished }: { d: Detail; onFinished: () => void }) {
         }
       >
         <Steps quiz={quiz} />
+        {quiz.is_test && (
+          <p className={`muted ${styles.fs12}`}>
+            관리자 테스트 회차예요. 열면 관리자 계정 퀴즈 탭에만 떠서 시청자처럼 직접 풀어볼 수 있고, 시청자에겐 보이지 않아요. 보상 지급은 기록만 남아요. 다 해보면 지우고 원본 회차를 열어 주세요.
+          </p>
+        )}
       </Card>
       {settingsOpen && <QuizSettingsModal kind={quiz.kind} quiz={quiz} onClose={() => setSettingsOpen(false)} onSaved={() => setSettingsOpen(false)} />}
       {quiz.status === "revealed" && <Payouts d={d} onPaid={onFinished} />}

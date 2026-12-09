@@ -73,7 +73,7 @@ export function OxAdmin({ d }: { d: Detail }) {
         </p>
         {quiz.status === "draft" && (
           <div className={`${styles.actions} ${styles.mb16}`}>
-            <button type="button" className="btn btn-primary" disabled={busy} onClick={() => act({ action: "open", quizId: quiz.id }, "OX 퀴즈를 열었어요. 시청자 메뉴에 떠요.")}>
+            <button type="button" className="btn btn-primary" disabled={busy} onClick={() => act({ action: "open", quizId: quiz.id }, quiz.is_test ? "테스트 OX 퀴즈를 열었어요. 관리자 화면에만 떠요." : "OX 퀴즈를 열었어요. 시청자 메뉴에 떠요.")}>
               진행 시작
             </button>
             <span className="muted">대기열에 문제를 미리 넣어두고, 시작한 뒤 하나씩 내요.</span>
