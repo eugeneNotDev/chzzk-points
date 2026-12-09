@@ -1526,12 +1526,20 @@
   color: rgba(255, 255, 255, 0.88);
   letter-spacing: 0.02em;
 }
+/* 랭킹 줄: 시간을 신호·배터리 바로 옆에 붙여서 오른쪽 위에 한 덩어리로 */
 .tp:not(.tp-card) .tp-lock .tp-sb {
   left: auto;
   right: 10px;
   top: 5px;
-  width: 74px;
+  width: auto;
+  display: flex;
+  align-items: center;
+  gap: 5px;
   font-size: 8px;
+}
+.tp:not(.tp-card) .tp-lock .tp-sb .ic {
+  position: static;
+  margin-top: 1px;
 }
 .tp-lock .tp-sb .ic {
   position: absolute;
