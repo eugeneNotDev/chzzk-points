@@ -394,7 +394,7 @@ export function PlateLock() {
       <span className="tp-wall" />
       <span className="tp-shade" />
       <span className="tp-sb">
-        <span className="t">02:40</span>
+        <span className="t" />
         <span className="ic">
           <span className="sig">
             <i style={{ height: 3 }} />

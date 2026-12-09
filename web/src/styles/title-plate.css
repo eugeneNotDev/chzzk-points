@@ -1571,6 +1571,12 @@
   width: 22%;
   border-radius: 1px;
   background: #ff4a3d;
+  animation: tp-l-bat 24s steps(1) infinite;
+}
+/* 알림(안 읽음 숫자)이 쌓일 때마다 시간은 흐르고 배터리는 닳음 — 배지와 같은 24초 주기 */
+.tp-lock .tp-sb .t::after {
+  content: "02:40";
+  animation: tp-l-time 24s steps(1) infinite;
 }
 .tp-lock .tp-sb .bat::after {
   content: "";
@@ -1805,6 +1811,26 @@
   75% { content: "48"; }
   87.5% { content: "99+"; }
 }
+@keyframes tp-l-time {
+  0% { content: "02:40"; }
+  12.5% { content: "02:58"; }
+  25% { content: "03:21"; }
+  37.5% { content: "03:47"; }
+  50% { content: "04:26"; }
+  62.5% { content: "05:13"; }
+  75% { content: "06:02"; }
+  87.5% { content: "07:30"; }
+}
+@keyframes tp-l-bat {
+  0% { width: 30%; }
+  12.5% { width: 25%; }
+  25% { width: 21%; }
+  37.5% { width: 17%; }
+  50% { width: 13%; }
+  62.5% { width: 9%; }
+  75% { width: 6%; }
+  87.5% { width: 3%; }
+}
 @keyframes tp-l-pop {
   0% { transform: scale(1.35); }
   12%, 100% { transform: scale(1); }
@@ -1937,6 +1963,11 @@
   }
   .tp-bg-lock .tp-tag .tp-tx::before {
     animation-duration: 24s, 3s !important;
+    animation-iteration-count: infinite !important;
+  }
+  .tp-lock .tp-sb .t::after,
+  .tp-lock .tp-sb .bat::before {
+    animation-duration: 24s !important;
     animation-iteration-count: infinite !important;
   }
   .tp-lock .tp-wall {
