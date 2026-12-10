@@ -6,10 +6,10 @@
 //
 // list           { board, page?, size?(10|15|20|30, 기본 20), q?, field?("title"|"all"|"author") }            → { posts: [{id,title,author,commentCount,hasImages,createdAt,mine}], hasMore }
 // get            { id }                      → { post, images:[url], comments:[...] }
-// create         { board, title, body, images?: [path] } → { id, rewarded, activity }  (후기 + 방송 중/종료 12시간 이내 + 첫 후기면 rewarded=100)
+// create         { board, title, body, images?: [path] } → { id, rewarded, activity }  (후기 + 방송 중/종료 12시간 이내 + 첫 후기면 rewarded=300)
 //                activity: { amount, reason, used?, max? } — 게시판 활동 보상(아래 ACTIVITY). reason: ok|too_short|daily_limit|own_post|per_post_limit
 // update         { id, title, body, images? } → { ok }
-// delete         { id }                      → { ok, revoked }  (보상 받은 후기면 100P 회수)
+// delete         { id }                      → { ok, revoked }  (보상 받은 후기면 받은 만큼 회수 — 예전 후기는 100P)
 // comment        { postId, body, parentId?, replyToId? } → { ok, id, activity }  (답글: parentId=원댓글, replyToId=실제로 답한 댓글 — 0062_board_replies.sql)
 // delete-comment { id }                      → { ok }  (답글 달린 원댓글은 "삭제된 댓글" 자리만 남김)
 // upload-urls    { files: [{fileName,sizeBytes}] } → { uploads: [{path,token,signedUrl}] }

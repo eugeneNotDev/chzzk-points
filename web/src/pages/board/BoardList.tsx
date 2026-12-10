@@ -121,7 +121,7 @@ export function BoardList({ board, page, q: search, field }: { board: BoardKind;
                         {p.hasImages && <ImageIcon size={14} className={styles.ico} aria-label="사진 있음" />}
                         {isNewPost(p.createdAt, p.id, seen, p.mine) && <span className={styles.newMark}>N</span>}
                         {p.broadcast && <span className="tag">{p.broadcast} 방송</span>}
-                        {p.paid && <span className="tag tag-accent">+100P</span>}
+                        {p.paid && <span className="tag tag-accent">+{p.paidAmount ?? 100}P</span>}
                         {p.hidden && <span className="tag tag-live">자동 숨김 중</span>}
                       </>
                     )}

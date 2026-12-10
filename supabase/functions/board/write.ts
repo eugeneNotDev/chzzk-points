@@ -119,7 +119,7 @@ export async function deletePost(admin: Admin, body: any, me: string, isAdmin: b
   if (!p) return json({ error: "not_found" }, 404);
   if (p.channel_id !== me && !isAdmin) return json({ error: "forbidden" }, 403);
 
-  // 보상 받은 후기면 먼저 100P 회수(revoked 표시를 먼저 걸어서 중복 회수 방지)
+  // 보상 받은 후기면 먼저 받은 만큼 회수(revoked 표시를 먼저 걸어서 중복 회수 방지)
   let revoked = 0;
   if (p.board === "review") {
     const { data: rw } = await admin

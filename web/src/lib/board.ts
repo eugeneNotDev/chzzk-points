@@ -51,6 +51,7 @@ export type ListPost = {
   adminName: string | null;
   broadcast: string | null;
   paid: boolean;
+  paidAmount?: number | null; // 받은 후기 보상(예전 100P, 지금 300P)
   commentCount: number;
   likeCount: number;
   hasImages: boolean;
@@ -95,6 +96,7 @@ export type FullPost = {
     adminName: string | null;
     broadcast: string | null;
     paid: boolean;
+    paidAmount?: number | null;
     createdAt: string;
     updatedAt: string | null;
     likeCount: number;

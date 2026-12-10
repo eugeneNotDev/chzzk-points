@@ -52,7 +52,7 @@ export async function list(admin: Admin, body: any, me: string | null, isAdmin: 
   const commentCounts = new Map<number, number>();
   const likeCounts = new Map<number, number>();
   const withImages = new Set<number>();
-  const paid = new Set<number>();
+  const paid = new Map<number, number>(); // 후기 보상 받은 글 → 받은 포인트(예전 100P, 지금 300P)
   if (ids.length) {
     const { data: lks } = await admin.from("board_post_likes").select("post_id").in("post_id", ids);
     for (const l of lks ?? []) likeCounts.set(l.post_id, (likeCounts.get(l.post_id) ?? 0) + 1);
@@ -60,12 +60,12 @@ export async function list(admin: Admin, body: any, me: string | null, isAdmin: 
       admin.from("board_comments").select("post_id").in("post_id", ids).eq("deleted", false),
       admin.from("board_images").select("post_id").in("post_id", ids),
       review
-        ? admin.from("board_review_rewards").select("post_id").in("post_id", ids).eq("revoked", false)
+        ? admin.from("board_review_rewards").select("post_id, amount").in("post_id", ids).eq("revoked", false)
         : Promise.resolve({ data: [] as any[] }),
     ]);
     for (const c of cs ?? []) commentCounts.set(c.post_id, (commentCounts.get(c.post_id) ?? 0) + 1);
     for (const i of ims ?? []) withImages.add(i.post_id);
-    for (const r of rw.data ?? []) paid.add(r.post_id);
+    for (const r of rw.data ?? []) paid.set(r.post_id, r.amount);
   }
   const who = await loadWho(admin, whoToLoad(review, isAdmin, [...new Set(slice.map((p: any) => p.channel_id as string))]));
   return json({
@@ -86,6 +86,7 @@ export async function list(admin: Admin, body: any, me: string | null, isAdmin: 
         adminName: !named && isAdmin ? (w?.name ?? "알 수 없음") : null,
         broadcast: broadcastLabel(p.broadcast_key),
         paid: paid.has(p.id),
+        paidAmount: paid.get(p.id) ?? null,
         commentCount: commentCounts.get(p.id) ?? 0,
         likeCount: likeCounts.get(p.id) ?? 0,
         hasImages: !veiled && withImages.has(p.id),
@@ -106,7 +107,7 @@ export async function getPost(admin: Admin, body: any, me: string | null, isAdmi
   const [{ data: ims }, { data: cs }, rw] = await Promise.all([
     admin.from("board_images").select("storage_path").eq("post_id", id).order("sort_order"),
     admin.from("board_comments").select("id, channel_id, body, created_at, hidden, parent_id, reply_to_id, deleted").eq("post_id", id).order("id"),
-    admin.from("board_review_rewards").select("post_id").eq("post_id", id).eq("revoked", false),
+    admin.from("board_review_rewards").select("post_id, amount").eq("post_id", id).eq("revoked", false),
   ]);
   const comments = cs ?? [];
   const review = p.board === "review";
@@ -188,7 +189,7 @@ export async function getPost(admin: Admin, body: any, me: string | null, isAdmi
       id: p.id, board: p.board, hidden: !!p.hidden, reported: reportedPost.has(p.id),
       title: postVeiled ? "" : p.title, body: postVeiled ? "" : p.body,
       author: postAuthor, staff: pv.staff, badge: pv.badge, avatarImg: pv.avatarImg, adminName: pv.adminName,
-      broadcast: broadcastLabel(p.broadcast_key), paid: (rw.data ?? []).length > 0,
+      broadcast: broadcastLabel(p.broadcast_key), paid: (rw.data ?? []).length > 0, paidAmount: rw.data?.[0]?.amount ?? null,
       createdAt: p.created_at, updatedAt: p.updated_at,
       likeCount: postLikeCount, liked: postLiked,
       mine: me !== null && p.channel_id === me, canDelete: isAdmin || (me !== null && p.channel_id === me),

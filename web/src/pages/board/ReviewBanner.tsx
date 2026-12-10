@@ -1,4 +1,4 @@
-// 방송 후기 보상 안내 — 방송 중이거나 종료 후 12시간 안에, 방송마다 첫 후기 한 번만 100P.
+// 방송 후기 보상 안내 — 방송 중이거나 종료 후 12시간 안에, 방송마다 첫 후기 한 번만 300P(서버 REVIEW_REWARD).
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "../../lib/auth";
 import { boardCall } from "../../lib/board";

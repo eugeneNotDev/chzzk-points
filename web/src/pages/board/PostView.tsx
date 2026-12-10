@@ -171,7 +171,7 @@ export function PostView({ board, id }: { board: BoardKind; id: number }) {
               <h3 className={styles.postTitle}>
                 {p.title}
                 {review && p.broadcast && <span className="tag">{p.broadcast} 방송</span>}
-                {review && p.paid && <span className="tag tag-accent">+100P</span>}
+                {review && p.paid && <span className="tag tag-accent">+{p.paidAmount ?? 100}P</span>}
               </h3>
               <div className={styles.content}>
                 <PostBody body={p.body} images={images} />
