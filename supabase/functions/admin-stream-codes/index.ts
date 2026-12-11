@@ -74,10 +74,11 @@ Deno.serve(async (req: Request) => {
       let cards: number[] | null = null;
       if (body.cards !== null && body.cards !== undefined) {
         if (!Array.isArray(body.cards) || body.cards.length < 2 || body.cards.length > 10) return json({ error: "invalid_cards" }, 400);
-        cards = body.cards.map(Number);
-        if (!cards.every((c) => Number.isSafeInteger(c) && c >= 0 && c <= 1_000_000) || !cards.some((c) => c > 0)) {
+        const parsed: number[] = body.cards.map(Number);
+        if (!parsed.every((c) => Number.isSafeInteger(c) && c >= 0 && c <= 1_000_000) || !parsed.some((c) => c > 0)) {
           return json({ error: "invalid_cards" }, 400);
         }
+        cards = parsed;
       }
       if (!cards && !Number.isSafeInteger(points)) return json({ error: "invalid_points" }, 400);
       if (!cards && pointsMax !== null && !Number.isSafeInteger(pointsMax)) return json({ error: "invalid_points_max" }, 400);
