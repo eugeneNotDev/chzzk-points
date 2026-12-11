@@ -44,7 +44,7 @@ export function PenMark({ kind, size = "md" }: { kind: "o" | "x"; size?: "md" | 
   );
 }
 
-export type PaperQuestion = { id: number; qtype: QType; prompt: string; imageUrl: string | null; audioUrl?: string | null; choices: string[]; answer?: string };
+export type PaperQuestion = { id: number; qtype: QType; prompt: string; imageUrl: string | null; audioUrl?: string | null; choices: string[]; choiceLabels?: string[]; answer?: string };
 
 // 시험지 한 장. 실제 시험지처럼 왼쪽 단을 위에서 아래로 다 채운 뒤 오른쪽 단으로 넘어감(폰에선 한 단).
 //  - onPick: 시청자가 푸는 중
@@ -133,22 +133,33 @@ export function ExamPaper({
             {q.choices.map((src, k) => {
               const v = String(k + 1);
               const picked = mine === v;
+              const label = q.choiceLabels?.[k] ?? "";
+              const num = (
+                <span className={styles.num}>
+                  {k + 1}
+                  {pen === v && <PenMark kind="o" size="sm" />}
+                </span>
+              );
               return (
                 <button
                   key={k}
                   type="button"
                   role={editable ? "radio" : undefined}
                   aria-checked={editable ? picked : undefined}
-                  aria-label={onKeyPick ? `${no}번 정답을 ${k + 1}번 그림으로` : `${k + 1}번 그림`}
+                  aria-label={onKeyPick ? `${no}번 정답을 ${k + 1}번 그림으로` : `${k + 1}번 그림${label ? ` ${label}` : ""}`}
                   disabled={!editable && !onKeyPick}
                   className={`${styles.imgChoice} ${picked ? styles.picked : ""} ${key === v ? styles.keyed : ""} ${pen === v ? styles.pen : ""} ${onKeyPick ? styles.choiceGrade : ""}`}
                   onClick={() => choose(v)}
                 >
                   <img src={src} alt="" loading="lazy" />
-                  <span className={styles.num}>
-                    {k + 1}
-                    {pen === v && <PenMark kind="o" size="sm" />}
-                  </span>
+                  {label ? (
+                    <span className={styles.imgCaption}>
+                      {num}
+                      <span className={styles.imgLabel}>{label}</span>
+                    </span>
+                  ) : (
+                    num
+                  )}
                 </button>
               );
             })}

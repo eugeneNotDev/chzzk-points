@@ -153,6 +153,7 @@ function QuestionEditor({
   const [audioUrl, setAudioUrl] = useState<string | null>(question?.audio_url ?? null);
   const [texts, setTexts] = useState<string[]>(question?.qtype === "choice" ? question.choices : ["", "", "", ""]);
   const [imgs, setImgs] = useState<string[]>(question?.qtype === "image" ? question.choices : ["", "", "", ""]);
+  const [labels, setLabels] = useState<string[]>([0, 1, 2, 3].map((i) => (question?.qtype === "image" ? (question.choice_labels?.[i] ?? "") : "")));
   const [answer, setAnswer] = useState(question?.answer ?? "");
   const [uploading, setUploading] = useState(false);
   const isNew = !question;
@@ -200,7 +201,7 @@ function QuestionEditor({
   async function save() {
     const choices = qtype === "choice" ? texts : qtype === "image" ? imgs : [];
     const r = await act<{ id: number }>(
-      { action: "save-question", quizId: quiz.id, question: { id: question?.id, qtype, prompt, imageUrl, audioUrl, choices, answer } },
+      { action: "save-question", quizId: quiz.id, question: { id: question?.id, qtype, prompt, imageUrl, audioUrl, choices, choiceLabels: qtype === "image" ? labels : [], answer } },
       isNew ? `${number}번 문항을 추가했어요. 이어서 ${number + 1}번을 적어요.` : "수정했어요.",
     );
     if (r) onSaved(r.id, isNew);
@@ -285,7 +286,7 @@ function QuestionEditor({
         {qtype === "image" && (
           <fieldset className={`field ${styles.bd0} ${styles.p0} ${styles.m0}`}>
             <legend className={`field-label ${styles.mb6}`}>
-              보기 그림 4장 · 정답에 체크
+              보기 그림 4장 · 정답에 체크 · 그림 밑 글자는 선택
             </legend>
             {imgs.map((src, k) => (
               <div key={k} className={styles.choiceEdit}>
@@ -294,6 +295,15 @@ function QuestionEditor({
                 <button type="button" className="btn btn-sm" disabled={uploading} onClick={() => pickImage((url) => setImgs((xs) => xs.map((x, i) => (i === k ? url : x))))}>
                   <ImagePlus size={16} aria-hidden="true" /> {k + 1}번 {src ? "바꾸기" : "올리기"}
                 </button>
+                <input
+                  type="text"
+                  className={`input ${styles.labelInput}`}
+                  maxLength={20}
+                  aria-label={`${k + 1}번 그림 밑 글자`}
+                  placeholder="그림 밑 글자(예: 1개월)"
+                  value={labels[k]}
+                  onChange={(e) => setLabels((xs) => xs.map((x, i) => (i === k ? e.target.value : x)))}
+                />
               </div>
             ))}
           </fieldset>

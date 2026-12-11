@@ -329,6 +329,23 @@
   font: inherit;
   cursor: pointer;
 }
+.imgCaption {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+}
+.imgLabel {
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.labelInput {
+  flex: 1;
+  min-width: 0;
+  max-width: 220px;
+}
 .imgChoice:disabled {
   cursor: default;
 }

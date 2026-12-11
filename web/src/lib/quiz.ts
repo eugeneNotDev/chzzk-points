@@ -46,6 +46,7 @@ export type ExamQuestion = {
   prompt: string;
   imageUrl: string | null;
   audioUrl?: string | null; // 듣기 문제
+  choiceLabels?: string[]; // 이미지 보기 그림 밑 글자
   choices: string[];
   // 결과 발표 후에만
   answer?: string;

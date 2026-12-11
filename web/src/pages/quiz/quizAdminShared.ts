@@ -26,6 +26,7 @@ export type QuestionRow = {
   prompt: string;
   image_url: string | null;
   audio_url: string | null;
+  choice_labels: string[];
   choices: string[];
   answer: string;
   asked_at: string | null;

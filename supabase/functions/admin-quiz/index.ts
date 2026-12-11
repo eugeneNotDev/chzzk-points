@@ -142,6 +142,7 @@ function questionFields(q: Record<string, unknown>) {
   const imageUrl = typeof q.imageUrl === "string" && /^https:\/\//.test(q.imageUrl) ? q.imageUrl : null;
   const audioUrl = typeof q.audioUrl === "string" && /^https:\/\//.test(q.audioUrl) ? q.audioUrl : null;
   let choices: string[] = [];
+  let choiceLabels: string[] = [];
   let answer = typeof q.answer === "string" ? q.answer.trim() : "";
   if (qtype === "short") {
     if (answer.length < 1 || answer.length > 100) bad("invalid_answer");
@@ -149,10 +150,19 @@ function questionFields(q: Record<string, unknown>) {
     choices = Array.isArray(q.choices) ? q.choices.map((c) => (typeof c === "string" ? c.trim() : "")) : [];
     if (choices.length !== 4 || choices.some((c) => c.length < 1 || c.length > (qtype === "image" ? 500 : 80))) bad("invalid_choices");
     if (qtype === "image" && choices.some((c) => !/^https:\/\//.test(c))) bad("invalid_choices");
+    if (qtype === "image" && Array.isArray(q.choiceLabels)) {
+      // 그림 밑 글자(선택) — 4칸, 칸마다 20자까지. 전부 비면 저장 안 함
+      choiceLabels = [0, 1, 2, 3].map((i) => {
+        const v = (q.choiceLabels as unknown[])[i];
+        return typeof v === "string" ? v.trim() : "";
+      });
+      if (choiceLabels.some((l) => l.length > 20)) bad("invalid_choices");
+      if (choiceLabels.every((l) => !l)) choiceLabels = [];
+    }
     if (!["1", "2", "3", "4"].includes(answer)) bad("invalid_answer");
   }
   if (qtype !== "short") answer = String(answer);
-  return { qtype, prompt, image_url: imageUrl, audio_url: audioUrl, choices, answer, points: 1, grading: "manual" };
+  return { qtype, prompt, image_url: imageUrl, audio_url: audioUrl, choices, choice_labels: choiceLabels, answer, points: 1, grading: "manual" };
 }
 
 async function nextPosition(admin: Admin, quizId: number) {
@@ -299,6 +309,7 @@ Deno.serve(async (req: Request) => {
             image_url: q.image_url,
             audio_url: q.audio_url,
             choices: q.choices,
+            choice_labels: q.choice_labels,
             answer: q.answer,
             points: q.points,
             grading: q.grading,
