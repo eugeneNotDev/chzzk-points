@@ -119,7 +119,8 @@ export function GradingTab({ d, stream = false }: { d: Detail; stream?: boolean 
       showKey={stream ? false : showKey}
     />
   );
-  const paper = doodle ? <FixedPaper overlay={() => <DoodleLayer doodle={doodle} />}>{paperBase}</FixedPaper> : paperBase;
+  // 낙서 유무와 상관없이 항상 같은 시험지 틀(2단 고정 폭)로 보여줌 — 시험지마다 크기가 달라 보이지 않게
+  const paper = <FixedPaper overlay={doodle ? () => <DoodleLayer doodle={doodle} /> : undefined}>{paperBase}</FixedPaper>;
   const nextReady = marked === d.questions.length && idx < sheets.length - 1;
 
   // 방송 화면 — 시험지를 크게 띄우고 이 창에서 바로 ○/✕. 목록 대신 위쪽 막대에서 이전/다음.
