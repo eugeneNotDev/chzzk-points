@@ -24,8 +24,9 @@ export type Me = {
   selectedSpecialId?: number | null;
   specialLocked?: boolean;
 };
-// bonusPct: 장착 중이면 출석·방송 코드·방송 후기·게시판 활동으로 버는 포인트 +n%
-export type SpecialOwned = { id: number; name: string; color: string; forced: boolean; source: "admin" | "monthly"; bonusPct?: number; grantedAt: string };
+// bonusPct: 장착 중이면 활동 보상(오늘의 미니게임·후원 적립 제외)으로 버는 포인트 +n%
+// passive: 보유 효과 — 장착 안 해도 갖고만 있으면 보너스가 붙고, 장착 칭호 보너스와 따로 더해짐
+export type SpecialOwned = { id: number; name: string; color: string; forced: boolean; source: "admin" | "monthly"; bonusPct?: number; passive?: boolean; grantedAt: string };
 
 export type TitleRow = { id: string; name: string; color: string; kind: string };
 

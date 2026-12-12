@@ -7,6 +7,7 @@
 // POST { channelId, action: "revoke", id }              → 회수 → 같은 모양
 // POST { channelId, action: "force", id, forced }       → 고정/고정 풀기 → 같은 모양
 // POST { channelId, action: "bonus", id, bonusPct }     → 적립 보너스 바꾸기 → 같은 모양
+// POST { channelId, action: "passive", id, passive }    → 보유 효과 켜기/끄기(장착 안 해도 보너스, 장착 칭호와 중첩) → 같은 모양
 // 오류 400: missing_channel_id / invalid_title_name / invalid_title_color / too_many_titles / already_owned / user_not_found
 
 import { getAdminClient } from "../_shared/db.ts";
@@ -21,12 +22,12 @@ const MAX_PER_USER = 5;
 async function listTitles(admin: any, channelId: string) {
   const { data, error } = await admin
     .from("user_special_titles")
-    .select("id, name, color, forced, source, bonus_pct, granted_at")
+    .select("id, name, color, forced, source, bonus_pct, passive, granted_at")
     .eq("channel_id", channelId)
     .order("id", { ascending: true });
   if (error) throw new Error(`user_special_titles 조회 실패: ${error.message}`);
   // deno-lint-ignore no-explicit-any
-  return (data ?? []).map((r: any) => ({ id: r.id, name: r.name, color: r.color, forced: r.forced, source: r.source, bonusPct: r.bonus_pct ?? 0, grantedAt: r.granted_at }));
+  return (data ?? []).map((r: any) => ({ id: r.id, name: r.name, color: r.color, forced: r.forced, source: r.source, bonusPct: r.bonus_pct ?? 0, passive: r.passive === true, grantedAt: r.granted_at }));
 }
 
 Deno.serve(async (req: Request) => {
@@ -67,6 +68,14 @@ Deno.serve(async (req: Request) => {
       return json({ titles: await listTitles(admin, channelId) }, 200);
     }
 
+    if (body.action === "passive") {
+      const id = Number(body.id);
+      if (!Number.isInteger(id)) return json({ error: "invalid_id" }, 400);
+      const { error } = await admin.from("user_special_titles").update({ passive: body.passive === true }).eq("id", id).eq("channel_id", channelId);
+      if (error) throw new Error(`user_special_titles 보유 효과 변경 실패: ${error.message}`);
+      return json({ titles: await listTitles(admin, channelId) }, 200);
+    }
+
     if (body.action === "bonus") {
       const id = Number(body.id);
       const pct = Number(body.bonusPct);
@@ -94,7 +103,7 @@ Deno.serve(async (req: Request) => {
     if (current.filter((t: { source: string }) => t.source === "admin").length >= MAX_PER_USER) return json({ error: "too_many_titles" }, 400);
     if (current.some((t: { name: string }) => t.name === name)) return json({ error: "already_owned" }, 400);
 
-    const { error } = await admin.from("user_special_titles").insert({ channel_id: channelId, name, color, forced: body.forced === true, bonus_pct: bonusPct });
+    const { error } = await admin.from("user_special_titles").insert({ channel_id: channelId, name, color, forced: body.forced === true, bonus_pct: bonusPct, passive: body.passive === true });
     if (error) throw new Error(`user_special_titles 지급 실패: ${error.message}`);
     return json({ titles: await listTitles(admin, channelId) }, 200);
   } catch (err) {

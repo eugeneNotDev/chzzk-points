@@ -117,7 +117,7 @@ export function useNotifications() {
       id: `t-${t.id}`,
       kind: "title",
       title: "특수 칭호를 받았어요",
-      body: `${t.name}${t.bonusPct ? ` · 적립 +${t.bonusPct}%` : ""} — 눌러서 장착할 수 있어요`,
+      body: `${t.name}${t.bonusPct ? ` · ${t.passive ? "보유 효과 " : ""}적립 +${t.bonusPct}%` : ""} — 눌러서 장착할 수 있어요`,
       to: "/mypage.html?titles=special",
       at: t.grantedAt,
     });

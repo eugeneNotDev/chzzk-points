@@ -981,6 +981,11 @@
 }
 
 /* 특수 칭호 "고정으로 지급" 체크 */
+.presetRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
 .checkRow {
   display: flex;
   align-items: flex-start;

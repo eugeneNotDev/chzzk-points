@@ -194,7 +194,9 @@ function SpecialList({ profile }: { profile: Me | undefined }) {
             <br />
             칭호를 누르면 장착한 모습을 미리 볼 수 있어요.
             <br />
-            <b className={styles.bonusNote}>적립 보너스</b>가 있는 칭호는 장착하는 동안 출석·방송 코드·방송 후기·게시판 활동으로 받는 포인트가 늘어나요.
+            <b className={styles.bonusNote}>적립 보너스</b>가 있는 칭호는 장착하는 동안 활동 보상(출석·방송 코드·후기·게시판·무료 뽑기·투표·퀴즈 등, 오늘의 미니게임 제외)으로 받는 포인트가 늘어나요.
+            <br />
+            <b className={styles.bonusNote}>보유 효과</b> 칭호는 장착하지 않아도 갖고만 있으면 적용되고, 장착한 칭호의 보너스와 함께 더해져요.
           </>
         )}
       </p>
@@ -207,7 +209,11 @@ function SpecialList({ profile }: { profile: Me | undefined }) {
                 <SpecialTitleLine list={[t]} />
                 {sel && <span className={styles.spSub}>{locked ? "고정" : "장착 중"}</span>}
               </button>
-              {!!t.bonusPct && <span className={styles.bonusChip}>적립 +{t.bonusPct}%</span>}
+              {!!t.bonusPct && (
+                <span className={styles.bonusChip}>
+                  {t.passive ? "보유 효과 · " : ""}적립 +{t.bonusPct}%
+                </span>
+              )}
               <span className={`muted ${styles.fs12}`}>
                 {sourceText(t)}
               </span>

@@ -15,10 +15,12 @@ import styles from "./Admin.module.css";
 import { alertDialog, confirmDialog } from "../../lib/dialog";
 
 type Grantable = { id: string; name: string; color: string; kind: "shop" | "custom" };
-type Special = { id: number; name: string; color: string; forced: boolean; source: "admin" | "monthly"; bonusPct?: number; grantedAt: string };
+type Special = { id: number; name: string; color: string; forced: boolean; source: "admin" | "monthly"; bonusPct?: number; passive?: boolean; grantedAt: string };
 type Msg = { text: string; ok?: boolean } | null;
 
 const BONUS_PRESETS = [0, 5, 7, 10, 15, 20, 30];
+// 미리 만들어 둔 특수 칭호(지급은 관리자가 직접). 꾸미기 값은 칭호 꾸미기에서 바꿔도 됨
+const SPECIAL_PRESETS = [{ name: "유진고사 수석", color: "shine-cap-7aa2ff", bonusPct: 5, passive: true }] as const;
 /** 적립 보너스 고르기 — 자주 쓰는 값 버튼 + 직접 입력(0~30) */
 function BonusPicker({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   return (
@@ -87,6 +89,7 @@ export function TitlesModal({
   const [spBusy, setSpBusy] = useState(false);
   const [spForced, setSpForced] = useState(false);
   const [spBonus, setSpBonus] = useState("0");
+  const [spPassive, setSpPassive] = useState(false);
   const [bonusEdit, setBonusEdit] = useState<{ id: number; value: string; busy?: boolean; err?: string } | null>(null);
 
   // 열 때마다 처음 상태로 + 목록 새로 받기(방금 만든 칭호도 보이게)
@@ -103,6 +106,7 @@ export function TitlesModal({
     setSpMsg(null);
     setSpForced(false);
     setSpBonus("0");
+    setSpPassive(false);
     qc.invalidateQueries({ queryKey: ["admin", "grantable-titles"] });
     qc.invalidateQueries({ queryKey: ["admin", "special-titles", channelId] });
   }, [open, channelId, qc]);
@@ -177,13 +181,14 @@ export function TitlesModal({
     if (!n) return setSpMsg({ text: "칭호명을 입력해주세요." });
     setSpBusy(true);
     try {
-      const r = await apiFetch<{ titles: Special[] }>(API.adminSpecialTitle, { body: { channelId, name: n, color: spColor, forced: spForced, bonusPct: Number(spBonus) || 0 } });
+      const r = await apiFetch<{ titles: Special[] }>(API.adminSpecialTitle, { body: { channelId, name: n, color: spColor, forced: spForced, bonusPct: Number(spBonus) || 0, passive: spPassive } });
       qc.setQueryData(spKey, r);
       setSpName("");
       setSpColor(DEFAULT_TITLE_COLOR);
       setSpMsg({ text: spForced ? "고정 특수 칭호를 지급했어요. 바로 랭킹 닉네임 위에 보이고, 유저가 바꿀 수 없어요." : "특수 칭호를 지급했어요. 유저가 마이페이지에서 장착할 수 있어요.", ok: true });
       setSpForced(false);
       setSpBonus("0");
+      setSpPassive(false);
       qc.invalidateQueries({ queryKey: ["ranking"] });
       onChanged();
     } catch (er) {
@@ -191,6 +196,25 @@ export function TitlesModal({
     } finally {
       setSpBusy(false);
     }
+  };
+  const togglePassive = async (t: Special) => {
+    try {
+      const r = await apiFetch<{ titles: Special[] }>(API.adminSpecialTitle, { body: { channelId, action: "passive", id: t.id, passive: !t.passive } });
+      qc.setQueryData(spKey, r);
+      setSpMsg({ text: t.passive ? `"${t.name}" 보유 효과를 껐어요. 이제 장착해야 보너스가 붙어요.` : `"${t.name}" 보유 효과를 켰어요. 장착 안 해도 보너스가 붙어요.`, ok: true });
+      onChanged();
+    } catch {
+      alertDialog("보유 효과를 바꾸지 못했어요.");
+    }
+  };
+  // 미리 만들어 둔 칭호 — 누르면 지급 칸이 채워짐(지급은 직접 눌러야 함)
+  const fillPreset = (p: (typeof SPECIAL_PRESETS)[number]) => {
+    setSpName(p.name);
+    setSpColor(p.color);
+    setSpBonus(String(p.bonusPct));
+    setSpPassive(p.passive);
+    setSpForced(false);
+    setSpMsg({ text: `"${p.name}" 설정을 불러왔어요. 확인하고 아래 지급 버튼을 눌러주세요.`, ok: true });
   };
   const toggleForced = async (t: Special) => {
     try {
@@ -341,6 +365,7 @@ export function TitlesModal({
                   {t.source === "monthly" ? "랭킹 보상" : "관리자 지급"}
                   {t.forced ? " · 고정" : ""}
                   {t.bonusPct ? ` · 적립 +${t.bonusPct}%` : ""}
+                  {t.passive ? " · 보유 효과" : ""}
                 </span>
                 <button
                   type="button"
@@ -349,6 +374,9 @@ export function TitlesModal({
                   onClick={() => setBonusEdit(bonusEdit?.id === t.id ? null : { id: t.id, value: String(t.bonusPct ?? 0) })}
                 >
                   보너스
+                </button>
+                <button type="button" className={styles.linkBtn} onClick={() => togglePassive(t)}>
+                  {t.passive ? "보유 효과 끄기" : "보유 효과"}
                 </button>
                 <button type="button" className={styles.linkBtn} onClick={() => toggleForced(t)}>
                   {t.forced ? "고정 풀기" : "고정"}
@@ -392,6 +420,16 @@ export function TitlesModal({
           })()}
         {spQ.isError && <p className="status error">특수 칭호를 불러오지 못했어요.</p>}
         <form className={styles.grantForm} onSubmit={grantSpecial} autoComplete="off">
+          <div className="field">
+            <span className="field-label">미리 만든 칭호</span>
+            <div className={styles.presetRow}>
+              {SPECIAL_PRESETS.map((p) => (
+                <button key={p.name} type="button" className="btn btn-sm" onClick={() => fillPreset(p)}>
+                  {p.name} 불러오기
+                </button>
+              ))}
+            </div>
+          </div>
           <label className="field">
             <span className="field-label">칭호명 (최대 20자)</span>
             <input className="input" maxLength={20} placeholder="예: 도박중독" value={spName} onChange={(e) => setSpName(e.target.value)} />
@@ -403,8 +441,14 @@ export function TitlesModal({
           <div className="field">
             <span className="field-label">적립 보너스</span>
             <BonusPicker value={spBonus} onChange={setSpBonus} />
-            <span className={styles.muted}>장착하는 동안 출석체크·방송 코드·방송 후기·게시판 활동으로 받는 포인트가 이만큼 더 들어와요. (미니게임·투표·후원 적립엔 안 붙음)</span>
+            <span className={styles.muted}>장착하는 동안 활동 보상(출석·방송 코드·후기·게시판·무료 뽑기·투표·퀴즈 등)으로 받는 포인트가 이만큼 더 들어와요. (오늘의 미니게임·후원 적립·관리자 지급엔 안 붙음)</span>
           </div>
+          <label className={styles.checkRow}>
+            <input type="checkbox" checked={spPassive} onChange={(e) => setSpPassive(e.target.checked)} />
+            <span>
+              <b>보유 효과</b> — 장착 안 해도 갖고만 있으면 보너스가 붙고, 장착한 칭호 보너스와 함께 더해져요.
+            </span>
+          </label>
           <label className={styles.checkRow}>
             <input type="checkbox" checked={spForced} onChange={(e) => setSpForced(e.target.checked)} />
             <span>
