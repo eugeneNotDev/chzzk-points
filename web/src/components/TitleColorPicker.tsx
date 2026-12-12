@@ -28,6 +28,7 @@ import styles from "./TitleColorPicker.module.css";
 const SPECIAL_DESIGNS = [
   { id: "basic", name: "기본" },
   { id: "shine", name: "금속 광택" },
+  { id: "badge", name: "배지" },
 ] as const;
 
 export function TitleColorPicker({
@@ -42,7 +43,7 @@ export function TitleColorPicker({
   mode?: "badge" | "special";
 }) {
   const special = mode === "special";
-  const normalize = (st: TitleStyle): TitleStyle => (special ? { ...st, design: st.design === "shine" ? "shine" : "basic", star: false, bg: null, mix: "grad" } : st);
+  const normalize = (st: TitleStyle): TitleStyle => (special ? { ...st, design: st.design === "shine" || st.design === "badge" ? st.design : "basic", star: false, bg: null, mix: "grad" } : st);
   const state = useMemo(() => normalize(parseTitleStyle(value)), [value, special]); // eslint-disable-line react-hooks/exhaustive-deps
   const [lastHex2, setLastHex2] = useState(state.color2 || "#5dc8ff");
   const [iconOpen, setIconOpen] = useState(false);

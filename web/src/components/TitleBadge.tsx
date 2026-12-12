@@ -23,7 +23,18 @@ export function SpecialTitleLine({ list }: { list: SpecialTitle[] | null | undef
         const { color, color2, design, icon } = parseTitleStyle(t.color);
         let cls = "rk-sp-item";
         const vars: Record<string, string> = {};
-        if (color === "rainbow") {
+        if (design === "badge") {
+          // 배지: 바탕이 늘 남색이라 라이트 테마에서도 다크용 색 그대로
+          cls += " rk-sp-item--badge";
+          if (color === "rainbow") cls += " rk-sp-item--rainbow";
+          else {
+            const c = spForDark(color);
+            vars["--spb"] = c;
+            vars["--spb-grad"] = color2
+              ? `linear-gradient(90deg,${c},${spForDark(color2)})`
+              : `linear-gradient(180deg,${mixHex(c, "#ffffff", 0.7)} 0%,${c} 58%,${mixHex(c, "#000000", 0.15)} 100%)`;
+          }
+        } else if (color === "rainbow") {
           cls += " rk-sp-item--rainbow";
         } else {
           const d1 = spForDark(color);

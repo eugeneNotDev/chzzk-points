@@ -20,7 +20,7 @@ type Msg = { text: string; ok?: boolean } | null;
 
 const BONUS_PRESETS = [0, 5, 7, 10, 15, 20, 30];
 // 미리 만들어 둔 특수 칭호(지급은 관리자가 직접). 꾸미기 값은 칭호 꾸미기에서 바꿔도 됨
-const SPECIAL_PRESETS = [{ name: "유진고사 수석", color: "shine-cap-7aa2ff", bonusPct: 5, passive: true }] as const;
+const SPECIAL_PRESETS = [{ name: "유진고사 수석", color: "badge-cap-f2c94c", bonusPct: 5, passive: true }] as const;
 /** 적립 보너스 고르기 — 자주 쓰는 값 버튼 + 직접 입력(0~30) */
 function BonusPicker({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   return (

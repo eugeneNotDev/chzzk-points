@@ -37,3 +37,32 @@
 :root[data-theme="light"] :is(.tp-bg-night, .tp-bg-sky, .tp-bg-vital, .tp-bg-counsel, .tp-bg-radio, .tp-bg-ward, .tp-bg-lock) .rk-sp-item--grad .rk-sp-text { background: var(--sp-grad); -webkit-background-clip: text; background-clip: text; }
 
 :root[data-theme="light"] :is(.tp-bg-night, .tp-bg-sky, .tp-bg-vital, .tp-bg-counsel, .tp-bg-radio, .tp-bg-ward, .tp-bg-lock) .rk-sp-item--rainbow { color: #ffd43b; }
+
+/* 배지(특수 칭호 전용, 예: 유진고사 수석) — 남색 알약 바탕 + 고른 색 테두리·글자 + 지나가는 광택.
+   바탕이 늘 어두워서 라이트 테마에서도 같은 색을 씀(위의 라이트 테마 규칙보다 우선). */
+@keyframes sp-badge-sheen {
+  0%, 62% { transform: translateX(-160%) skewX(-22deg); }
+  100% { transform: translateX(520%) skewX(-22deg); }
+}
+:root .rk-sp .rk-sp-item.rk-sp-item--badge {
+  position: relative; overflow: hidden; gap: 3px;
+  padding: 1px 7px 1px 5px; border-radius: 999px;
+  background: linear-gradient(180deg, #23325a 0%, #141d36 100%);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--spb, #f2c94c) 85%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 1px 3px rgba(0, 0, 0, 0.3);
+  color: var(--spb, #f2c94c);
+}
+:root .rk-sp .rk-sp-item.rk-sp-item--badge .rk-sp-text { background: var(--spb-grad, var(--spb, #f2c94c)); -webkit-background-clip: text; background-clip: text; color: transparent; letter-spacing: 0.02em; }
+:root .rk-sp .rk-sp-item.rk-sp-item--badge.rk-sp-item--rainbow { color: #ffd43b; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 1px 3px rgba(0, 0, 0, 0.3); }
+:root .rk-sp .rk-sp-item.rk-sp-item--badge.rk-sp-item--rainbow .rk-sp-text {
+  background: linear-gradient(90deg, #ff4d5a, #ff922b, #ffd43b, #94d82d, #00e5a0, #5dc8ff, #9b6bff, #ff6bb5, #ff4d5a);
+  background-size: 200% 100%; -webkit-background-clip: text; background-clip: text;
+}
+:root .rk-sp .rk-sp-item.rk-sp-item--badge::after {
+  content: ""; position: absolute; top: -2px; bottom: -2px; left: 0; width: 12px; pointer-events: none;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.34), transparent);
+  animation: sp-badge-sheen 4.5s ease-in-out infinite;
+}
+:root[data-theme="light"] .rk-sp .rk-sp-item.rk-sp-item--badge { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--spb, #f2c94c) 85%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 1px 3px rgba(20, 30, 60, 0.28); }
+@media (prefers-reduced-motion: reduce) {
+  :root .rk-sp .rk-sp-item.rk-sp-item--badge::after { animation: none; transform: translateX(150%) skewX(-22deg); }
+}
