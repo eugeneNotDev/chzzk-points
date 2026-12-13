@@ -1041,8 +1041,6 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
-  max-height: 560px;
-  overflow-y: auto;
 }
 .sheetItem {
   display: flex;
