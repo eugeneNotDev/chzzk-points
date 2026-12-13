@@ -1583,13 +1583,13 @@
   box-sizing: border-box;
   min-width: 1.6em;
   height: 1.6em;
-  padding: 0.14em 0.45em 0; /* 숫자는 아래 여백(디센더) 없이 그려져서 위로 떠 보임 — 살짝 내려서 정가운데로 */
+  padding: 0.04em 0.45em 0; /* 글꼴을 Pretendard로 고정해야 운영체제마다 숫자 높이가 안 달라짐 — 이 값에서 숫자가 정가운데(실측) */
   margin-right: 0.55em;
   border-radius: 0.8em;
   background: linear-gradient(180deg, #ff5a52, #e0262c);
   color: #fff;
   -webkit-text-fill-color: #fff;
-  font: 800 0.6em/1 system-ui, sans-serif;
+  font: 800 0.6em/1 "Pretendard Variable", Pretendard, system-ui, sans-serif;
   font-variant-numeric: tabular-nums;
   letter-spacing: 0;
   vertical-align: middle;
