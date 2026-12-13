@@ -1,4 +1,4 @@
-// 이번 달 랭킹 — 이번 달에 번 포인트 상위 50명(매달 1일 0점부터) + 명예의 전당(매달 1위). 포인트가 움직이면 실시간으로 다시 불러옴.
+// 이번 달 랭킹 — 이번 달에 늘어난 포인트(순증가) 상위 50명(매달 1일 0점부터) + 명예의 전당(매달 1위). 포인트가 움직이면 실시간으로 다시 불러옴.
 import { SkelInline } from "../components/Skeleton";
 import { LoadError } from "../components/LoadError";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -54,7 +54,7 @@ function HallOfFame() {
           })}
         </div>
       )}
-      <p className={styles.note}>매달 1일 0시에 지난달에 번 포인트 1위가 기록돼요(2026년 11월까지는 월말 보유 포인트 기준). 랭킹 비공개 상태면 이름이 가려져요.</p>
+      <p className={styles.note}>매달 1일 0시에 지난달 포인트를 가장 많이 늘린 1위가 기록돼요(2026년 11월까지는 월말 보유 포인트 기준). 랭킹 비공개 상태면 이름이 가려져요.</p>
     </Card>
   );
 }
@@ -170,7 +170,7 @@ function HowScore() {
           </span>
         </li>
         <li>
-          <b className={styles.howZero}>0</b> 상점·우진 키우기에 쓴 포인트는 점수에서 안 빠져요
+          <b className={styles.howZero}>−</b> 상점·우진 키우기에 쓴 포인트는 점수에서 빠져요
         </li>
       </ul>
       <p className={styles.howNote}>
@@ -186,7 +186,7 @@ function MyRank({ rows }: { rows: RankingRow[] }) {
   const me = useMe();
   if (!isLoggedIn) return null;
   const idx = rows.findIndex((r) => isMyRankingRow(r, channelId));
-  const balance = idx >= 0 ? rows[idx].total_points : me.data ? Math.max(0, me.data.monthPoints ?? 0) : undefined;
+  const balance = idx >= 0 ? rows[idx].total_points : me.data ? (me.data.monthPoints ?? 0) : undefined;
   const gap = idx > 0 ? rows[idx - 1].total_points - rows[idx].total_points : idx < 0 && rows.length ? rows[rows.length - 1].total_points - (balance ?? 0) : 0;
   return (
     <Card title="내 순위" className={styles.myCard} tone="feature">
@@ -198,7 +198,7 @@ function MyRank({ rows }: { rows: RankingRow[] }) {
         </span>
       </div>
       <div className={styles.myMeta}>
-        <span>이번 달에 번 포인트</span>
+        <span>이번 달에 늘어난 포인트</span>
         <span className={styles.myBal}>
           <Wallet size={13} aria-hidden="true" /> 보유 <b className="num">{me.data ? fmt(me.data.balance) : "–"}P</b>
         </span>
@@ -228,7 +228,7 @@ export default function Ranking() {
 
   return (
     <div className="page">
-      <PageHead title="이번 달 랭킹" desc="이번 달에 번 포인트로 순위를 매겨요. 매달 1일에 0점부터 새로 시작해요." actions={<RankMaskToggle />} />
+      <PageHead title="이번 달 랭킹" desc="이번 달에 늘어난 포인트로 순위를 매겨요. 번 만큼 더하고 쓴 만큼 빼요. 매달 1일에 0점부터 새로 시작해요." actions={<RankMaskToggle />} />
       <Season />
       {q.isLoading && <SkeletonList rows={10} variant="rank" />}
       {q.isError && (
