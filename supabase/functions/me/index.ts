@@ -209,6 +209,10 @@ async function getProfile(channelId: string) {
 
   const tierTitle = await getTierTitle(admin, user.max_balance_reached);
 
+  // 이번 달 랭킹 점수(이번 달에 번 포인트 — 0123/0125). 실패해도 나머지 정보는 보냄
+  const { data: monthScore, error: monthError } = await admin.rpc("month_score", { p_channel_id: channelId });
+  if (monthError) console.error(`month_score 실패: ${monthError.message}`);
+
   const { data: specialRows, error: specialError } = await admin
     .from("user_special_titles")
     .select("id, name, color, forced, source, bonus_pct, passive, granted_at")
@@ -227,6 +231,7 @@ async function getProfile(channelId: string) {
     isPublic: user.is_public,
     banned: user.banned,
     balance,
+    monthPoints: monthError ? null : Number(monthScore ?? 0),
     maxBalanceReached: user.max_balance_reached,
     tierTitleName: tierTitle?.name ?? null,
     tierTitleColor: tierTitle?.color ?? null,

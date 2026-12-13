@@ -1,11 +1,11 @@
 // 홈 화면에서 쓰는 데이터 조회(공지·랭킹·게시판·스케줄). 다른 페이지에서도 재사용할 수 있게 훅으로 분리.
-import { useCallback } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "./supabase";
 import { API, STORAGE } from "./config";
 import { apiFetch, useAuth } from "./auth";
 import { kstToday } from "./format";
-import { readStorage } from "./storage";
+import { readStorage, writeStorage } from "./storage";
 import { useMe, useTitles, type Me, type TitleRow } from "./queries";
 import type { SpecialTitle } from "../components/TitleBadge";
 
@@ -44,20 +44,51 @@ export type RankingRow = {
   self_private?: boolean;
 };
 
-// 관리자면 비공개 유저도 실제 이름으로(admin-ranking), 아니면 공개 랭킹 뷰.
+// 관리자: 랭킹에서 비공개 유저 가리기(방송 화면용) — 이 브라우저에 기억, 랭킹·홈이 같이 바뀜
+const MASK_EVENT = "rank-mask-private";
+export function usePrivateMask() {
+  const [on, setOn] = useState(() => readStorage(STORAGE.rankMaskPrivate) === "1");
+  useEffect(() => {
+    const sync = () => setOn(readStorage(STORAGE.rankMaskPrivate) === "1");
+    window.addEventListener(MASK_EVENT, sync);
+    window.addEventListener("storage", sync);
+    return () => {
+      window.removeEventListener(MASK_EVENT, sync);
+      window.removeEventListener("storage", sync);
+    };
+  }, []);
+  const set = useCallback((v: boolean) => {
+    writeStorage(STORAGE.rankMaskPrivate, v ? "1" : null);
+    window.dispatchEvent(new Event(MASK_EVENT));
+  }, []);
+  return [on, set] as const;
+}
+
+// 이번 달 시즌 — 매달 1일 0시(한국 시간)에 0점부터. D-day는 말일까지 남은 날
+export function useSeason() {
+  const [y, m, d] = kstToday().split("-").map(Number);
+  const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  return { month: m, nextMonth: m === 12 ? 1 : m + 1, lastDay: last, dday: last - d };
+}
+
+// 이번 달 랭킹(이번 달에 번 포인트). 관리자면 비공개 유저도 실제 이름으로(admin-ranking), 아니면 공개 뷰.
+// 관리자가 "비공개 가리기"를 켜면 비공개 유저를 다른 사람이 보는 것처럼 가림.
 export function useRanking(limit: number) {
   const { isAdmin, channelId } = useAuth();
   const me = useMe().data;
   const titles = useTitles().data;
+  const [mask] = usePrivateMask();
   // 비공개 유저의 줄은 서버가 이름·칭호를 빼고 보냄 — 내 줄이면 내 화면에서만 내 정보로 채움
   const select = useCallback(
-    (rows: RankingRow[]) =>
-      me && !me.isPublic ? rows.map((r) => (!r.admin_view && r.is_public === false && isMyRankingRow(r, channelId) ? fillMyPrivateRow(r, me, titles) : r)) : rows,
-    [me, titles, channelId],
+    (rows: RankingRow[]) => {
+      if (isAdmin && mask) return rows.map((r) => (r.is_public === false ? maskRow(r) : r));
+      return me && !me.isPublic ? rows.map((r) => (!r.admin_view && r.is_public === false && isMyRankingRow(r, channelId) ? fillMyPrivateRow(r, me, titles) : r)) : rows;
+    },
+    [me, titles, channelId, isAdmin, mask],
   );
   return useQuery({
     select,
-    queryKey: ["ranking", limit, isAdmin ? channelId : "public"],
+    queryKey: ["ranking", "monthly", limit, isAdmin ? channelId : "public"],
     staleTime: 15_000,
     refetchInterval: 60_000,
     queryFn: async () => {
@@ -70,7 +101,7 @@ export function useRanking(limit: number) {
         }
       }
       const { data, error } = await supabase
-        .from("ranking")
+        .from("ranking_monthly")
         .select("channel_id, channel_name, total_points, is_public, tier_title_name, tier_title_color, shop_title_name, shop_title_color, special_titles")
         .order("total_points", { ascending: false })
         .limit(limit);
@@ -78,6 +109,10 @@ export function useRanking(limit: number) {
       return (data ?? []) as RankingRow[];
     },
   });
+}
+
+function maskRow(r: RankingRow): RankingRow {
+  return { ...r, channel_name: "비공개", tier_title_name: null, tier_title_color: null, shop_title_name: null, shop_title_color: null, special_titles: null, admin_view: false };
 }
 
 function fillMyPrivateRow(r: RankingRow, me: Me, titles: TitleRow[] | undefined): RankingRow {

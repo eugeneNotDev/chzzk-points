@@ -11,6 +11,8 @@ export type Me = {
   profileImageUrl: string | null;
   isPublic: boolean;
   balance: number;
+  // 이번 달 랭킹 점수(이번 달에 번 포인트). 서버가 못 구하면 null
+  monthPoints?: number | null;
   maxBalanceReached: number;
   tierTitleName: string | null;
   tierTitleColor: string | null;

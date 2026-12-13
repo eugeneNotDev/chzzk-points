@@ -10,7 +10,8 @@ import { apiFetch, useAuth } from "../lib/auth";
 import { API, BRAND_MARK_URL, CHZZK_CHANNEL_URL } from "../lib/config";
 import { fmt, kstToday, relTime, shortDate, WEEK_KO } from "../lib/format";
 import { useFreeBox } from "../lib/freeBox";
-import { isBoardPostNew, useBoardPreview, useNoticePreview, useRanking, useUpcomingSchedule } from "../lib/homeData";
+import { isBoardPostNew, useBoardPreview, useNoticePreview, useRanking, useSeason, useUpcomingSchedule } from "../lib/homeData";
+import { RankMaskToggle } from "../components/RankMaskToggle";
 import { isNoticeNew, useNoticeReadVersion } from "../lib/notices";
 import { useBroadcastStatus } from "../lib/queries";
 import { useTableRefetch } from "../lib/realtime";
@@ -190,13 +191,28 @@ function RankingPreview() {
   const n = useWide() ? 8 : 5;
   const q = useRanking(n);
   const bloomR = useBloom(q.isLoading);
+  const s = useSeason();
   useTableRefetch("ranking_pings", [["ranking"]], { event: "INSERT", minIntervalMs: 8000, settleMs: 800 });
   return (
-    <Card title="포인트 랭킹" moreTo="/ranking.html" flush className={styles.ranking}>
+    <Card
+      title="이번 달 랭킹"
+      moreTo="/ranking.html"
+      flush
+      className={styles.ranking}
+      extra={
+        <span className={styles.rankExtra}>
+          <span className={`${styles.dday} num`}>{s.dday === 0 ? "D-DAY" : `D-${s.dday}`}</span>
+          <RankMaskToggle compact />
+        </span>
+      }
+    >
       {q.isLoading && <SkeletonList rows={n} variant="rank" />}
       {q.isError && <LoadError what="랭킹" onRetry={() => q.refetch()} />}
-      {q.data && q.data.length === 0 && <EmptyState>아직 랭킹에 등록된 유저가 없어요.</EmptyState>}
+      {q.data && q.data.length === 0 && <EmptyState>이번 달엔 아직 포인트를 번 사람이 없어요.</EmptyState>}
       {q.data && <RankingList rows={q.data} className={bloomR} />}
+      <p className={styles.rankFoot}>
+        {s.month}월 {s.lastDay}일 마감 · 1~3위 칭호 지급
+      </p>
     </Card>
   );
 }

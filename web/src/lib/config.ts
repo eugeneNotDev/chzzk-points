@@ -66,4 +66,5 @@ export const STORAGE = {
   theme: "chzzk_points_theme",
   noticeReadIds: "chzzk_points_notice_read_ids",
   boardSeen: "chzzk_board_seen",
+  rankMaskPrivate: "chzzk_points_rank_mask_private", // 관리자: 랭킹에서 비공개 유저 가리기(방송용)
 } as const;

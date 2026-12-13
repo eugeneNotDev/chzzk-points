@@ -1,8 +1,8 @@
-// 포인트 랭킹 — 명예의 전당(매달 1위) + 상위 50명. 포인트가 움직이면 실시간으로 다시 불러옴.
+// 이번 달 랭킹 — 이번 달에 번 포인트 상위 50명(매달 1일 0점부터) + 명예의 전당(매달 1위). 포인트가 움직이면 실시간으로 다시 불러옴.
 import { SkelInline } from "../components/Skeleton";
 import { LoadError } from "../components/LoadError";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Crown, Lock, Medal, TrendingUp } from "lucide-react";
+import { CalendarClock, Crown, Info, Lock, Medal, TrendingUp } from "lucide-react";
 import { Card, EmptyState } from "../components/Card";
 import { PageHead } from "../components/ui";
 import { RankingList } from "../components/RankingList";
@@ -10,7 +10,8 @@ import { SpecialTitleLine } from "../components/TitleBadge";
 import { PlateBg, PlateStars, TitleTag, useTitlePlate } from "../components/TitlePlate";
 import { Laurel } from "../components/Laurel";
 import { useAuth } from "../lib/auth";
-import { isMyRankingRow, useRanking, type RankingRow } from "../lib/homeData";
+import { isMyRankingRow, useRanking, useSeason, type RankingRow } from "../lib/homeData";
+import { RankMaskToggle } from "../components/RankMaskToggle";
 import { useMe } from "../lib/queries";
 import { SPLIT_QUERY, useMedia } from "../lib/useMedia";
 import { useTableRefetch } from "../lib/realtime";
@@ -53,7 +54,7 @@ function HallOfFame() {
           })}
         </div>
       )}
-      <p className={styles.note}>매달 1일 0시에 지난달 말 보유 포인트 1위가 기록돼요. 랭킹 비공개 상태면 이름이 가려져요.</p>
+      <p className={styles.note}>매달 1일 0시에 지난달에 번 포인트 1위가 기록돼요(2026년 11월까지는 월말 보유 포인트 기준). 랭킹 비공개 상태면 이름이 가려져요.</p>
     </Card>
   );
 }
@@ -125,13 +126,67 @@ export function PodiumStep({ r, i, onAdminClick }: { r: RankingRow; i: number; o
   );
 }
 
-// 내 순위 — 몇 위인지, 바로 윗사람까지 몇 포인트 남았는지
+// 이번 달 시즌 — 마감까지 남은 날, 1~3위 칭호 보상
+function Season() {
+  const s = useSeason();
+  return (
+    <section className={styles.season} aria-label={`${s.month}월 시즌`}>
+      <div className={styles.seasonMain}>
+        <CalendarClock size={18} className={styles.seasonIcon} aria-hidden="true" />
+        <div>
+          <b>{s.month}월 시즌</b> <span className={`${styles.dday} num`}>{s.dday === 0 ? "D-DAY" : `D-${s.dday}`}</span>
+          <div className={styles.seasonSub}>
+            {s.month}월 {s.lastDay}일 밤 12시에 마감 · {s.nextMonth}월 1일에 칭호 지급
+          </div>
+        </div>
+      </div>
+      <div className={styles.rewards}>
+        <span className={`${styles.reward} ${styles.rwGold}`}>
+          <Crown size={13} aria-hidden="true" /> 1위 <b>+10%</b>
+        </span>
+        <span className={`${styles.reward} ${styles.rwSilver}`}>
+          2위 <b>+7%</b>
+        </span>
+        <span className={`${styles.reward} ${styles.rwBronze}`}>
+          3위 <b>+5%</b>
+        </span>
+      </div>
+    </section>
+  );
+}
+
+// 점수 쌓이는 방법
+function HowScore() {
+  return (
+    <Card title="점수는 이렇게 쌓여요">
+      <ul className={styles.how}>
+        <li>
+          <b className={styles.howPlus}>+</b> 출석·방송 코드·후기·게시판·무료 뽑기·퀴즈·후원 적립
+        </li>
+        <li>
+          <b className={styles.howPm}>±</b>
+          <span>
+            미니게임·투표·현야기담 베팅은 <b>순이익</b>만
+          </span>
+        </li>
+        <li>
+          <b className={styles.howZero}>0</b> 상점·우진 키우기에 쓴 포인트는 점수에서 안 빠져요
+        </li>
+      </ul>
+      <p className={styles.howNote}>
+        <Info size={13} aria-hidden="true" /> 매달 1일 0시에 모두 0점부터 다시 시작해요
+      </p>
+    </Card>
+  );
+}
+
+// 내 순위 — 몇 위인지, 바로 윗사람까지 몇 포인트 남았는지(이번 달 점수 기준)
 function MyRank({ rows }: { rows: RankingRow[] }) {
   const { isLoggedIn, channelId } = useAuth();
   const me = useMe();
   if (!isLoggedIn) return null;
   const idx = rows.findIndex((r) => isMyRankingRow(r, channelId));
-  const balance = idx >= 0 ? rows[idx].total_points : me.data?.balance;
+  const balance = idx >= 0 ? rows[idx].total_points : me.data ? Math.max(0, me.data.monthPoints ?? 0) : undefined;
   const gap = idx > 0 ? rows[idx - 1].total_points - rows[idx].total_points : idx < 0 && rows.length ? rows[rows.length - 1].total_points - (balance ?? 0) : 0;
   return (
     <Card title="내 순위" className={styles.myCard} tone="feature">
@@ -167,7 +222,8 @@ export default function Ranking() {
 
   return (
     <div className="page">
-      <PageHead title="포인트 랭킹" desc="보유 포인트 상위 50명이에요. 마이페이지에서 랭킹 공개 여부를 바꿀 수 있어요." />
+      <PageHead title="이번 달 랭킹" desc="이번 달에 번 포인트로 순위를 매겨요. 매달 1일에 0점부터 새로 시작해요." actions={<RankMaskToggle />} />
+      <Season />
       {q.isLoading && <SkeletonList rows={10} variant="rank" />}
       {q.isError && (
         <Card>
@@ -176,7 +232,7 @@ export default function Ranking() {
       )}
       {q.data?.length === 0 && (
         <Card>
-          <EmptyState>아직 랭킹에 등록된 유저가 없어요.</EmptyState>
+          <EmptyState>이번 달엔 아직 포인트를 번 사람이 없어요.</EmptyState>
         </Card>
       )}
       {rows.length > 0 && (
@@ -195,6 +251,7 @@ export default function Ranking() {
             </div>
             <aside className="split-aside">
               {wide && <MyRank rows={rows} />}
+              <HowScore />
               <HallOfFame />
             </aside>
           </div>
