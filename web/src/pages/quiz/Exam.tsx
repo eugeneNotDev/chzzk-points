@@ -98,7 +98,7 @@ export function ExamPaper({
             {q.qtype === "short" && <span className={styles.qMeta}>[단답형]</span>}
           </span>
         </div>
-        {q.imageUrl && <img className={styles.qImage} src={q.imageUrl} alt="문제 그림" loading="lazy" />}
+        {q.imageUrl && <img className={styles.qImage} src={q.imageUrl} alt="문제 그림" />}
         {q.audioUrl && <audio className={styles.qAudio} src={q.audioUrl} controls preload="none" controlsList="nodownload" aria-label={`${no}번 듣기`} />}
 
         {q.qtype === "choice" && (
@@ -151,7 +151,7 @@ export function ExamPaper({
                   className={`${styles.imgChoice} ${picked ? styles.picked : ""} ${key === v ? styles.keyed : ""} ${pen === v ? styles.pen : ""} ${onKeyPick ? styles.choiceGrade : ""}`}
                   onClick={() => choose(v)}
                 >
-                  <img src={src} alt="" loading="lazy" />
+                  <img src={src} alt="" />
                   {label ? (
                     <span className={styles.imgCaption}>
                       {num}
@@ -192,7 +192,8 @@ export function ExamPaper({
   };
 
   return (
-    <section className={styles.paper} aria-label="시험지">
+    // 채점용 표시(정답 고르기 안내·맞음/틀림 버튼·정답)는 시험지 흐름 밖에 띄워서, 시청자가 낙서할 때 본 시험지와 문항 위치가 똑같게
+    <section className={`${styles.paper} ${onKeyPick || onMark || showKey ? styles.paperGrading : ""}`} aria-label="시험지">
       <div className={styles.paperHead}>
         <span className={styles.paperRound}>{title}</span>
         {subtitle && <span className={styles.paperArea}>{subtitle}</span>}

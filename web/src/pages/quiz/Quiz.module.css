@@ -1900,3 +1900,39 @@
   overflow: auto;
   padding: 0 max(12px, 2vw) 40px;
 }
+
+/* 채점 화면 — 채점용 표시가 문항 높이를 바꾸지 않게(낙서 좌표가 시청자 화면과 그대로 맞도록).
+   안내·채점 버튼은 문항 아래 빈 간격에, 정답은 "답" 줄 오른쪽에 띄움. 마지막 문항 아래엔 그만큼 여백만 더함(위쪽 위치는 안 바뀜) */
+.paperGrading .q {
+  position: relative;
+}
+.paperGrading .pickHint {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  margin-top: 6px;
+  white-space: nowrap;
+}
+.paperGrading .markBar {
+  position: absolute;
+  top: 100%;
+  left: 24px;
+  right: 0;
+  margin-top: 6px;
+  z-index: 2;
+}
+.paperGrading .short {
+  position: relative;
+}
+.paperGrading .shortKey {
+  position: absolute;
+  top: -2px;
+  right: 0;
+  max-width: 70%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.paperGrading .qCol {
+  padding-bottom: 64px;
+}
