@@ -192,15 +192,12 @@ function MyRank({ rows }: { rows: RankingRow[] }) {
     <Card title="내 순위" className={styles.myCard} tone="feature">
       <div className={styles.myRow}>
         <span className={`${styles.myRank} num`}>{idx >= 0 ? <>{idx + 1}<small>위</small></> : <small>{rows.length}위 밖</small>}</span>
-        <span className={`${styles.myPts} num`}>
-          {balance != null ? fmt(balance) : <SkelInline w={90} h={20} />}
-          <small>P</small>
-        </span>
-      </div>
-      <div className={styles.myMeta}>
-        <span>이번 달에 늘어난 포인트</span>
-        <span className={styles.myBal}>
-          <Wallet size={13} aria-hidden="true" /> 보유 <b className="num">{me.data ? fmt(me.data.balance) : "–"}P</b>
+        <span className={styles.myScore}>
+          <span className={`${styles.myPts} num`}>
+            {balance != null ? fmt(balance) : <SkelInline w={90} h={20} />}
+            <small>P</small>
+          </span>
+          <span className={styles.myScoreLabel}>이번 달 점수</span>
         </span>
       </div>
       {idx === 0 ? (
@@ -213,6 +210,12 @@ function MyRank({ rows }: { rows: RankingRow[] }) {
           </p>
         )
       )}
+      <div className={styles.myBal}>
+        <span>
+          <Wallet size={14} aria-hidden="true" /> 보유 포인트
+        </span>
+        <b className="num">{me.data ? fmt(me.data.balance) : "–"}P</b>
+      </div>
     </Card>
   );
 }

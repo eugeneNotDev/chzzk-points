@@ -548,26 +548,34 @@
   color: var(--c-text-3);
 }
 
-/* 내 순위 — 점수 설명 + 내 보유 포인트(내 카드에서만 보임) */
-.myMeta {
+/* 내 순위 — 점수 밑 라벨 + 맨 아래 내 보유 포인트 줄(내 카드에서만 보임) */
+.myScore {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+.myScoreLabel {
+  margin-top: 1px;
+  font-size: 12px;
+  color: var(--c-text-3);
+}
+.myBal {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  margin-top: 4px;
-  font-size: 12.5px;
-  color: var(--c-text-3);
-}
-.myBal {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 2px 9px;
-  border-radius: 999px;
-  background: var(--c-surface-2);
-  border: 1px solid var(--c-border);
+  margin-top: 10px;
+  padding-top: 12px;
+  border-top: 1px solid var(--c-border);
+  font-size: 13.5px;
   color: var(--c-text-2);
 }
+.myBal span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
 .myBal b {
+  font-size: 15px;
   color: var(--c-text);
 }
