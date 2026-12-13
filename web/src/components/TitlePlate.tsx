@@ -112,6 +112,7 @@ export function PlateBg({ bg }: { bg: TitlePlateT["bg"] | undefined }) {
   if (bg === "radio") return <PlateRadio />;
   if (bg === "ward") return <PlateWard />;
   if (bg === "lock") return <PlateLock />;
+  if (bg === "cubnight") return <PlateCubNight />;
   return null;
 }
 
@@ -237,6 +238,35 @@ export function PlateCounsel() {
       <span className="tp-lab">COUNSEL · ROOM 03</span>
       <span className="tp-sess">SESSION 17</span>
     </span>
+  );
+}
+
+// 늑대반 밤하늘(장우진) — 밤하늘(PlateDream) 위로 발바닥이 왼→오로 한 발씩 콕 찍혔다가 앞 발자국부터 사라짐.
+// 칭호 아이콘과 같은 발바닥 모양(그림 대신 아이콘·빛·움직임만). 시상대·상점 칸에만 "WOLF CLASS · AGE 5 / NO.05".
+const CUB_STEPS = Array.from({ length: 9 }, (_, i) => {
+  const up = i % 2 === 0; // 왼발·오른발 번갈아 위아래
+  const wave = Math.sin((i / 8) * Math.PI) * -10; // 살짝 휘어진 길
+  return { "--x": `${6 + i * 11}%`, "--dy": `${(up ? -1 : 1) * 7 + wave}px`, "--i": i, "--r": `${up ? 78 : 102}deg` } as CSSProperties;
+});
+export function PlateCubNight() {
+  const paw = TITLE_ICON_MAP.get("paw");
+  return (
+    <>
+      <PlateDream />
+      <span className="tp-sky tp-cubnight" aria-hidden="true">
+        <span className="tp-cglow" />
+        <span className="tp-cpath">
+          {paw &&
+            CUB_STEPS.map((s, i) => (
+              <svg key={i} className="tp-cpaw" viewBox={paw.viewBox ?? "0 0 256 256"} style={s}>
+                <path d={paw.d} />
+              </svg>
+            ))}
+        </span>
+        <span className="tp-clab">WOLF CLASS · AGE 5</span>
+        <span className="tp-cno">NO.05</span>
+      </span>
+    </>
   );
 }
 

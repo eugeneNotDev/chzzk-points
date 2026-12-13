@@ -940,6 +940,102 @@
   display: none;
 }
 
+/* ── 늑대반 밤하늘(cubnight, 장우진) ──
+   바탕·글자는 밤하늘(.tp-bg-night 같이 붙음) 그대로. 달빛을 넓고 은은하게 + 발자국 + 구석 표기 */
+.tp-cubnight .tp-cglow {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(60% 90% at 100% 0%, rgba(255, 238, 200, 0.1), transparent 65%), radial-gradient(80% 60% at 50% 120%, rgba(255, 225, 170, 0.06), transparent 70%);
+  animation: tp-cglow 8s ease-in-out infinite;
+}
+@keyframes tp-cglow {
+  50% {
+    opacity: 0.55;
+  }
+}
+/* 발자국 — 한 발씩 콕 찍히고(살짝 눌리듯) 남았다가 앞 발자국부터 사라짐. 9초 주기 */
+.tp-cubnight .tp-cpath {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 18%;
+  height: 0;
+}
+.tp-cubnight .tp-cpaw {
+  position: absolute;
+  left: var(--x);
+  top: var(--dy);
+  width: 11px;
+  height: 11px;
+  margin: -5.5px 0 0 -5.5px;
+  fill: var(--tp-moon);
+  opacity: 0;
+  transform: rotate(var(--r)) scale(1.4);
+  filter: drop-shadow(0 0 3px color-mix(in srgb, var(--tp-moon) 60%, transparent));
+  animation: tp-cstep 9s ease-out infinite;
+  animation-delay: calc(var(--i) * 0.42s - 1.6s);
+}
+@keyframes tp-cstep {
+  0% {
+    opacity: 0;
+    transform: rotate(var(--r)) scale(1.4);
+  }
+  3% {
+    opacity: 0.55;
+    transform: rotate(var(--r)) scale(0.92);
+  }
+  5% {
+    opacity: 0.42;
+    transform: rotate(var(--r)) scale(1);
+  }
+  45% {
+    opacity: 0.3;
+  }
+  62%,
+  100% {
+    opacity: 0;
+    transform: rotate(var(--r)) scale(1);
+  }
+}
+.tp-card .tp-cubnight .tp-cpath {
+  bottom: 13%;
+}
+.tp-card .tp-cubnight .tp-cpaw {
+  width: 13px;
+  height: 13px;
+  margin: -6.5px 0 0 -6.5px;
+}
+/* 랭킹 줄 — 칭호 글자 뒤로 지나가지 않게 가운데~오른쪽에만, 더 작게 */
+.tp:not(.tp-card) .tp-cubnight .tp-cpath {
+  left: 38%;
+  right: 14%;
+  bottom: 50%;
+}
+.tp:not(.tp-card) .tp-cubnight .tp-cpaw {
+  top: calc(var(--dy) * 0.55);
+  width: 8px;
+  height: 8px;
+  margin: -4px 0 0 -4px;
+}
+/* 구석 표기 — 시상대·상점 칸만 */
+.tp-cubnight :is(.tp-clab, .tp-cno) {
+  position: absolute;
+  top: 11px;
+  font: 600 9px/1 ui-monospace, Consolas, monospace;
+  letter-spacing: 0.14em;
+  color: color-mix(in srgb, var(--tp-moon) 40%, transparent);
+  white-space: nowrap;
+}
+.tp-cubnight .tp-clab {
+  left: 14px;
+}
+.tp-cubnight .tp-cno {
+  right: 44px;
+}
+.tp:not(.tp-card) .tp-cubnight :is(.tp-clab, .tp-cno) {
+  display: none;
+}
+
 /* ── 심야 주파수(radio, 현야기담) ──
    심야 하늘(별·초승달·구름) 아래 라디오 다이얼. 바늘이 채널을 찾는 동안 잡음이 끼고 주파수 숫자가 바뀌다가
    97.3에 맞으면 잡음이 걷히고 칭호 앞 전파 아이콘이 켜짐. */
@@ -1992,6 +2088,14 @@
   }
   .tp-lock .tp-pill b em::after {
     animation-duration: 24s !important;
+    animation-iteration-count: infinite !important;
+  }
+  .tp-cubnight .tp-cglow {
+    animation-duration: 8s !important;
+    animation-iteration-count: infinite !important;
+  }
+  .tp-cubnight .tp-cpaw {
+    animation-duration: 9s !important;
     animation-iteration-count: infinite !important;
   }
 }

@@ -11,6 +11,7 @@
 //     상담실(counsel): 어두운 방 + 숨 쉬는 스탠드 불빛·먼지 + 블라인드 빛 + 김 나는 찻잔(상담사). 글자는 명조체
 //     심야 주파수(radio): 별·초승달 밤하늘 + 채널을 찾는 라디오 다이얼(현야기담). 글자는 명조체
 //     당직실(ward): 형광등 빛이 닿는 타일 벽 + 링거 + 핏자국, 형광등이 깜빡이면 칭호까지 어두워짐(장의사)
+//     늑대반 밤하늘(cubnight): 밤하늘 그대로 + 발바닥이 한 발씩 찍혔다 사라짐 + 구석 표기(장우진)
 //     잠금 화면(lock): 휴대폰 잠금 화면 + 알림 섬·쌓이는 알림 + 칭호 앞 안 읽음 배지(비서)
 //     라이트 테마에서도 배경 그대로 — 색 계산도 다크 기준으로 함
 //   두 색(바탕+글자 / 그라데이션) : 바탕·테두리에 두 색이 은은하게
@@ -44,6 +45,7 @@ export function titlePlate(value: string | null | undefined, light: boolean): Ti
   if (bg) light = false; // 배경이 있으면 테마와 상관없이 그 배경 위 색으로
   const cls = ["tp", `tp-${design}`];
   if (bg) cls.push(`tp-bg-${bg}`);
+  if (bg === "cubnight") cls.push("tp-bg-night"); // 바탕·글자색은 밤하늘 규칙을 그대로 씀
   if (color === "rainbow") cls.push("tp-rainbow");
   if (color2) cls.push("tp-two");
   if (star) cls.push("tp-starred");
