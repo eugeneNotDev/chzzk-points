@@ -50,8 +50,14 @@
 .podium {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  align-items: end;
+  align-items: stretch; /* 세 칸 높이를 맞춘 뒤 2·3위를 아래로 내려 계단 모양 — 칭호 줄 수가 달라도 1위가 제일 높게 */
   gap: 12px;
+}
+.podium .p2 {
+  padding-top: 18px;
+}
+.podium .p3 {
+  padding-top: 34px;
 }
 .step {
   --pc: var(--c-silver);
@@ -93,9 +99,11 @@
 /* 윗칸 — 칭호 없을 땐 순위 색(칭호 있으면 title-plate.css의 .tp.tp-card가 바탕·테두리를 덮어씀) */
 .stepTop {
   position: relative;
+  flex: 1;
   display: flex;
   flex-direction: column;
   align-items: center;
+  justify-content: center;
   gap: 8px;
   min-width: 0;
   padding: 20px 14px 18px;
