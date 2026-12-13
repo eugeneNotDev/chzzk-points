@@ -1,6 +1,6 @@
 // 퀴즈(유진고사) — 모의고사(시청자). 제출 마감 전까진 시험지를 풀고 몇 번이든 다시 제출할 수 있음.
 // 채점은 방송에서 시험지를 한 장씩 띄워 놓고 함(관리자 화면). 결과 발표 뒤엔 맞은 수·순위·내 시험지 채점 결과.
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Check, PencilLine, Trophy } from "lucide-react";
 import { Card } from "../../components/Card";
@@ -169,15 +169,7 @@ export function ExamPaper({
         {q.qtype === "short" && (
           <label className={styles.short}>
             <span className={styles.shortLabel}>답</span>
-            <input
-              className={styles.shortInput}
-              type="text"
-              maxLength={100}
-              value={mine}
-              readOnly={!editable}
-              placeholder={editable ? "여기에 적어요" : "안 적음"}
-              onChange={(e) => onPick?.(q.id, e.target.value)}
-            />
+            <ShortAnswer value={mine} editable={editable} onChange={(v) => onPick?.(q.id, v)} />
             {key && <span className={styles.shortKey}>정답: {key}</span>}
           </label>
         )}
@@ -502,3 +494,37 @@ function ExamResult({ quiz }: { quiz: ExamView }) {
     </div>
   );
 }
+
+// 단답형 답 칸 — 한 줄 입력처럼 쓰되(줄바꿈 X) 길면 다음 줄로 넘어가며 칸이 늘어남.
+// 예전엔 한 줄짜리 input이라 긴 답(번외 "남길 말" 등)이 시험지·채점 화면에서 잘려 보였음.
+function ShortAnswer({ value, editable, onChange }: { value: string; editable: boolean; onChange: (v: string) => void }) {
+  const ref = useRef<HTMLTextAreaElement>(null);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const fit = () => {
+      el.style.height = "auto";
+      el.style.height = `${el.scrollHeight}px`;
+    };
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [value]);
+  return (
+    <textarea
+      ref={ref}
+      className={styles.shortInput}
+      rows={1}
+      maxLength={100}
+      value={value}
+      readOnly={!editable}
+      placeholder={editable ? "여기에 적어요" : "안 적음"}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") e.preventDefault();
+      }}
+      onChange={(e) => onChange(e.target.value.replace(/[\r\n]+/g, " "))}
+    />
+  );
+}
+

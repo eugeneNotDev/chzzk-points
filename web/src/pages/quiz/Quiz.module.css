@@ -385,8 +385,14 @@
   color: var(--c-text-3);
 }
 .shortInput {
-  height: 44px;
-  padding: 0 2px;
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  padding: 11px 2px 9px;
+  resize: none;
+  overflow: hidden;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
   border: 0;
   border-bottom: 1.5px solid var(--c-border-strong);
   background: transparent;
