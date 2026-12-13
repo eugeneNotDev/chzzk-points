@@ -2,7 +2,7 @@
 import { SkelInline } from "../components/Skeleton";
 import { LoadError } from "../components/LoadError";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { CalendarClock, Crown, Info, Lock, Medal, TrendingUp } from "lucide-react";
+import { CalendarClock, Crown, Info, Lock, Medal, TrendingUp, Wallet } from "lucide-react";
 import { Card, EmptyState } from "../components/Card";
 import { PageHead } from "../components/ui";
 import { RankingList } from "../components/RankingList";
@@ -195,6 +195,12 @@ function MyRank({ rows }: { rows: RankingRow[] }) {
         <span className={`${styles.myPts} num`}>
           {balance != null ? fmt(balance) : <SkelInline w={90} h={20} />}
           <small>P</small>
+        </span>
+      </div>
+      <div className={styles.myMeta}>
+        <span>이번 달에 번 포인트</span>
+        <span className={styles.myBal}>
+          <Wallet size={13} aria-hidden="true" /> 보유 <b className="num">{me.data ? fmt(me.data.balance) : "–"}P</b>
         </span>
       </div>
       {idx === 0 ? (
