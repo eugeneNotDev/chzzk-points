@@ -1,4 +1,4 @@
-// 방송 코드 — 만들기(고정/랜덤/카드 뽑기, 선착순, 지속 시간) · 진행 중인 코드(남은 시간·받은 인원, 지금 종료) · 지난 코드.
+// 방송 코드 — 만들기(고정/랜덤/카드 뽑기, 선착순, 지속 시간) · 진행 중인 코드들(최대 5개 동시, 남은 시간·받은 인원, 지금 종료) · 지난 코드.
 // 남은 시간은 서버 시각 기준. 진행 중이면 10초마다 받은 인원을 새로 불러옴.
 import { useEffect, useState, type FormEvent } from "react";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -12,8 +12,9 @@ import styles from "./Admin.module.css";
 import { alertDialog, confirmDialog, copyDialog } from "../../lib/dialog";
 
 type Code = { id: number; code: string; points: number; pointsMax: number | null; cards: number[] | null; maxUses: number | null; usedCount: number; expiresAt: string | null; endedAt: string | null; createdAt: string };
-type CodesData = { active: Code | null; past: Code[]; page: number; totalPages: number; overlayUrl: string | null; serverNow: string };
+type CodesData = { actives: Code[]; past: Code[]; page: number; totalPages: number; overlayUrl: string | null; serverNow: string };
 
+const MAX_ACTIVE = 5; // 동시에 진행할 수 있는 코드 수(0129_stream_code_multi_active.sql)
 const ERR: Record<string, string> = {
   invalid_code: "코드는 한글/영문/숫자 2~20자로 써주세요.",
   invalid_points: "포인트를 1 이상으로 넣어주세요.",
@@ -21,6 +22,8 @@ const ERR: Record<string, string> = {
   invalid_minutes: "지속 시간은 1분 이상이거나 비워두세요(비우면 무제한).",
   invalid_points_max: "랜덤 최대 포인트는 최소보다 커야 해요.",
   invalid_cards: "카드는 2~10장, 포인트는 0 이상이고 한 장은 1P 이상이어야 해요.",
+  duplicate_code: "같은 코드가 이미 진행 중이에요. 다른 코드를 써주세요.",
+  too_many_active: `코드는 동시에 ${MAX_ACTIVE}개까지 띄울 수 있어요. 하나를 종료하고 만들어주세요.`,
 };
 type PayMode = "fixed" | "random" | "cards";
 const PAY_MODES: [PayMode, string][] = [
@@ -43,7 +46,7 @@ export function CodesTab() {
   const q = useQuery({
     queryKey: ["admin", "codes", page],
     placeholderData: keepPreviousData,
-    refetchInterval: (query) => (query.state.data?.active ? 10_000 : false),
+    refetchInterval: (query) => (query.state.data?.actives.length ? 10_000 : false),
     queryFn: async () => {
       const d = await apiFetch<CodesData>(`${API.adminStreamCodes}?page=${page}`);
       const off = new Date(d.serverNow).getTime() - Date.now();
@@ -53,17 +56,20 @@ export function CodesTab() {
   const d = q.data;
   const reload = () => qc.invalidateQueries({ queryKey: ["admin", "codes"] });
 
-  // 1초마다 남은 시간 갱신, 다 되면 다시 불러옴
+  // 1초마다 남은 시간 갱신, 하나라도 시간이 다 되면 다시 불러옴
+  const actives = d?.actives ?? [];
+  const timed = actives.some((c) => c.expiresAt);
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
-    if (!d?.active?.expiresAt) return;
+    if (!timed) return;
     const t = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(t);
-  }, [d?.active?.expiresAt]);
-  const left = d?.active ? (d.active.expiresAt ? new Date(d.active.expiresAt).getTime() - (now + d.offset) : Infinity) : 0;
+  }, [timed]);
+  const leftOf = (c: Code) => (c.expiresAt ? new Date(c.expiresAt).getTime() - (now + (d?.offset ?? 0)) : Infinity);
+  const anyExpired = actives.some((c) => leftOf(c) <= 0);
   useEffect(() => {
-    if (d?.active && left <= 0) reload();
-  }, [left <= 0, d?.active?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (anyExpired) reload();
+  }, [anyExpired]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const [code, setCode] = useState("");
   const [points, setPoints] = useState("100");
@@ -89,7 +95,7 @@ export function CodesTab() {
     if (maxUses.trim() && !isPosInt(maxUses)) return setMsg({ text: ERR.invalid_max_uses });
     if (minutes.trim() && !isPosInt(minutes)) return setMsg({ text: ERR.invalid_minutes });
     if (random && (!isPosInt(pointsMax) || Number(pointsMax) <= Number(points))) return setMsg({ text: ERR.invalid_points_max });
-    if (d?.active && left > 0 && !(await confirmDialog(`진행 중인 코드(${d.active.code})를 끝내고 새 코드를 만들까요?`))) return;
+    if (actives.length >= MAX_ACTIVE) return setMsg({ text: ERR.too_many_active });
     setBusy(true);
     try {
       const r = await apiFetch<{ code: string }>(API.adminStreamCodes, {
@@ -117,9 +123,8 @@ export function CodesTab() {
     }
   };
 
-  const end = async () => {
-    const a = d?.active;
-    if (!a || !(await confirmDialog(`코드 ${a.code}를 지금 종료할까요? 종료하면 더 이상 입력할 수 없어요.`, { danger: true }))) return;
+  const end = async (a: Code) => {
+    if (!(await confirmDialog(`코드 ${a.code}를 지금 종료할까요? 종료하면 더 이상 입력할 수 없어요.`, { danger: true }))) return;
     try {
       await apiFetch(API.adminStreamCodes, { body: { action: "end", id: a.id } });
     } catch (er) {
@@ -139,7 +144,6 @@ export function CodesTab() {
     }
   };
 
-  const a = d?.active;
   return (
     <>
       <Card title="방송 코드 만들기">
@@ -248,32 +252,39 @@ export function CodesTab() {
         )}
       </Card>
 
-      <Card title="진행 중인 코드">
-        {!a ? (
+      <Card title={`진행 중인 코드 ${actives.length}/${MAX_ACTIVE}`}>
+        {actives.length === 0 ? (
           <EmptyState>진행 중인 코드가 없어요.</EmptyState>
         ) : (
-          <div className={styles.activeCode}>
-            <div className={`${styles.codeBig} num`}>{a.code}</div>
-            <div className={styles.codeMeta}>
-              <span className={styles.codeTime}>
-                <Timer size={16} aria-hidden="true" /> {left === Infinity ? "제한 없음" : mmss(left)}
-              </span>
-              <span>
-                {pointsLabel(a)} ·{" "}
-                {a.maxUses ? (
-                  <>
-                    선착순 {num(a.maxUses)}명 중 <b>{num(a.usedCount)}명</b> 받음
-                  </>
-                ) : (
-                  <>
-                    <b>{num(a.usedCount)}명</b> 받음 · 무제한
-                  </>
-                )}
-              </span>
-            </div>
-            <button type="button" className="btn btn-danger btn-sm" onClick={end}>
-              지금 종료
-            </button>
+          <div className={styles.activeList}>
+            {actives.map((a) => {
+              const left = leftOf(a);
+              return (
+                <div key={a.id} className={styles.activeCode}>
+                  <div className={`${styles.codeBig} num`}>{a.code}</div>
+                  <div className={styles.codeMeta}>
+                    <span className={styles.codeTime}>
+                      <Timer size={16} aria-hidden="true" /> {left === Infinity ? "제한 없음" : mmss(left)}
+                    </span>
+                    <span>
+                      {pointsLabel(a)} ·{" "}
+                      {a.maxUses ? (
+                        <>
+                          선착순 {num(a.maxUses)}명 중 <b>{num(a.usedCount)}명</b> 받음
+                        </>
+                      ) : (
+                        <>
+                          <b>{num(a.usedCount)}명</b> 받음 · 무제한
+                        </>
+                      )}
+                    </span>
+                  </div>
+                  <button type="button" className="btn btn-danger btn-sm" onClick={() => end(a)}>
+                    지금 종료
+                  </button>
+                </div>
+              );
+            })}
           </div>
         )}
       </Card>

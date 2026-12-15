@@ -661,6 +661,16 @@
   gap: 18px;
   flex-wrap: wrap;
 }
+/* 진행 중인 코드 여러 개 — 줄마다 구분선 */
+.activeList {
+  display: flex;
+  flex-direction: column;
+}
+.activeList > .activeCode + .activeCode {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--c-border);
+}
 .codeBig {
   font-family: var(--font-logo);
   letter-spacing: 0;

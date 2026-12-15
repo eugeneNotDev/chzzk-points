@@ -32,12 +32,13 @@
     animation: toast-in 0.3s ease-out, toast-out 0.5s ease-in 9.5s forwards;
   }
   .toast .who { color: #00e5a0; font-weight: 700; }
-  /* 방송 코드 박스(왼쪽 위) — overlay.html?key=... 로 열었을 때만 뜸.
+  /* 방송 코드 박스(왼쪽 위) — overlay.html?key=... 로 열었을 때만 뜸. 여러 개 진행 중이면 먼저 만든 것부터 위에서 아래로 쌓임(최대 5개).
      글꼴은 사이트 로고/제목과 같은 고도체(Godo) — 한글 코드도 예쁘게 보이게(style.css의 --font-logo와 같은 파일). */
   @font-face { font-family: "Godo"; src: url("//cdn.jsdelivr.net/korean-webfonts/1/corps/godo/Godo/GodoM.woff2") format("woff2"); font-weight: 400; font-display: swap; }
   @font-face { font-family: "Godo"; src: url("//cdn.jsdelivr.net/korean-webfonts/1/corps/godo/Godo/GodoB.woff2") format("woff2"); font-weight: 700; font-display: swap; }
+  .code-list { position: fixed; top: 32px; left: 32px; display: flex; flex-direction: column; gap: 12px; width: max-content; max-width: calc(100vw - 64px); }
   .code-box {
-    position: fixed; top: 32px; left: 32px; width: max-content; min-width: 280px; max-width: calc(100vw - 64px); box-sizing: border-box;
+    position: relative; min-width: 280px; box-sizing: border-box;
     background: rgba(16, 19, 23, 0.88); color: #fff; border-radius: 12px; padding: 14px 18px 13px;
     box-shadow: 0 8px 28px rgba(0, 0, 0, 0.35); border: 1px solid rgba(0, 229, 160, 0.35);
     font-family: "Godo", system-ui, "Noto Sans KR", sans-serif;
@@ -87,14 +88,18 @@
   <!-- OBS 브라우저 소스로 이 페이지를 추가함. 배경 투명 처리 이미 돼있음. -->
   <div id="overlay-root"></div>
   <!-- 방송 코드 — 주소에 ?key=...(관리자 페이지 "방송 코드" 탭에서 복사)가 있을 때만 씀. -->
-  <div class="code-box" id="code-box" hidden>
-    <div class="label"><span>방송 코드</span><span class="time" id="code-time">10:00</span></div>
-    <div class="code" id="code-text"></div>
-    <div class="sub"><span><b id="code-points"></b></span><span id="code-uses"></span></div>
-    <div class="cards" id="code-cards" hidden></div>
-    <div class="bar"><i id="code-bar"></i></div>
-    <div class="where">eugene4lpha.com → 출석체크에서 입력</div>
-  </div>
+  <!-- 진행 중인 코드마다 아래 틀(code-tpl)을 복사해서 code-list에 넣음. 안내 문구(where)는 맨 아래 박스에만. -->
+  <div class="code-list" id="code-list"></div>
+  <template id="code-tpl">
+    <div class="code-box">
+      <div class="label"><span>방송 코드</span><span class="time">10:00</span></div>
+      <div class="code"></div>
+      <div class="sub"><span><b class="pts"></b></span><span class="uses"></span></div>
+      <div class="cards" hidden></div>
+      <div class="bar"><i></i></div>
+      <div class="where">eugene4lpha.com → 출석체크에서 입력</div>
+    </div>
+  </template>
 
   <script type="module">
     import { supabase } from "./assets/js/supabase-client.js";
@@ -147,34 +152,56 @@
     // stream-code 함수에서 지금 코드를 받아오고, 이후 변화는 이 key가 들어간 이름의 채널(broadcast)로 받음.
     const overlayKey = new URLSearchParams(location.search).get("key");
     const STREAM_CODE_URL = "https://azowisiuyeohhfxxmewb.supabase.co/functions/v1/stream-code";
-    const codeBox = document.getElementById("code-box");
-    let activeCode = null;
+    const codeList = document.getElementById("code-list");
+    const codeTpl = document.getElementById("code-tpl");
+    const codes = new Map(); // 코드 id → { c: 코드 정보, el: 박스 }
     let clockOffset = 0; // 서버 시각 - 이 PC 시각
+    const fmt = (n) => Number(n).toLocaleString("ko-KR");
 
     function syncClock(serverNow) {
       const t = new Date(serverNow).getTime();
       if (Number.isFinite(t)) clockOffset = t - Date.now();
     }
     // 남은 시간(ms). 시간 제한 없는 코드(expiresAt 없음)면 Infinity.
-    function remainingMs() {
-      if (!activeCode) return 0;
-      if (!activeCode.expiresAt) return Infinity;
-      return new Date(activeCode.expiresAt).getTime() - (Date.now() + clockOffset);
+    function remainingMs(c) {
+      if (!c.expiresAt) return Infinity;
+      return new Date(c.expiresAt).getTime() - (Date.now() + clockOffset);
     }
     function isSoldOut(c) {
       return c.maxUses != null && c.usedCount >= c.maxUses;
     }
-    function hideCode() {
-      activeCode = null;
-      codeBox.hidden = true;
+    // 안내 문구는 맨 아래 박스에만 — 여러 개 떠도 한 번만 보이게.
+    function updateWhere() {
+      const boxes = [...codeList.children];
+      boxes.forEach((el, i) => { el.querySelector(".where").hidden = i !== boxes.length - 1; });
     }
-    function renderCode() {
-      if (!activeCode || remainingMs() <= 0 || isSoldOut(activeCode)) { hideCode(); return; }
-      const c = activeCode;
-      document.getElementById("code-text").textContent = c.code;
-      const fmt = (n) => Number(n).toLocaleString("ko-KR");
-      document.getElementById("code-points").textContent = c.cards ? `카드 뽑기 ${c.cards.length}장` : c.pointsMax ? `${fmt(c.points)}~${fmt(c.pointsMax)}P 랜덤` : `+${fmt(c.points)}P`;
-      const cardsEl = document.getElementById("code-cards");
+    function removeCode(id) {
+      const e = codes.get(id);
+      if (!e) return;
+      e.el.remove();
+      codes.delete(id);
+      updateWhere();
+    }
+    function renderCode(c) {
+      if (!c) return;
+      if (remainingMs(c) <= 0 || isSoldOut(c)) { removeCode(c.id); return; }
+      let e = codes.get(c.id);
+      if (!e) {
+        const el = codeTpl.content.firstElementChild.cloneNode(true);
+        // 먼저 만든 코드가 위 — 만든 시각 순서대로 끼워 넣음
+        const t0 = new Date(c.createdAt).getTime();
+        const after = [...codes.values()]
+          .filter((x) => new Date(x.c.createdAt).getTime() > t0)
+          .sort((a, b) => new Date(a.c.createdAt).getTime() - new Date(b.c.createdAt).getTime())[0];
+        codeList.insertBefore(el, after ? after.el : null);
+        e = { c, el };
+        codes.set(c.id, e);
+      }
+      e.c = c;
+      const el = e.el;
+      el.querySelector(".code").textContent = c.code;
+      el.querySelector(".pts").textContent = c.cards ? `카드 뽑기 ${c.cards.length}장` : c.pointsMax ? `${fmt(c.points)}~${fmt(c.pointsMax)}P 랜덤` : `+${fmt(c.points)}P`;
+      const cardsEl = el.querySelector(".cards");
       cardsEl.replaceChildren(
         ...(c.cards ?? []).slice().sort((a, b) => b - a).map((v) => {
           const chip = document.createElement("span");
@@ -184,28 +211,32 @@
         }),
       );
       cardsEl.hidden = !c.cards;
-      document.getElementById("code-uses").innerHTML = c.maxUses != null
-        ? `선착순 <b>${(c.maxUses - c.usedCount).toLocaleString("ko-KR")}</b>/${c.maxUses.toLocaleString("ko-KR")}명 남음`
+      el.querySelector(".uses").innerHTML = c.maxUses != null
+        ? `선착순 <b>${fmt(c.maxUses - c.usedCount)}</b>/${fmt(c.maxUses)}명 남음`
         : "";
-      tick();
-      codeBox.hidden = false;
+      tickOne(e);
+      updateWhere();
     }
-    function tick() {
-      if (!activeCode) return;
-      const left = remainingMs();
-      if (left <= 0) { hideCode(); return; }
-      const bar = document.getElementById("code-bar");
+    function tickOne(e) {
+      const c = e.c;
+      const left = remainingMs(c);
+      if (left <= 0) { removeCode(c.id); return; }
+      const bar = e.el.querySelector(".bar i");
+      const time = e.el.querySelector(".time");
       if (left === Infinity) {
-        document.getElementById("code-time").textContent = "제한 없음";
+        time.textContent = "제한 없음";
         bar.parentElement.hidden = true;
         return;
       }
       bar.parentElement.hidden = false;
       const sec = Math.ceil(left / 1000);
-      document.getElementById("code-time").textContent = `${String(Math.floor(sec / 60)).padStart(2, "0")}:${String(sec % 60).padStart(2, "0")}`;
+      time.textContent = `${String(Math.floor(sec / 60)).padStart(2, "0")}:${String(sec % 60).padStart(2, "0")}`;
       // 막대는 만든 시각~끝나는 시각 전체 길이 대비 남은 비율.
-      const total = new Date(activeCode.expiresAt).getTime() - new Date(activeCode.createdAt).getTime();
+      const total = new Date(c.expiresAt).getTime() - new Date(c.createdAt).getTime();
       bar.style.width = `${Math.max(0, Math.min(100, total > 0 ? (left / total) * 100 : 0))}%`;
+    }
+    function tick() {
+      for (const e of [...codes.values()]) tickOne(e);
     }
 
     async function fetchActiveCode() {
@@ -217,8 +248,11 @@
         }
         const data = await res.json();
         syncClock(data.serverNow);
-        activeCode = data.active;
-        renderCode();
+        // 새 함수는 actives(여러 개), 예전 함수는 active(하나)만 줌
+        const list = Array.isArray(data.actives) ? data.actives : data.active ? [data.active] : [];
+        const ids = new Set(list.map((c) => c.id));
+        for (const id of [...codes.keys()]) if (!ids.has(id)) removeCode(id);
+        list.forEach(renderCode);
       } catch (err) {
         console.error("[overlay] 방송 코드 조회 실패", err);
       }
@@ -445,17 +479,14 @@
         .channel(`stream-code-${overlayKey}`)
         .on("broadcast", { event: "code" }, ({ payload }) => {
           syncClock(payload.serverNow);
-          activeCode = payload;
-          renderCode();
+          renderCode(payload);
         })
         .on("broadcast", { event: "update" }, ({ payload }) => {
-          if (!activeCode || activeCode.id !== payload.id) return;
-          activeCode.usedCount = payload.usedCount;
-          renderCode();
+          const e = codes.get(payload.id);
+          if (!e) return;
+          renderCode({ ...e.c, usedCount: payload.usedCount });
         })
-        .on("broadcast", { event: "end" }, ({ payload }) => {
-          if (activeCode && activeCode.id === payload.id) hideCode();
-        })
+        .on("broadcast", { event: "end" }, ({ payload }) => removeCode(payload.id))
         .on("broadcast", { event: "drawing" }, ({ payload }) => onDrawing(payload))
         .on("broadcast", { event: "drawing-hide" }, ({ payload }) => onDrawingHide(payload))
         .subscribe((status) => {

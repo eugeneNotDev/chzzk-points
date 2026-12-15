@@ -6,14 +6,14 @@
 // POST { action: "pick", codeId, index }  (로그인 필요) → { ok, points, picked, cards(섞인 순서 전체), balance }
 //   이미 고른 카드면 처음 고른 결과를 그대로 돌려줌. 실패 400: not_found / invalid_index / user_not_found
 // POST { action: "pending" }  (로그인 필요) → { pending: { codeId, code, cardCount } | null } — 입력만 하고 안 고른 카드
-// GET ?key=<오버레이 키>  (overlay.html 전용) → { active: { id, code, points, maxUses, usedCount, expiresAt } | null, serverNow }
+// GET ?key=<오버레이 키>  (overlay.html 전용) → { actives: [{ id, code, points, maxUses, usedCount, expiresAt }, ...], active(제일 최근 것, 예전 오버레이용), serverNow }
 //   키가 틀리면 401. 코드는 이 키를 가진 오버레이한테만 알려줌.
 
 import { getAdminClient } from "../_shared/db.ts";
 import { json } from "../_shared/http.ts";
 import { handleCors } from "../_shared/cors.ts";
 import { requireSession } from "../_shared/session.ts";
-import { broadcastToOverlay, getActiveCode, getOverlayKey, sameString, toStreamCode } from "../_shared/stream-code.ts";
+import { broadcastToOverlay, getActiveCodes, getOverlayKey, sameString, toStreamCode } from "../_shared/stream-code.ts";
 
 const KNOWN_ERRORS = ["invalid_code", "expired", "sold_out", "already_redeemed", "too_many_attempts", "user_not_found"];
 const PICK_ERRORS = ["not_found", "invalid_index", "user_not_found"];
@@ -29,8 +29,8 @@ Deno.serve(async (req: Request) => {
       const given = new URL(req.url).searchParams.get("key") ?? "";
       const key = await getOverlayKey(admin);
       if (!key || !given || !sameString(given, key)) return json({ error: "unauthorized" }, 401);
-      const active = await getActiveCode(admin);
-      return json({ active: active ? toStreamCode(active) : null, serverNow: new Date().toISOString() }, 200);
+      const actives = (await getActiveCodes(admin)).map(toStreamCode);
+      return json({ actives, active: actives.at(-1) ?? null, serverNow: new Date().toISOString() }, 200);
     }
 
     if (req.method !== "POST") return json({ error: "method_not_allowed" }, 405);

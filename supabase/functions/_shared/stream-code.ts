@@ -1,4 +1,4 @@
-// 방송 코드(0047_stream_codes.sql, 0051_stream_code_options.sql, 0118_stream_code_cards.sql) 공용 코드 — stream-code(시청자 입력/오버레이)와 admin-stream-codes(관리자)가 같이 씀.
+// 방송 코드(0047_stream_codes.sql, 0051_stream_code_options.sql, 0118_stream_code_cards.sql, 0129_stream_code_multi_active.sql) 공용 코드 — stream-code(시청자 입력/오버레이)와 admin-stream-codes(관리자)가 같이 씀.
 //
 // 오버레이(overlay.html?key=...)는 코드가 생기거나 바뀔 때 Realtime broadcast로 알림을 받음.
 // 채널 이름에 오버레이 키(app_secrets.overlay_key)가 들어가서, 키를 모르면 구독할 채널 이름 자체를 모름
@@ -47,18 +47,17 @@ export function isActive(r: StreamCodeRow): boolean {
   return !r.ended_at && timeOk && (r.max_uses == null || r.used_count < r.max_uses);
 }
 
-// 지금 진행 중인 코드(없으면 null). 진행 중인 건 한 번에 하나라 제일 최근 것만 보면 됨.
-export async function getActiveCode(admin: Admin): Promise<StreamCodeRow | null> {
+// 지금 진행 중인 코드들(먼저 만든 순). 동시에 최대 5개(0129_stream_code_multi_active.sql) — 넉넉히 20개까지 보고 거름.
+export async function getActiveCodes(admin: Admin): Promise<StreamCodeRow[]> {
   const { data, error } = await admin
     .from("stream_codes")
     .select("id, code, points, points_max, cards, max_uses, used_count, created_at, expires_at, ended_at")
     .is("ended_at", null)
     .gt("expires_at", new Date().toISOString())
-    .order("created_at", { ascending: false })
-    .limit(1)
-    .maybeSingle();
+    .order("created_at", { ascending: true })
+    .limit(20);
   if (error) throw new Error(`stream_codes 조회 실패: ${error.message}`);
-  return data && isActive(data) ? data : null;
+  return ((data ?? []) as StreamCodeRow[]).filter(isActive);
 }
 
 export async function getOverlayKey(admin: Admin): Promise<string | null> {
