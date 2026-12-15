@@ -163,7 +163,7 @@ function QuickTiles() {
 }
 
 function NoticePreview() {
-  const q = useNoticePreview(6);
+  const q = useNoticePreview(7); // 고정 공지 포함 총 7개
   const bloomN = useBloom(q.isLoading);
   useNoticeReadVersion();
   useTableRefetch("notices", [["notices"]]);

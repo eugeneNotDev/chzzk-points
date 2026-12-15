@@ -11,7 +11,7 @@ import type { SpecialTitle } from "../components/TitleBadge";
 
 export type NoticeRow = { id: number; title: string | null; pinned_at: string | null; created_at: string };
 
-// 홈 공지 미리보기 — 고정 공지를 맨 위에, 나머지는 최신순으로 채워서 고정 포함 total개만
+// 홈 공지 미리보기 — 고정 공지를 맨 위에, 나머지는 최신순으로 채워서 고정 포함 total개만(홈은 7개)
 export function useNoticePreview(total = 6) {
   return useQuery({
     queryKey: ["notices", "preview", total],
