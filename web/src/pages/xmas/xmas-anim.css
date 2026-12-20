@@ -1,0 +1,16 @@
+/* 편지 트리 움직임 — 화면 코드에서 이름으로 부르는 것들이라 전역(CSS Modules 밖)에 둠 */
+@keyframes xmasTwinkle { 0%, 100% { opacity: 1; } 50% { opacity: 0.25; } }
+@keyframes xmasShine { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(0.55); opacity: 0.6; } }
+@keyframes xmasBreathe { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(0.8); opacity: 0.6; } }
+@keyframes xmasMeteor {
+  0% { opacity: 0; transform: rotate(150deg) translateX(-60px); }
+  2% { opacity: 1; }
+  11% { opacity: 1; }
+  15% { opacity: 0; transform: rotate(150deg) translateX(420px); }
+  100% { opacity: 0; transform: rotate(150deg) translateX(420px); }
+}
+@keyframes xmasFall { from { transform: translateY(-65%); } to { transform: translateY(65%); } }
+@keyframes xmasSway { from { transform: translateX(-10px); } to { transform: translateX(10px); } }
+@keyframes xmasCall { 0%, 100% { border-color: rgba(255, 232, 170, 0.35); } 50% { border-color: rgba(255, 232, 170, 0.7); } }
+@keyframes xmasUnfold { from { opacity: 0; transform: translateY(18px) scaleY(0.82); } }
+@keyframes xmasSeal { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(0.82); opacity: 0.75; } }

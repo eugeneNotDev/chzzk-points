@@ -33,6 +33,7 @@ export const API = {
   rps: `${FUNCTIONS_BASE_URL}/rps`,
   oddEven: `${FUNCTIONS_BASE_URL}/odd-even`,
   ladder: `${FUNCTIONS_BASE_URL}/ladder`,
+  xmas: `${FUNCTIONS_BASE_URL}/xmas-letters`,
   songs: `${FUNCTIONS_BASE_URL}/songs`,
   drawings: `${FUNCTIONS_BASE_URL}/drawings`,
   ledgerBalance: `${FUNCTIONS_BASE_URL}/ledger-balance`,

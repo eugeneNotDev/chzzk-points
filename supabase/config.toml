@@ -114,3 +114,6 @@ verify_jwt = false
 
 [functions.stream-code]
 verify_jwt = false
+
+[functions.xmas-letters]
+verify_jwt = false

@@ -21,6 +21,7 @@ import {
   Star,
   Store,
   Trophy,
+  TreePine,
   UserRound,
   type LucideIcon, Palette } from "lucide-react";
 
@@ -49,6 +50,10 @@ const GROUPS: NavGroup[] = [
       { path: "notice.html", label: "공지사항", icon: Megaphone },
       { path: "schedule.html", label: "방송 스케줄", icon: CalendarDays },
     ],
+  },
+  {
+    title: "이벤트",
+    items: [{ path: "xmas.html", label: "편지 트리", icon: TreePine, beta: true }],
   },
   {
     title: "포인트",
@@ -89,7 +94,7 @@ const GROUPS: NavGroup[] = [
 ];
 
 // 실제 사이트 빌드에선 우진 키우기를 메뉴·주소에서 뺌
-export const NAV_GROUPS: NavGroup[] = GROUPS.map((g) => ({ ...g, items: g.items.filter((i) => (LIFE_ENABLED || !i.life) && (BETA || !i.beta)) }));
+export const NAV_GROUPS: NavGroup[] = GROUPS.map((g) => ({ ...g, items: g.items.filter((i) => (LIFE_ENABLED || !i.life) && (BETA || !i.beta)) })).filter((g) => g.items.length > 0);
 // 옛 주소(룰렛·가위바위보·홀짝이 따로 있던 때) → 오늘의 미니게임으로 넘김(main.tsx). copy-routes도 이 줄을 읽어서 주소를 만들어 둠.
 export const LEGACY_PATHS = [{ path: "roulette.html" }, { path: "rps.html" }, { path: "oddeven.html" }].map((p) => p.path);
 export const ALL_NAV_ITEMS = NAV_GROUPS.flatMap((g) => g.items);
