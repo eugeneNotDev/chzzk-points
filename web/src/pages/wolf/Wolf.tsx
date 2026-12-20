@@ -1,7 +1,7 @@
 // 늑대와 양떼 — 베타 전용 시참 게임. 유진(늑대)이 네루(양)를 쫓고, 네루는 임무를 끝내 시간을 줄이며 버팀.
 // 주소 뒤에 ?watch=1을 붙이면 방송 화면(OBS)용 관전 화면(주인 계정만, 사이드바 없이 맵 전체).
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import { RotateCw, Shirt, Volume2, VolumeX } from "lucide-react";
+import { RotateCw, Settings as Gear, Shirt } from "lucide-react";
 import { useAuth } from "../../lib/auth";
 import { LoginNeeded, Modal, PageHead } from "../../components/ui";
 import { useSkelAlign } from "../../components/Skeleton";
@@ -21,26 +21,29 @@ import {
 } from "../../lib/wolf";
 import { GameCanvas } from "./GameCanvas";
 import { characterSheet, loadAssets, type Assets } from "./sprites";
-import { isMuted, playSfx, setMuted, unlockSfx } from "./sfx";
+import { playSfx, unlockSfx } from "./sfx";
+import { ACTIONS, DEFAULT_SETTINGS, getSettings, keyLabel, setSettings, useSettings, type Action } from "./settings";
 import styles from "./Wolf.module.css";
 
-const PHASE_TEXT = { lobby: "대기 중", release: "늑대가 풀려나는 중", play: "진행 중", end: "판 끝" } as const;
 
 export default function Wolf() {
   const { isLoggedIn } = useAuth();
-  const watch = new URLSearchParams(location.search).get("watch") === "1";
+  const params = new URLSearchParams(location.search);
+  const watch = params.get("watch") === "1";
+  const watchKey = watch ? params.get("key") : null; // OBS용 관전 주소엔 열쇠가 붙어 있어서 로그인 없이 봄
+  const canEnter = isLoggedIn || !!watchKey;
   const st = useWolf();
   const [assets, setAssets] = useState<Assets | null>(null);
   const [loadErr, setLoadErr] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!isLoggedIn) return;
-    connect(watch);
+    if (!canEnter) return;
+    connect(watch, watchKey);
     loadAssets().then(setAssets, (e: Error) => setLoadErr(e.message));
     return () => disconnect();
-  }, [isLoggedIn, watch]);
+  }, [canEnter, watch, watchKey]);
 
-  if (!isLoggedIn) {
+  if (!canEnter) {
     return (
       <>
         <PageHead title="늑대와 양떼" desc="늑대를 피해 임무를 끝내고 끝까지 살아남는 방송 참여 게임이에요." />
@@ -51,7 +54,8 @@ export default function Wolf() {
 
   const me = st.players.find((p) => p.id === st.myId);
   const inGame = st.phase !== "lobby" && st.phase !== "end";
-  const showGame = assets && (watch || (inGame && me?.r != null));
+  // 판이 진행 중일 때만 게임 화면(관전 화면도 판이 없으면 대기 화면)
+  const showGame = assets && inGame && (watch || me?.r != null);
 
   if (watch) {
     return (
@@ -124,6 +128,7 @@ function Lobby({ assets }: { assets: Assets | null }) {
           )}
         </div>
         {assets && <MyLook assets={assets} isWolf={st.wolf === st.myId} />}
+        <SettingsButton className={styles.heroGear} />
       </section>
 
       {st.phase === "end" && st.result && <ResultBox />}
@@ -209,7 +214,7 @@ function AdminBar() {
   const st = useWolf();
   const running = st.phase === "release" || st.phase === "play";
   const [copied, setCopied] = useState(false);
-  const watchUrl = `${location.origin}${location.pathname}?watch=1`;
+  const watchUrl = st.watchKey ? `${location.origin}${location.pathname}?watch=1&key=${st.watchKey}` : "";
   return (
     <section className={`card ${styles.admin}`}>
       <div className={styles.cardHead}>
@@ -227,22 +232,35 @@ function AdminBar() {
       <button type="button" className="btn btn-ghost btn-sm btn-block" disabled={running} onClick={() => send({ t: "admin", cmd: "practice" })}>
         혼자 연습 (늑대 없이 전원 네루로)
       </button>
-      <button
-        type="button"
-        className="link-btn"
-        onClick={() => {
-          navigator.clipboard?.writeText(watchUrl);
-          setCopied(true);
-          setTimeout(() => setCopied(false), 1500);
-        }}
-      >
-        {copied ? "복사했어요" : "방송용 관전 화면 주소 복사"}
-      </button>
+      <div className={styles.watchBox}>
+        <small>방송용 관전 화면 — OBS 브라우저 소스에 이 주소를 넣으세요(1920×1080). 로그인 없이 보기만 돼요.</small>
+        <div className={styles.watchUrlRow}>
+          <input className="input" readOnly value={watchUrl} onFocus={(e) => e.currentTarget.select()} aria-label="방송용 관전 화면 주소" />
+          <button
+            type="button"
+            className="btn btn-sm"
+            disabled={!watchUrl}
+            onClick={() => {
+              navigator.clipboard?.writeText(watchUrl).then(
+                () => {
+                  setCopied(true);
+                  setTimeout(() => setCopied(false), 1500);
+                },
+                () => undefined,
+              );
+            }}
+          >
+            {copied ? "복사됨" : "복사"}
+          </button>
+        </div>
+        <small>이 주소를 방송 화면이나 채팅에 보이지 않게 주의해 주세요.</small>
+      </div>
     </section>
   );
 }
 
 function HowTo() {
+  const k = useSettings().keys;
   return (
     <section className={`card ${styles.howto}`}>
       <div className={styles.cardHead}>
@@ -252,13 +270,13 @@ function HowTo() {
         <h4 className={styles.roleSheepTitle}>네루</h4>
         <ul className={styles.keys2}>
           <li>
-            <kbd>E</kbd> 빛나는 물건 앞에서 임무 시작
+            <kbd>{keyLabel(k.act)}</kbd> 빛나는 물건 앞에서 임무 시작
           </li>
           <li>
-            <kbd>Space</kbd> 원이 뜨면 바늘이 금색 칸에 올 때
+            <kbd>{keyLabel(k.skill)}</kbd> 원이 뜨면 바늘이 금색 칸에 올 때
           </li>
           <li>
-            <kbd>Q</kbd> 복도 사물함에 숨기(3번)
+            <kbd>{keyLabel(k.locker)}</kbd> 복도 사물함에 숨기(3번)
           </li>
         </ul>
       </div>
@@ -266,10 +284,10 @@ function HowTo() {
         <h4 className={styles.roleWolfTitle}>늑대</h4>
         <ul className={styles.keys2}>
           <li>
-            <kbd>E</kbd> 가까운 네루 잡기
+            <kbd>{keyLabel(k.act)}</kbd> 가까운 네루 잡기
           </li>
           <li>
-            <kbd>Q</kbd> 사물함 열어보기
+            <kbd>{keyLabel(k.locker)}</kbd> 사물함 열어보기
           </li>
         </ul>
       </div>
@@ -547,7 +565,7 @@ function GameView({ assets }: { assets: Assets }) {
           )}
         </div>
       )}
-      <SoundToggle />
+      {!st.watch && <SettingsButton className={styles.gameGear} />}
       <div className={styles.toasts} aria-live="polite">
         {toasts.map((t) => (
           <div key={t.id} className={`${styles.toast} ${t.tone ? styles[t.tone] : ""}`}>
@@ -564,27 +582,126 @@ function GameView({ assets }: { assets: Assets }) {
   );
 }
 
-function SoundToggle() {
-  const [off, setOff] = useState(isMuted);
+// 설정 — 효과음 크기, 단축키. 게임 화면 오른쪽 위와 대기실 무대에서 열 수 있음
+function SettingsButton({ className }: { className: string }) {
+  const [open, setOpen] = useState(false);
   return (
-    <button
-      type="button"
-      className={styles.soundBtn}
-      aria-label={off ? "효과음 켜기" : "효과음 끄기"}
-      aria-pressed={!off}
-      onClick={() => {
-        unlockSfx();
-        setMuted(!off);
-        setOff(!off);
-      }}
-    >
-      {off ? <VolumeX size={18} aria-hidden="true" /> : <Volume2 size={18} aria-hidden="true" />}
-      <span>{off ? "소리 꺼짐" : "소리 켜짐"}</span>
-    </button>
+    <>
+      <button
+        type="button"
+        className={className}
+        onClick={() => {
+          unlockSfx();
+          setOpen(true);
+        }}
+      >
+        <Gear size={16} aria-hidden="true" />
+        <span>설정</span>
+      </button>
+      <SettingsDialog open={open} onClose={() => setOpen(false)} />
+    </>
   );
 }
 
-// 위쪽 가운데: 남은 시간·남은 네루, 왼쪽 위: 내 역할·임무
+function SettingsDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const st = useSettings();
+  const [listening, setListening] = useState<Action | null>(null);
+
+  // "바꾸기"를 누르면 다음에 누르는 키를 그 동작에 붙임(Esc는 취소). 이미 다른 동작에 쓰던 키면 서로 바꿈
+  useEffect(() => {
+    if (!listening) return;
+    const onKey = (e: KeyboardEvent) => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (e.code !== "Escape") {
+        const keys = { ...getSettings().keys };
+        const other = (Object.keys(keys) as Action[]).find((a) => a !== listening && keys[a] === e.code);
+        if (other) keys[other] = keys[listening];
+        keys[listening] = e.code;
+        setSettings({ keys });
+      }
+      setListening(null);
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [listening]);
+
+  const slider = (label: string, key: "sfx" | "heartbeat", sample: Parameters<typeof playSfx>[0]) => (
+    <div className={styles.setRow}>
+      <label htmlFor={`wolf-${key}`}>{label}</label>
+      <input
+        id={`wolf-${key}`}
+        type="range"
+        min={0}
+        max={100}
+        step={5}
+        value={Math.round(st[key] * 100)}
+        className={styles.range}
+        style={{ "--v": `${st[key] * 100}%` } as CSSProperties}
+        onChange={(e) => setSettings({ [key]: Number(e.target.value) / 100 })}
+        onPointerUp={() => playSfx(sample)}
+        onKeyUp={() => playSfx(sample)}
+      />
+      <span className={`num ${styles.setVal}`}>{st[key] === 0 ? "끔" : `${Math.round(st[key] * 100)}%`}</span>
+    </div>
+  );
+
+  return (
+    <Modal
+      open={open}
+      onClose={() => {
+        setListening(null);
+        onClose();
+      }}
+      title="설정"
+      subtitle="이 기기에만 저장돼요."
+      actions={
+        <>
+          <button
+            type="button"
+            className="btn btn-ghost"
+            onClick={() => {
+              setListening(null);
+              setSettings(DEFAULT_SETTINGS);
+            }}
+          >
+            기본값으로
+          </button>
+          <button type="button" className="btn btn-primary" onClick={onClose}>
+            닫기
+          </button>
+        </>
+      }
+    >
+      <section className={styles.setSection}>
+        <h4>소리</h4>
+        {slider("효과음", "sfx", "skill-warn")}
+        {slider("심장 박동", "heartbeat", "heartbeat")}
+        <p className={styles.setNote}>심장 박동은 늑대가 가까이 오면 들려요. 효과음 크기에 한 번 더 곱해져요.</p>
+      </section>
+      <section className={styles.setSection}>
+        <h4>단축키</h4>
+        <ul className={styles.keyList}>
+          {ACTIONS.map((a) => (
+            <li key={a.id}>
+              <span>{a.label}</span>
+              <button
+                type="button"
+                className={`${styles.keyCap} ${listening === a.id ? styles.keyCapOn : ""}`}
+                onClick={() => setListening(listening === a.id ? null : a.id)}
+              >
+                {listening === a.id ? "키를 누르세요" : keyLabel(st.keys[a.id])}
+              </button>
+            </li>
+          ))}
+        </ul>
+        <p className={styles.setNote}>방향키(↑↓←→)는 언제나 이동으로 같이 돼요. 이미 쓰던 키를 고르면 두 동작의 키가 서로 바뀌어요.</p>
+      </section>
+    </Modal>
+  );
+}
+
+// 위쪽 가운데 시계판(남은 네루 · 남은 시간 · 내 임무/잡은 수), 왼쪽 위 내 역할 칩
 function Hud({ role, total, cutFlash }: { role: "sheep" | "wolf" | null; total: number; cutFlash: { id: number; cut: number } | null }) {
   const st = useWolf();
   const [, force] = useState(0);
@@ -594,44 +711,91 @@ function Hud({ role, total, cutFlash }: { role: "sheep" | "wolf" | null; total: 
   }, []);
   const snap = live.snaps[live.snaps.length - 1];
   if (!snap) return null;
+  const release = snap.ph === "release";
   // 풀려나기 전엔 풀려날 때까지 남은 초, 그다음부턴 판 남은 시간
-  const sec = Math.max(0, Math.ceil(snap.ph === "release" ? snap.pu : snap.tl));
+  const left = release ? snap.pu : snap.tl;
+  const full = release ? (st.rules?.releaseSec ?? 10) : (st.rules?.gameSec ?? 300);
+  const sec = Math.max(0, Math.ceil(left));
   const time = `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`;
-  const sheepLeft = snap.p.filter((r) => !(r[4] & 8) && !(r[4] & 2)).length;
+  const sheep = snap.p.filter((r) => !(r[4] & 8));
+  const sheepLeft = sheep.filter((r) => !(r[4] & 2)).length;
+  const caught = sheep.length - sheepLeft;
   const rage = snap.ph === "play" && snap.tl <= (st.rules?.rageSec ?? 60);
   const myRow = snap.p.find((r) => r[0] === st.you);
   const ghost = !!myRow && (myRow[4] & 2) !== 0;
+  const lockerMax = st.rules?.lockerUses ?? 3;
   return (
     <>
-      <div className={`${styles.hudTop} ${rage ? styles.rage : ""}`}>
-        <span className={styles.hudPhase}>{snap.ph === "release" ? "늑대가 풀려나기까지" : PHASE_TEXT[snap.ph]}</span>
-        <span className={styles.hudTimeWrap}>
-          <span key={cutFlash?.id ?? 0} className={`num ${styles.hudTime} ${cutFlash ? styles.timeCut : ""}`}>
-            {time}
+      <div className={`${styles.clock} ${rage ? styles.clockRage : ""} ${release ? styles.clockRelease : ""}`}>
+        <div className={styles.clockSide}>
+          <small>남은 네루</small>
+          <span className="num">
+            <b>{sheepLeft}</b>/{sheep.length}
           </span>
-          {cutFlash && (
-            <span key={`c${cutFlash.id}`} className={`num ${styles.cutFloat}`}>
-              −{cutFlash.cut}초
+        </div>
+        <div className={styles.clockCore}>
+          <small>{release ? "늑대가 풀려나기까지" : rage ? "마지막 1분 · 늑대가 빨라져요" : "남은 시간"}</small>
+          <span className={styles.hudTimeWrap}>
+            <span key={cutFlash?.id ?? 0} className={`num ${styles.clockTime} ${cutFlash ? styles.timeCut : ""}`}>
+              {time}
             </span>
+            {cutFlash && (
+              <span key={`c${cutFlash.id}`} className={`num ${styles.cutFloat}`}>
+                −{cutFlash.cut}초
+              </span>
+            )}
+          </span>
+          <span className={styles.clockBar}>
+            <i style={{ transform: `scaleX(${Math.max(0, Math.min(1, left / full))})` }} />
+          </span>
+        </div>
+        <div className={styles.clockSide}>
+          {role === "wolf" ? (
+            <>
+              <small>잡은 네루</small>
+              <span className="num">
+                <b>{caught}</b>
+              </span>
+            </>
+          ) : role ? (
+            <>
+              <small>내 임무</small>
+              <span className="num">
+                <b>{st.done.length}</b>/{total}
+              </span>
+            </>
+          ) : (
+            <>
+              <small>잡힌 네루</small>
+              <span className="num">
+                <b>{caught}</b>
+              </span>
+            </>
           )}
-        </span>
-        <span className={styles.hudCount}>
-          남은 네루 <b className="num">{sheepLeft}</b>
-        </span>
+        </div>
       </div>
       {role && !st.watch && (
-        <div className={styles.hudMe}>
-          <span className={role === "wolf" ? styles.meWolf : ghost ? styles.meGhost : styles.meSheep}>
-            {role === "wolf" ? "나는 늑대" : ghost ? "잡혔어요 · 유령으로 임무를 도와요" : "나는 네루"}
-          </span>
-          {role === "sheep" && (
-            <span>
-              내 임무 <b className="num">{st.done.length}</b>/{total} · 사물함 {st.lockersLeft}번
-            </span>
-          )}
-          <span className={styles.keys}>
-            {role === "wolf" ? "E 잡기 · Q 사물함 열기" : "E 임무 · 스페이스 체크 · Q 숨기"}
-          </span>
+        <div className={`${styles.roleChip} ${role === "wolf" ? styles.chipWolf : ghost ? styles.chipGhost : styles.chipSheep}`}>
+          <span className={styles.chipDot} />
+          <div>
+            <strong>{role === "wolf" ? "늑대" : ghost ? "유령" : "네루"}</strong>
+            <small>
+              {role === "wolf" ? (
+                "네루를 모두 잡으면 승리"
+              ) : ghost ? (
+                "잡혔어요 · 남은 임무를 도와요"
+              ) : (
+                <>
+                  사물함
+                  <span className={styles.pips} aria-label={`사물함 ${st.lockersLeft}번 남음`}>
+                    {Array.from({ length: lockerMax }, (_, i) => (
+                      <i key={i} className={i < st.lockersLeft ? styles.pipOn : ""} />
+                    ))}
+                  </span>
+                </>
+              )}
+            </small>
+          </div>
         </div>
       )}
     </>

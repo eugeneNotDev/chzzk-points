@@ -1,0 +1,112 @@
+// 늑대와 양떼 — 기기마다 저장하는 설정(효과음 크기, 단축키).
+import { useSyncExternalStore } from "react";
+
+export type Action = "up" | "down" | "left" | "right" | "act" | "locker" | "skill";
+export type Settings = {
+  sfx: number; // 효과음 크기 0~1
+  heartbeat: number; // 심장 박동 크기 0~1(효과음 크기에 한 번 더 곱함)
+  keys: Record<Action, string>; // KeyboardEvent.code
+};
+
+export const ACTIONS: { id: Action; label: string }[] = [
+  { id: "up", label: "위로" },
+  { id: "down", label: "아래로" },
+  { id: "left", label: "왼쪽으로" },
+  { id: "right", label: "오른쪽으로" },
+  { id: "act", label: "임무 시작 · 잡기" },
+  { id: "locker", label: "사물함 숨기 · 열기" },
+  { id: "skill", label: "스킬 체크" },
+];
+
+export const DEFAULT_SETTINGS: Settings = {
+  sfx: 0.8,
+  heartbeat: 0.8,
+  keys: { up: "KeyW", down: "KeyS", left: "KeyA", right: "KeyD", act: "KeyE", locker: "KeyQ", skill: "Space" },
+};
+// 방향키는 바꾼 이동키와 상관없이 항상 같이 됨
+export const ARROWS: Partial<Record<Action, string>> = { up: "ArrowUp", down: "ArrowDown", left: "ArrowLeft", right: "ArrowRight" };
+
+const KEY = "chzzk_points_wolf_settings";
+function load(): Settings {
+  try {
+    const v = JSON.parse(localStorage.getItem(KEY) || "null");
+    if (v && typeof v === "object") {
+      const num = (x: unknown, d: number) => (typeof x === "number" && x >= 0 && x <= 1 ? x : d);
+      return {
+        sfx: num(v.sfx, DEFAULT_SETTINGS.sfx),
+        heartbeat: num(v.heartbeat, DEFAULT_SETTINGS.heartbeat),
+        keys: { ...DEFAULT_SETTINGS.keys, ...(v.keys && typeof v.keys === "object" ? v.keys : {}) },
+      };
+    }
+  } catch {
+    /* 기본값 */
+  }
+  return DEFAULT_SETTINGS;
+}
+
+let current = load();
+const listeners = new Set<() => void>();
+export function getSettings() {
+  return current;
+}
+export function setSettings(patch: Partial<Settings>) {
+  current = { ...current, ...patch };
+  try {
+    localStorage.setItem(KEY, JSON.stringify(current));
+  } catch {
+    /* 무시 */
+  }
+  listeners.forEach((l) => l());
+}
+export function useSettings() {
+  return useSyncExternalStore(
+    (cb) => {
+      listeners.add(cb);
+      return () => listeners.delete(cb);
+    },
+    () => current,
+  );
+}
+
+// 키 이름을 화면에 보일 글자로("KeyE" → "E", "Space" → "Space", "ArrowUp" → "↑")
+export function keyLabel(code: string) {
+  if (code.startsWith("Key")) return code.slice(3);
+  if (code.startsWith("Digit")) return code.slice(5);
+  if (code.startsWith("Numpad")) return "Num " + code.slice(6);
+  const map: Record<string, string> = {
+    Space: "Space",
+    ArrowUp: "↑",
+    ArrowDown: "↓",
+    ArrowLeft: "←",
+    ArrowRight: "→",
+    ShiftLeft: "Shift",
+    ShiftRight: "R Shift",
+    ControlLeft: "Ctrl",
+    ControlRight: "R Ctrl",
+    AltLeft: "Alt",
+    AltRight: "R Alt",
+    Enter: "Enter",
+    Tab: "Tab",
+    CapsLock: "Caps",
+    Backquote: "`",
+    Minus: "-",
+    Equal: "=",
+    BracketLeft: "[",
+    BracketRight: "]",
+    Semicolon: ";",
+    Quote: "'",
+    Comma: ",",
+    Period: ".",
+    Slash: "/",
+    Backslash: "\\",
+  };
+  return map[code] ?? code;
+}
+
+// 이 키가 어떤 동작인지(없으면 null)
+export function actionOf(code: string): Action | null {
+  const k = current.keys;
+  for (const a of Object.keys(k) as Action[]) if (k[a] === code) return a;
+  for (const a of Object.keys(ARROWS) as Action[]) if (ARROWS[a] === code) return a;
+  return null;
+}

@@ -174,8 +174,28 @@ export class Room extends DurableObject<Env> {
     }
   }
 
+  // 방송용 관전 주소의 열쇠 — OBS 브라우저는 팬보드 로그인이 없어서, 주소에 붙은 이 값으로 관전만 허용.
+  // 처음 필요할 때 무작위로 만들어 이 방 저장소에 보관(주인에게만 알려줌)
+  private async watchKey() {
+    let key = await this.ctx.storage.get<string>("watchKey");
+    if (!key) {
+      const b = crypto.getRandomValues(new Uint8Array(18));
+      key = btoa(String.fromCharCode(...b)).replace(/[+/=]/g, (c) => ({ "+": "-", "/": "_", "=": "" })[c]!);
+      await this.ctx.storage.put("watchKey", key);
+    }
+    return key;
+  }
+
   async auth(conn: Conn, m: Record<string, unknown>) {
     if (conn.id || conn.watch) return;
+    // 관전 열쇠로 들어오는 방송 화면(OBS) — 로그인 없이 보기만
+    if (m.watch === true && typeof m.key === "string" && m.key.length > 0) {
+      if (m.key !== (await this.watchKey())) return conn.ws.close(4003, "bad_key");
+      conn.watch = true;
+      this.send(conn.ws, JSON.stringify({ t: "hello", you: null, id: null, admin: false, rules: RULES }));
+      this.send(conn.ws, JSON.stringify(this.game.roster()));
+      return;
+    }
     const token = typeof m.token === "string" ? m.token : "";
     let channelId = "";
     let channelName = "";
@@ -215,7 +235,8 @@ export class Room extends DurableObject<Env> {
       this.game.join(channelId, channelName);
     }
     const me = conn.id ? this.game.players.get(conn.id) : null;
-    this.send(conn.ws, JSON.stringify({ t: "hello", you: me ? me.idx : null, id: conn.id, admin: conn.admin, rules: RULES }));
+    const watchKey = conn.admin ? await this.watchKey() : undefined;
+    this.send(conn.ws, JSON.stringify({ t: "hello", you: me ? me.idx : null, id: conn.id, admin: conn.admin, rules: RULES, watchKey }));
     this.send(conn.ws, JSON.stringify(this.game.roster()));
     this.rosterDirty = true;
   }

@@ -7,6 +7,7 @@ import { useEffect, useRef, useState, type PointerEvent as RPointerEvent } from 
 import { F, live, send, wolfState, type GameEvent, type MapInfo, type Row, type Rules, type Snap } from "../../lib/wolf";
 import { characterSheet, frameRect, FRAME_H, FRAME_W, TILE, type Assets } from "./sprites";
 import { playSfx, unlockSfx } from "./sfx";
+import { actionOf, getSettings, keyLabel } from "./settings";
 import styles from "./Wolf.module.css";
 
 type Props = { assets: Assets; onEvent: (e: GameEvent) => void };
@@ -97,11 +98,12 @@ export function GameCanvas({ assets, onEvent }: Props) {
   function pushInput() {
     let x = 0;
     let y = 0;
-    const k = keys.current;
-    if (k.has("KeyA") || k.has("ArrowLeft")) x -= 1;
-    if (k.has("KeyD") || k.has("ArrowRight")) x += 1;
-    if (k.has("KeyW") || k.has("ArrowUp")) y -= 1;
-    if (k.has("KeyS") || k.has("ArrowDown")) y += 1;
+    const k = keys.current; // 누르고 있는 키(코드)를 동작으로 바꿔서 봄 — 단축키는 설정에서 바꿀 수 있음
+    const held = new Set([...k].map(actionOf));
+    if (held.has("left")) x -= 1;
+    if (held.has("right")) x += 1;
+    if (held.has("up")) y -= 1;
+    if (held.has("down")) y += 1;
     if (touchVec.current) ({ x, y } = touchVec.current);
     // 조이스틱 미세 떨림으로 너무 자주 안 보내게 0.25 단위로 맞춤
     x = Math.round(x * 4) / 4;
@@ -143,24 +145,26 @@ export function GameCanvas({ assets, onEvent }: Props) {
   }
 
   useEffect(() => {
-    const MOVE = new Set(["KeyW", "KeyA", "KeyS", "KeyD", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"]);
+    const MOVE = new Set(["up", "down", "left", "right"]);
     const down = (e: KeyboardEvent) => {
       if ((e.target as HTMLElement)?.closest("input, textarea, select")) return;
+      // 설정 창 같은 팝업이 떠 있으면 게임 조작은 쉼
+      if (document.querySelector("dialog[open]")) return;
       unlockSfx();
-      if (MOVE.has(e.code)) {
+      const a = actionOf(e.code);
+      if (!a) return;
+      e.preventDefault();
+      if (MOVE.has(a)) {
         keys.current.add(e.code);
-        e.preventDefault();
         pushInput();
-      } else if (e.code === "KeyE" && !e.repeat) toggleTask();
-      else if ((e.code === "KeyQ" || e.code === "KeyF") && !e.repeat) send({ t: "locker" });
-      else if (e.code === "Space") {
-        e.preventDefault();
-        if (!e.repeat) pressSkill();
-      }
+      } else if (e.repeat) return;
+      else if (a === "act") toggleTask();
+      else if (a === "locker") send({ t: "locker" });
+      else if (a === "skill") pressSkill();
     };
     const up = (e: KeyboardEvent) => {
-      keys.current.delete(e.code);
-      if (MOVE.has(e.code)) pushInput();
+      const had = keys.current.delete(e.code);
+      if (had) pushInput();
     };
     const blur = () => {
       keys.current.clear();
@@ -543,7 +547,7 @@ export function GameCanvas({ assets, onEvent }: Props) {
             const k = 1 - d / DANGER_RANGE;
             // 가까울수록 빠르고 크게 두근
             if (now >= nextBeatAt) {
-              playSfx("heartbeat", 0.35 + 0.65 * k);
+              playSfx("heartbeat", 0.35 + 0.65 * k); // 설정의 심장 박동 크기가 한 번 더 곱해짐
               nextBeatAt = now + 1150 - 700 * k;
             }
             const beat = 0.6 + 0.4 * Math.abs(Math.sin(t * (2 + 4 * k)));
@@ -648,10 +652,12 @@ export function GameCanvas({ assets, onEvent }: Props) {
       {/* 가까운 임무·사물함 안내 */}
       {hint && !taskName && (
         <div className={`${styles.hint} ${hint.kind === "open" ? styles.hintWolf : ""}`} key={hint.kind + hint.text}>
-          <kbd className={styles.key}>{TOUCH ? (hint.kind === "task" ? "임무" : "숨기") : hint.kind === "task" ? "E" : "Q"}</kbd>
+          <kbd className={styles.key}>
+            {TOUCH ? (hint.kind === "task" ? "임무" : "숨기") : keyLabel(getSettings().keys[hint.kind === "task" ? "act" : "locker"])}
+          </kbd>
           <div className={styles.hintText}>
             {hint.kind === "task" && <small>눌러서 임무 시작</small>}
-            {hint.kind === "inLocker" && <small>{TOUCH ? "숨기를 누르면 나가요" : "Q를 누르면 나가요"}</small>}
+            {hint.kind === "inLocker" && <small>{TOUCH ? "숨기를 누르면 나가요" : `${keyLabel(getSettings().keys.locker)}를 누르면 나가요`}</small>}
             {hint.kind === "open" && <small>안에 네루가 있으면 잡혀요</small>}
             <strong>{hint.text}</strong>
           </div>
@@ -677,7 +683,7 @@ export function GameCanvas({ assets, onEvent }: Props) {
                 ? "좋아요!"
                 : TOUCH
                   ? "원이 뜨면 탭 · 임무 버튼을 다시 누르면 그만둬요"
-                  : "원이 뜨면 스페이스 · 움직이거나 E를 다시 누르면 그만둬요"}
+                  : `원이 뜨면 ${keyLabel(getSettings().keys.skill)} · 움직이거나 ${keyLabel(getSettings().keys.act)}를 다시 누르면 그만둬요`}
           </small>
         </div>
       )}
@@ -747,7 +753,7 @@ function SkillRing({ zone, needleRef }: { zone: number; needleRef: React.RefObje
         </g>
         <circle cx="60" cy="60" r="22" className={styles.skillHub} />
       </svg>
-      <span className={styles.skillKey}>{TOUCH ? "탭" : "Space"}</span>
+      <span className={styles.skillKey}>{TOUCH ? "탭" : keyLabel(getSettings().keys.skill)}</span>
     </div>
   );
 }

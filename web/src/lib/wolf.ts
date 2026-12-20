@@ -60,11 +60,12 @@ type State = {
   rules: Rules | null;
   done: number[]; // 내가 끝낸 임무 번호
   lockersLeft: number;
+  watchKey: string | null; // 방송용 관전 주소 열쇠(주인에게만 옴)
 };
 
 const initial: State = {
   status: "idle", error: null, you: null, myId: null, admin: false, watch: false, phase: "lobby", wolf: null, players: [],
-  result: null, rules: null, done: [], lockersLeft: 0,
+  result: null, rules: null, done: [], lockersLeft: 0, watchKey: null,
 };
 
 let state: State = initial;
@@ -84,29 +85,37 @@ let ws: WebSocket | null = null;
 let retry: ReturnType<typeof setTimeout> | null = null;
 let wantOpen = false;
 let watchMode = false;
+let watchKeyArg: string | null = null;
 
-export function connect(watch = false) {
+// key: 방송용 관전 주소의 열쇠 — 있으면 로그인 없이 관전으로 들어감(OBS 브라우저용)
+export function connect(watch = false, key: string | null = null) {
   wantOpen = true;
   watchMode = watch;
+  watchKeyArg = key;
   if (ws && ws.readyState <= 1) return;
   const token = getToken();
-  if (!token) {
+  if (!token && !(watch && key)) {
     set({ status: "error", error: "login" });
     return;
   }
   set({ status: "connecting", error: null, watch });
   const sock = new WebSocket(WOLF_WS);
   ws = sock;
-  sock.onopen = () => sock.send(JSON.stringify({ t: "auth", token, watch, ...(DEV_NAME ? { dev: DEV_NAME } : {}) }));
+  sock.onopen = () =>
+    sock.send(
+      JSON.stringify(
+        watch && key ? { t: "auth", watch: true, key } : { t: "auth", token, watch, ...(DEV_NAME ? { dev: DEV_NAME } : {}) },
+      ),
+    );
   sock.onmessage = (ev) => onMessage(ev.data);
   sock.onclose = (ev) => {
     if (ws !== sock) return;
     ws = null;
     // 다른 탭에서 들어왔거나(4000) 로그인 문제(4003)면 다시 붙지 않음
     if (ev.code === 4000) return set({ status: "closed", error: "replaced" });
-    if (ev.code === 4003) return set({ status: "error", error: state.error ?? "unauthorized" });
+    if (ev.code === 4003) return set({ status: "error", error: state.error ?? (ev.reason === "bad_key" ? "bad_key" : "unauthorized") });
     set({ status: "closed" });
-    if (wantOpen) retry = setTimeout(() => connect(watchMode), 2000);
+    if (wantOpen) retry = setTimeout(() => connect(watchMode, watchKeyArg), 2000);
   };
 }
 
@@ -133,7 +142,14 @@ function onMessage(data: string) {
   }
   switch (m.t) {
     case "hello":
-      set({ status: "open", you: m.you as number | null, myId: m.id as string | null, admin: m.admin === true, rules: m.rules as Rules });
+      set({
+        status: "open",
+        you: m.you as number | null,
+        myId: m.id as string | null,
+        admin: m.admin === true,
+        rules: m.rules as Rules,
+        watchKey: typeof m.watchKey === "string" ? m.watchKey : null,
+      });
       // 저장해 둔 외형이 있으면 들어오자마자 서버에 알림
       if (m.you != null) send({ t: "look", look: savedLook() });
       break;
@@ -205,6 +221,7 @@ export const ERROR_TEXT: Record<string, string> = {
   unauthorized: "로그인 정보를 확인하지 못했어요. 다시 로그인해 주세요.",
   banned: "이용이 제한된 계정이에요.",
   replaced: "다른 탭에서 게임에 들어와서 이 화면은 연결을 끊었어요.",
+  bad_key: "관전 주소가 맞지 않아요. 관리자 화면에서 주소를 다시 복사해 주세요.",
   no_wolf: "늑대로 정한 사람이 참가하지 않았어요.",
   not_enough: "두 명 이상 참가해야 시작할 수 있어요.",
   already: "이미 판이 진행 중이에요.",
