@@ -33,3 +33,7 @@ game-server/.dev.vars
 game-server/.wrangler/
 game-server/assets/
 game-server/chars.zip
+
+# 내 PC에서만 쓰는 AI 도구 스킬(npx skills add로 설치) — 저장소에 안 올림
+.agents/
+skills-lock.json
