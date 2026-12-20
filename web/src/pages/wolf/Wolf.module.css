@@ -275,6 +275,152 @@
   background: rgba(255, 255, 255, 0.18);
 }
 
+/* 옷장 열기 버튼(무대 위) */
+.myLook {
+  flex-direction: column;
+}
+.closetBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 16px;
+  border: 1px solid rgba(255, 214, 140, 0.35);
+  border-radius: 99px;
+  background: rgba(10, 12, 22, 0.7);
+  color: #ffe3a8;
+  font: 700 14px var(--font-sans);
+  cursor: pointer;
+  backdrop-filter: blur(6px);
+  transition:
+    background var(--dur-fast),
+    border-color var(--dur-fast);
+}
+.closetBtn:hover {
+  border-color: rgba(255, 214, 140, 0.7);
+  background: rgba(40, 32, 16, 0.8);
+}
+
+/* 옷장 창 */
+.closet {
+  display: grid;
+  grid-template-columns: 260px minmax(0, 1fr);
+  gap: var(--s-5);
+  align-items: stretch;
+}
+.closetPreview {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+}
+.closetStage {
+  position: relative;
+  display: grid;
+  flex: 1;
+  place-items: end center;
+  min-height: 300px;
+  padding-bottom: 28px;
+  overflow: hidden;
+  border-radius: var(--r-lg);
+  background:
+    radial-gradient(ellipse 110px 26px at 50% calc(100% - 30px), rgba(255, 220, 150, 0.45), transparent 70%),
+    radial-gradient(ellipse 200px 220px at 50% 40%, rgba(120, 150, 255, 0.14), transparent 70%),
+    linear-gradient(180deg, #141826, #0a0c14);
+}
+.closetStage .sprite {
+  filter: drop-shadow(0 8px 12px rgba(0, 0, 0, 0.55));
+}
+.closetTurn {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--s-2);
+}
+.closetSide {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+  min-width: 0;
+}
+.closetTabs {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: var(--r-md);
+  background: var(--c-surface-2);
+}
+.closetTab {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--c-text-2);
+  font: 700 14px var(--font-sans);
+  cursor: pointer;
+}
+.closetTab small {
+  color: var(--c-text-4);
+  font-size: 12px;
+}
+.closetTabOn {
+  background: var(--c-surface-3);
+  color: var(--c-text);
+}
+.closetGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.closetItem {
+  position: relative;
+  display: grid;
+  width: 100%;
+  place-items: end center;
+  padding: 10px 4px 8px;
+  border: 1.5px solid var(--c-border);
+  border-radius: var(--r-md);
+  background: linear-gradient(180deg, var(--c-surface-2), var(--c-surface));
+  cursor: pointer;
+  transition:
+    border-color var(--dur-fast),
+    transform var(--dur-fast) var(--ease-out);
+}
+.closetItem:hover {
+  border-color: var(--c-border-strong);
+  transform: translateY(-2px);
+}
+.closetItemOn {
+  border-color: var(--c-accent);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--c-accent) 14%, var(--c-surface-2)), var(--c-surface));
+  box-shadow: 0 0 0 3px var(--c-accent-soft);
+}
+.closetCheck {
+  position: absolute;
+  z-index: 1;
+  right: 4px;
+  bottom: 4px;
+  padding: 1px 7px;
+  border-radius: 99px;
+  background: var(--c-accent);
+  color: var(--c-accent-ink);
+  font-size: 10px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+/* 머리 칸은 얼굴 쪽만 크게 보이게 아래를 잘라냄 */
+.closetGridHead .closetItem {
+  height: 84px;
+  overflow: hidden;
+  place-items: start center;
+  padding-top: 4px;
+}
+
 /* 캐릭터 그림(서 있기 6칸 돌림) */
 .sprite {
   display: inline-block;
@@ -282,6 +428,9 @@
   background-repeat: no-repeat;
   image-rendering: pixelated;
   animation: idle 0.9s steps(6) infinite;
+}
+.spriteStill {
+  animation: none;
 }
 @keyframes idle {
   from {
@@ -1237,6 +1386,12 @@
   }
   .myLook {
     justify-content: center;
+  }
+  .closet {
+    grid-template-columns: 1fr;
+  }
+  .closetStage {
+    min-height: 220px;
   }
   .heroSkel {
     grid-template-columns: 1fr;

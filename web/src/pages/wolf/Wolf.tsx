@@ -1,9 +1,9 @@
 // 늑대와 양떼 — 베타 전용 시참 게임. 유진(늑대)이 네루(양)를 쫓고, 네루는 임무를 끝내 시간을 줄이며 버팀.
 // 주소 뒤에 ?watch=1을 붙이면 방송 화면(OBS)용 관전 화면(주인 계정만, 사이드바 없이 맵 전체).
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import { Volume2, VolumeX } from "lucide-react";
+import { RotateCw, Shirt, Volume2, VolumeX } from "lucide-react";
 import { useAuth } from "../../lib/auth";
-import { LoginNeeded, PageHead } from "../../components/ui";
+import { LoginNeeded, Modal, PageHead } from "../../components/ui";
 import { useSkelAlign } from "../../components/Skeleton";
 import {
   connect,
@@ -280,42 +280,126 @@ function HowTo() {
   );
 }
 
-// 내 캐릭터 — 무대 오른쪽에 크게 세우고 옆에서 머리·옷·피부를 바꿈(지금은 전부 무료)
+// 내 캐릭터 — 무대 오른쪽에 크게 세우고, 아래 "옷장" 버튼으로 꾸미기 창을 엶
 function MyLook({ assets, isWolf }: { assets: Assets; isWolf: boolean }) {
   const [look, setLook] = useState<Look>(savedLook);
-  const parts: { key: keyof Look; label: string }[] = [
-    { key: "hair", label: "머리" },
-    { key: "outfit", label: "옷" },
-    { key: "body", label: "피부" },
-  ];
-  const change = (key: keyof Look, d: number) => {
-    const n = LOOK_LIMITS[key];
-    const next = { ...look, [key]: (look[key] + d + n) % n };
-    setLook(next);
-    saveLook(next);
-  };
+  const [open, setOpen] = useState(false);
   return (
     <div className={styles.myLook}>
       <div className={styles.stagePad}>
         <Sprite assets={assets} look={look} scale={3.5} />
         <span className={`${styles.myTag} ${isWolf ? styles.myTagWolf : ""}`}>{isWolf ? "늑대" : "나"}</span>
       </div>
-      <div className={styles.parts}>
-        {parts.map((p) => (
-          <div key={p.key} className={styles.part}>
-            <button type="button" aria-label={`${p.label} 이전`} onClick={() => change(p.key, -1)}>
-              ‹
+      <button type="button" className={styles.closetBtn} onClick={() => setOpen(true)}>
+        <Shirt size={18} aria-hidden="true" />
+        옷장 열기
+      </button>
+      <Closet
+        assets={assets}
+        open={open}
+        look={look}
+        onClose={() => setOpen(false)}
+        onPick={(next) => {
+          setLook(next);
+          saveLook(next);
+        }}
+      />
+    </div>
+  );
+}
+
+// 옷장 — 왼쪽에 지금 모습(방향을 돌려볼 수 있음), 오른쪽에 머리·옷·피부별로 가진 것을 전부 펼쳐 놓고 눌러서 바로 입음.
+// 지금은 전부 기본 제공. 나중에 포인트로 사는 외형이 생기면 owned에 없는 건 잠금 표시로 보여주면 됨.
+const CLOSET_TABS: { key: keyof Look; label: string }[] = [
+  { key: "hair", label: "머리" },
+  { key: "outfit", label: "옷" },
+  { key: "body", label: "피부" },
+];
+const DIR_LABEL = ["오른쪽", "뒤", "왼쪽", "앞"];
+function Closet({
+  assets,
+  open,
+  look,
+  onClose,
+  onPick,
+}: {
+  assets: Assets;
+  open: boolean;
+  look: Look;
+  onClose: () => void;
+  onPick: (l: Look) => void;
+}) {
+  const [tab, setTab] = useState<keyof Look>("hair");
+  const [dir, setDir] = useState(3);
+  const [walk, setWalk] = useState(false);
+  const count = LOOK_LIMITS[tab];
+  return (
+    <Modal
+      open={open}
+      onClose={onClose}
+      wide
+      title="옷장"
+      subtitle="눌러서 바로 갈아입어요. 게임 안에서도 이 모습으로 나와요."
+      actions={
+        <button type="button" className="btn btn-primary" onClick={onClose}>
+          다 골랐어요
+        </button>
+      }
+    >
+      <div className={styles.closet}>
+        <div className={styles.closetPreview}>
+          <div className={styles.closetStage}>
+            <Sprite assets={assets} look={look} scale={4} dir={dir} walk={walk} />
+          </div>
+          <div className={styles.closetTurn}>
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => setDir((d) => (d + 1) % 4)} aria-label="돌리기">
+              <RotateCw size={16} aria-hidden="true" />
+              {DIR_LABEL[dir]}
             </button>
-            <span>
-              {p.label} <small className="num">{look[p.key] + 1}</small>
-            </span>
-            <button type="button" aria-label={`${p.label} 다음`} onClick={() => change(p.key, 1)}>
-              ›
+            <button type="button" className={`btn btn-sm ${walk ? "btn-primary" : "btn-ghost"}`} onClick={() => setWalk((w) => !w)} aria-pressed={walk}>
+              {walk ? "걷는 중" : "걸어보기"}
             </button>
           </div>
-        ))}
+        </div>
+        <div className={styles.closetSide}>
+          <div className={styles.closetTabs} role="tablist">
+            {CLOSET_TABS.map((t) => (
+              <button
+                key={t.key}
+                type="button"
+                role="tab"
+                aria-selected={tab === t.key}
+                className={`${styles.closetTab} ${tab === t.key ? styles.closetTabOn : ""}`}
+                onClick={() => setTab(t.key)}
+              >
+                {t.label}
+                <small className="num">{LOOK_LIMITS[t.key]}</small>
+              </button>
+            ))}
+          </div>
+          <ul className={`${styles.closetGrid} ${tab === "hair" ? styles.closetGridHead : ""}`}>
+            {Array.from({ length: count }, (_, i) => {
+              const next = { ...look, [tab]: i };
+              const on = look[tab] === i;
+              return (
+                <li key={i}>
+                  <button
+                    type="button"
+                    className={`${styles.closetItem} ${on ? styles.closetItemOn : ""}`}
+                    aria-pressed={on}
+                    aria-label={`${CLOSET_TABS.find((t) => t.key === tab)!.label} ${i + 1}`}
+                    onClick={() => onPick(next)}
+                  >
+                    <Sprite assets={assets} look={next} scale={2} still />
+                    {on && <span className={styles.closetCheck}>입는 중</span>}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
       </div>
-    </div>
+    </Modal>
   );
 }
 
@@ -330,11 +414,26 @@ function sheetUrl(assets: Assets, look: Look) {
   }
   return u;
 }
-function Sprite({ assets, look, scale }: { assets: Assets; look: Look; scale: number }) {
+// dir: 0 오른쪽 · 1 뒤 · 2 왼쪽 · 3 앞, walk: 걷기 줄, still: 움직이지 않음(옷장 칸처럼 많이 늘어놓을 때)
+function Sprite({
+  assets,
+  look,
+  scale,
+  dir = 3,
+  walk = false,
+  still = false,
+}: {
+  assets: Assets;
+  look: Look;
+  scale: number;
+  dir?: number;
+  walk?: boolean;
+  still?: boolean;
+}) {
   const url = useMemo(() => sheetUrl(assets, look), [assets, look]);
   return (
     <span
-      className={styles.sprite}
+      className={`${styles.sprite} ${still ? styles.spriteStill : ""}`}
       aria-hidden="true"
       style={
         {
@@ -342,9 +441,11 @@ function Sprite({ assets, look, scale }: { assets: Assets; look: Look; scale: nu
           height: 50 * scale,
           backgroundImage: `url(${url})`,
           backgroundSize: `${768 * scale}px ${128 * scale}px`,
-          "--from": `${-18 * 32 * scale}px`,
-          "--to": `${-24 * 32 * scale}px`,
-          backgroundPositionY: `${-14 * scale}px`,
+          "--from": `${-dir * 6 * 32 * scale}px`,
+          "--to": `${-(dir * 6 + 6) * 32 * scale}px`,
+          backgroundPositionX: `${-dir * 6 * 32 * scale}px`,
+          backgroundPositionY: `${-(walk ? 64 + 14 : 14) * scale}px`,
+          animationDuration: walk ? "0.6s" : undefined,
         } as CSSProperties
       }
     />
