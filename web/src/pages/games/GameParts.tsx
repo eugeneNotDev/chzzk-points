@@ -80,10 +80,10 @@ export function BetPanel({ game, children, busy }: { game: Minigame; children: R
         <button type="button" className="btn btn-sm" disabled={locked} onClick={() => add(10000)}>
           +10,000
         </button>
-        <button type="button" className="btn btn-sm" disabled={locked} onClick={() => game.setBet(Math.max(MIN_BET, Math.floor(game.balance / 2)))}>
+        <button type="button" className="btn btn-sm" disabled={locked} onClick={() => game.setBet(Math.min(game.maxBet, Math.max(MIN_BET, Math.floor(game.balance / 2))))}>
           절반
         </button>
-        <button type="button" className="btn btn-sm" disabled={locked} onClick={() => game.setBet(Math.max(MIN_BET, game.balance))}>
+        <button type="button" className="btn btn-sm" disabled={locked} onClick={() => game.setBet(Math.max(MIN_BET, Math.min(game.maxBet, game.balance)))}>
           최대
         </button>
         <button type="button" className="btn btn-sm btn-ghost" disabled={locked} onClick={() => game.setBet(MIN_BET)}>

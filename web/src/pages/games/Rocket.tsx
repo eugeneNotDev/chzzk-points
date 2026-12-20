@@ -40,7 +40,7 @@ const x2 = (m: number) => m.toFixed(2);
 
 export default function Rocket({ top }: { top?: ReactNode }) {
   const uid = useId().replace(/:/g, "");
-  const game = useMinigame<RocketState>(API.rocket, "양 로켓", { maxBet: 10_000_000 });
+  const game = useMinigame<RocketState>(API.rocket, "양 로켓");
   const growth = game.state?.growth ?? 0.13;
   const stageRef = useRef<HTMLDivElement>(null);
   const [stageSize, setStageSize] = useState({ w: W, h: H });

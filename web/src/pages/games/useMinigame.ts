@@ -6,7 +6,7 @@ import { apiFetch, ApiError, getChannelId, useAuth } from "../../lib/auth";
 import { fmt } from "../../lib/format";
 
 export const MIN_BET = 100;
-export const MAX_BET = 400_000_000; // 서버가 받는 최대(기술적 한계)
+export const MAX_BET = 10_000; // 한 판 최대 베팅 — DB 함수(roulette_spin·rps_play·odd_even_play·rocket_start)와 같은 값
 export const AFTER_RESULT_WAIT_MS = 2000;
 export const REDUCED_MOTION = typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -55,7 +55,7 @@ export function useMinigame<S extends GameStateBase>(url: string, name: string, 
 
   const waiting = Date.now() < waitUntil;
 
-  let hint = `최소 ${fmt(MIN_BET)}P부터 걸 수 있어요`;
+  let hint = `한 판에 ${fmt(MIN_BET)}P ~ ${fmt(maxBet)}P까지 걸 수 있어요`;
   let bad = false;
   let soft = true; // 등급/차단 안내는 빨간 글씨 아님
   if (state?.blocked) [bad, hint] = [true, "미니게임 참여가 제한된 계정이에요"];
@@ -98,7 +98,7 @@ export function useMinigame<S extends GameStateBase>(url: string, name: string, 
     } else if (code === "insufficient_balance") setError("포인트가 부족해요.");
     else if (code === "tier_required") setError(`${state?.requiredTierName || "브론즈"} 등급부터 할 수 있어요.`);
     else if (code === "minigame_blocked") setError("미니게임 참여가 제한된 계정이에요.");
-    else if (code === "invalid_bet") setError(`${fmt(MIN_BET)}P 이상 걸어야 해요.`);
+    else if (code === "invalid_bet") setError(`한 판에 ${fmt(MIN_BET)}P ~ ${fmt(maxBet)}P까지 걸 수 있어요.`);
     else if (code === "not_today") setError("오늘의 미니게임이 바뀌었어요. 위의 새 게임으로 버튼을 눌러주세요.");
     else if (code === "round_active") setError("이미 날고 있는 로켓이 있어요. 불러오는 중…");
     else if (code !== "banned" && code !== "unauthorized") setError(`${name}을(를) 하지 못했어요. 다시 시도해주세요.`);
@@ -111,6 +111,7 @@ export function useMinigame<S extends GameStateBase>(url: string, name: string, 
     state,
     balance,
     bet,
+    maxBet,
     setBet,
     hint,
     hintBad: bad && !soft,
