@@ -140,23 +140,26 @@ put("class", 8, 5, 2, 2, 41, 25)
 put("class", 12, 5, 1, 2, 43, 21)  # 캐비닛(숨는 곳)
 put("class", 14, 1, 1, 2, 37, 28)  # 지구본
 
+# 복도 게시판(벽, 임무용)
+put("class", 0, 6, 2, 1, 8.5, 12.6, 0)
+
 # 숨는 사물함 = 복도 사물함 + 교무실 캐비닛 (발 놓는 칸 기준)
 LOCKERS = [{"x": lx, "y": 14} for lx in LOCKER_XS] + [{"x": 43, "y": 22}]
 
-# 임무 지점(사람이 서는 바닥 칸)
+# 임무 지점(사람이 서는 바닥 칸) + 빛나게 할 물건(가구 목록에서 그 자리에 놓인 것, 여러 개면 합쳐서)
 TASKS = [
-    {"x": 7, "y": 2, "name": "칠판 지우기"},
-    {"x": 21, "y": 4, "name": "판서 정리"},
-    {"x": 26, "y": 4, "name": "지구본 맞추기"},
-    {"x": 33, "y": 4, "name": "책 정리"},
-    {"x": 37, "y": 11, "name": "반납 도서 꽂기"},
-    {"x": 9, "y": 16, "name": "복도 불 끄기"},
-    {"x": 12, "y": 27, "name": "트리 전구 켜기"},
-    {"x": 15, "y": 28, "name": "선물 포장"},
-    {"x": 5, "y": 21, "name": "벽난로 장작 넣기"},
-    {"x": 29, "y": 21, "name": "출석부 정리"},
-    {"x": 39, "y": 24, "name": "방송실 열쇠 찾기"},
-    {"x": 38, "y": 30, "name": "교무 수첩 숨기기"},
+    {"x": 7, "y": 2, "name": "칠판 지우기", "obj": [(6, 0)]},
+    {"x": 21, "y": 4, "name": "판서 정리", "obj": [(20, 2)]},
+    {"x": 26, "y": 4, "name": "지구본 맞추기", "obj": [(26, 2)]},
+    {"x": 33, "y": 4, "name": "책 정리", "obj": [(33, 0)]},
+    {"x": 38, "y": 11, "name": "반납 도서 꽂기", "obj": [(39, 9)]},
+    {"x": 9, "y": 14, "name": "게시판 공지 붙이기", "obj": [(8.5, 12.6)]},
+    {"x": 12, "y": 27, "name": "트리 전구 켜기", "obj": [(11, 24), (10.5, 23.2)]},
+    {"x": 15, "y": 28, "name": "선물 포장", "obj": [(14, 25)]},
+    {"x": 5, "y": 21, "name": "벽난로 장작 넣기", "obj": [(4, 19)]},
+    {"x": 29, "y": 21, "name": "칠판 시간표 쓰기", "obj": [(28, 19)]},
+    {"x": 39, "y": 24, "name": "방송실 열쇠 찾기", "obj": [(38, 22)]},
+    {"x": 37, "y": 30, "name": "지구본 먼지 털기", "obj": [(37, 28)]},
 ]
 SHEEP_SPAWNS = [[x, y] for y in (15, 16, 17) for x in (4, 8, 14, 20, 26, 32)]
 WOLF_SPAWN = [42, 30]
@@ -236,6 +239,33 @@ def build_map():
     return out, ["".join(r) for r in solid]
 
 
+# 임무 물건만 따로 잘라 한 장에 가로로 이어 붙임(화면이 이 그림에 빛 테두리를 그림)
+def build_task_objects():
+    pieces = []
+    for t in TASKS:
+        furn = [f for f in FURN if any(abs(f[5] - ox) < 1e-6 and abs(f[6] - oy) < 1e-6 for ox, oy in t["obj"])]
+        assert len(furn) == len(t["obj"]), f"임무 물건을 못 찾음: {t['name']}"
+        x0 = min(round(f[5] * T) for f in furn)
+        y0 = min(round(f[6] * T) for f in furn)
+        x1 = max(round(f[5] * T) + f[3] * T for f in furn)
+        y1 = max(round(f[6] * T) + f[4] * T for f in furn)
+        im = Image.new("RGBA", (x1 - x0, y1 - y0))
+        for sheet, sx, sy, w, h, x, y, _ in furn:
+            im.alpha_composite(SHEETS[sheet].crop((sx * T, sy * T, (sx + w) * T, (sy + h) * T)), (round(x * T) - x0, round(y * T) - y0))
+        # 빈 가장자리 잘라냄
+        bb = im.getbbox()
+        pieces.append((im.crop(bb), x0 + bb[0], y0 + bb[1]))
+    sheet = Image.new("RGBA", (sum(p[0].width for p in pieces), max(p[0].height for p in pieces)))
+    sx = 0
+    out = []
+    for im, x, y in pieces:
+        sheet.paste(im, (sx, 0))
+        out.append({"x": x, "y": y, "w": im.width, "h": im.height, "sx": sx})
+        sx += im.width
+    sheet.save(os.path.join(OUT_ASSETS, "maps", "school-objects.png"))
+    return out
+
+
 # ── 캐릭터 ────────────────────────────────────────────────────────────────
 # 서 있기(2번째 줄)·걷기(3번째 줄)만 잘라서 부위별로 세로로 쌓음. 한 묶음 = 24칸 × 2줄(32×64).
 # 목록 순서 = 외형 번호(서버 looks.ts의 LOOK_LIMITS와 개수가 같아야 함)
@@ -271,6 +301,8 @@ def main():
     os.makedirs(os.path.join(OUT_ASSETS, "maps"), exist_ok=True)
     pic, solid = build_map()
     pic.save(os.path.join(OUT_ASSETS, "maps", "school.png"))
+    objs = build_task_objects()
+    tasks = [{"x": t["x"], "y": t["y"], "name": t["name"], "obj": o} for t, o in zip(TASKS, objs)]
     data = {
         "id": "school",
         "name": "밤의 학교",
@@ -279,7 +311,7 @@ def main():
         "solid": solid,
         "sheepSpawns": SHEEP_SPAWNS,
         "wolfSpawn": WOLF_SPAWN,
-        "tasks": TASKS,
+        "tasks": tasks,
         "lockers": LOCKERS,
     }
     # 팬보드(다른 주소)에서 맵 정보를 fetch로 읽을 수 있게 — Cloudflare 정적 파일 머리말 설정

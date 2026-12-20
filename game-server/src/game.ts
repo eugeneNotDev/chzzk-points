@@ -29,13 +29,18 @@ export type Player = {
   dir: number; // 0 오른쪽, 1 위, 2 왼쪽, 3 아래 (그림 파일 순서)
   dx: number;
   dy: number;
+  // 화면이 보낸 내 위치(먼저 움직인 위치). 서버가 속도·벽을 검사하고 받아들임
+  want: { x: number; y: number } | null;
+  wantAt: number; // 마지막으로 위치를 보낸 시각(이게 최근이면 서버가 직접 움직이지 않음)
+  budget: number; // 이동 허용량(칸) — 속도만큼 쌓이고 움직인 만큼 줄어듦
   ghost: boolean;
   locker: number; // 숨어 있는 사물함 번호, 아니면 -1
   lockerSince: number;
   lockerUses: number;
   lockerReadyAt: number;
-  acting: boolean; // 임무 키를 누르고 있는지
+  acting: boolean; // 임무를 시작했는지(E 한 번 → 끝나거나 움직이거나 다시 누를 때까지)
   taskIdx: number; // 지금 하고 있는 임무 지점, 없으면 -1
+  partial: Map<number, number>; // 하다 만 임무의 진행도(다시 하면 이어서)
   taskProg: number; // 0~1
   doneTasks: Set<number>;
   taskCount: number; // 끝낸 임무 수(결과용)
@@ -82,7 +87,7 @@ export class Game {
     p = {
       idx: this.nextIdx++, id, name, look: { body: 0, hair: 0, outfit: 0 }, joined: false, role: null,
       x: 0, y: 0, dir: 3, dx: 0, dy: 0, ghost: false, locker: -1, lockerSince: 0, lockerUses: 0, lockerReadyAt: 0,
-      acting: false, taskIdx: -1, taskProg: 0, doneTasks: new Set(), taskCount: 0, caughtAt: null, catchReadyAt: 0,
+      acting: false, taskIdx: -1, taskProg: 0, partial: new Map(), doneTasks: new Set(), want: null, wantAt: -99, budget: 0, taskCount: 0, caughtAt: null, catchReadyAt: 0,
       pingUntil: 0, connected: true,
     };
     this.players.set(id, p);
@@ -133,15 +138,57 @@ export class Game {
     p.dy = dy;
   }
 
+  // 화면이 보낸 위치(먼저 움직인 결과) — 다음 틱에 검사해서 반영
+  pos(id: string, x: number, y: number) {
+    const p = this.players.get(id);
+    if (!p || !Number.isFinite(x) || !Number.isFinite(y)) return;
+    p.want = { x, y };
+    p.wantAt = this.t;
+  }
+
+  // 임무 시작(on) / 그만두기(off). 시작은 가까운 임무가 있을 때만
   act(id: string, on: boolean) {
     const p = this.players.get(id);
-    if (p) p.acting = on;
+    if (!p) return;
+    if (!on) return this.stopTask(p);
+    if (p.role !== "sheep" || this.phase !== "play" || p.locker >= 0 || p.taskIdx >= 0) return;
+    const best = this.nearTask(p);
+    if (best < 0) return;
+    p.acting = true;
+    p.taskIdx = best;
+    p.taskProg = p.partial.get(best) ?? 0;
+  }
+
+  // 하던 임무를 멈춤 — 진행도는 기억해 둠
+  private stopTask(p: Player) {
+    if (p.taskIdx >= 0 && p.taskProg > 0) p.partial.set(p.taskIdx, p.taskProg);
+    p.acting = false;
+    p.taskIdx = -1;
+    p.taskProg = 0;
+  }
+
+  private nearTask(p: Player) {
+    let best = -1;
+    let bd: number = RULES.taskDist;
+    this.map.tasks.forEach((tk, i) => {
+      if (p.doneTasks.has(i)) return;
+      const d = Math.hypot(tk.x + 0.5 - p.x, tk.y + 0.5 - p.y);
+      if (d <= bd) {
+        bd = d;
+        best = i;
+      }
+    });
+    return best;
   }
 
   // 스킬 체크 결과(화면이 판정해서 보냄). 실패면 늑대에게 위치가 잠깐 보이고 진행도가 깎임.
   skill(id: string, ok: boolean) {
     const p = this.players.get(id);
-    if (!p || p.role !== "sheep" || p.taskIdx < 0 || ok) return;
+    if (!p || p.role !== "sheep" || p.taskIdx < 0) return;
+    if (ok) {
+      p.taskProg = Math.min(0.999, p.taskProg + RULES.skillOkBonus);
+      return;
+    }
     p.taskProg = Math.max(0, p.taskProg - RULES.skillFailLoss);
     if (!p.ghost) p.pingUntil = this.t + RULES.skillFailPingSec;
     this.events.push({ e: "fail", i: p.idx });
@@ -159,8 +206,7 @@ export class Game {
       p.locker = li;
       p.lockerSince = this.t;
       p.lockerUses++;
-      p.taskIdx = -1;
-      p.taskProg = 0;
+      this.stopTask(p);
       const l = this.map.lockers[li];
       p.x = l.x + 0.5;
       p.y = l.y + 0.5;
@@ -227,6 +273,7 @@ export class Game {
         taskCount: 0, caughtAt: null, catchReadyAt: 0, pingUntil: 0, dx: 0, dy: 0, dir: 3,
       });
       p.doneTasks = new Set();
+      p.partial = new Map();
       if (!p.joined) continue;
       if (!practice && p.id === this.wolfId) {
         p.role = "wolf";
@@ -276,21 +323,30 @@ export class Game {
     for (const p of this.players.values()) {
       if (!p.role) continue;
       if (p.locker >= 0) {
+        p.want = null;
         if (this.t - p.lockerSince >= RULES.lockerMaxSec) this.leaveLocker(p);
         continue;
       }
-      if (p.role === "wolf" && this.phase === "release") continue;
+      if (p.role === "wolf" && this.phase === "release") {
+        p.want = null;
+        continue;
+      }
       const speed = p.role === "wolf" ? (rage ? RULES.wolfRageSpeed : RULES.wolfSpeed) : p.ghost ? RULES.ghostSpeed : RULES.sheepSpeed;
       const moving = p.dx !== 0 || p.dy !== 0;
-      if (moving) {
-        // 임무 중에 움직이면 임무가 끊김
-        if (p.taskIdx >= 0) {
-          p.taskIdx = -1;
-          p.taskProg = 0;
+      if (moving && p.taskIdx >= 0) this.stopTask(p); // 임무 중에 움직이면 임무가 멈춤(진행도는 기억)
+      // 이동 허용량: 속도의 1.3배까지 쌓임(전송이 몰려 와도 받아들이게), 최대 0.6초어치
+      p.budget = Math.min(p.budget + speed * dt * 1.3, speed * 0.6);
+      if (this.t - p.wantAt < 0.5) {
+        // 화면이 보낸 위치를 씀 — 너무 멀리 뛰었거나 벽을 지나가면 무시(그 화면은 서버 위치로 되돌아감)
+        if (p.want) {
+          this.acceptPos(p, p.want.x, p.want.y);
+          p.want = null;
         }
+      } else if (moving) {
+        // 위치를 안 보내는 화면(예전 화면 등) — 서버가 직접 움직임
         this.move(p, p.dx * speed * dt, p.dy * speed * dt);
-        p.dir = Math.abs(p.dx) >= Math.abs(p.dy) ? (p.dx > 0 ? 0 : 2) : p.dy < 0 ? 1 : 3;
       }
+      if (moving) p.dir = Math.abs(p.dx) >= Math.abs(p.dy) ? (p.dx > 0 ? 0 : 2) : p.dy < 0 ? 1 : 3;
       if (p.role === "sheep") this.doTask(p, moving, dt);
     }
 
@@ -315,37 +371,15 @@ export class Game {
   private catchSheep(wolf: Player, s: Player) {
     s.ghost = true;
     s.caughtAt = this.t;
-    s.taskIdx = -1;
-    s.taskProg = 0;
+    this.stopTask(s);
     s.pingUntil = 0;
     wolf.catchReadyAt = this.t + RULES.catchCooldownSec;
     this.events.push({ e: "catch", i: s.idx });
   }
 
   private doTask(p: Player, moving: boolean, dt: number) {
-    if (this.phase !== "play" || !p.acting || moving) {
-      if (!p.acting && p.taskIdx >= 0) {
-        p.taskIdx = -1;
-        p.taskProg = 0;
-      }
-      return;
-    }
-    if (p.taskIdx < 0) {
-      // 가장 가까운, 아직 안 끝낸 임무 지점
-      let best = -1;
-      let bd: number = RULES.taskDist;
-      this.map.tasks.forEach((tk, i) => {
-        if (p.doneTasks.has(i)) return;
-        const d = Math.hypot(tk.x + 0.5 - p.x, tk.y + 0.5 - p.y);
-        if (d <= bd) {
-          bd = d;
-          best = i;
-        }
-      });
-      if (best < 0) return;
-      p.taskIdx = best;
-      p.taskProg = 0;
-    }
+    if (p.taskIdx < 0) return;
+    if (this.phase !== "play" || !p.acting || moving) return this.stopTask(p);
     p.taskProg += dt / RULES.taskSec;
     if (p.taskProg >= 1) {
       p.doneTasks.add(p.taskIdx);
@@ -357,6 +391,29 @@ export class Game {
       p.taskProg = 0;
       p.acting = false;
     }
+  }
+
+  private acceptPos(p: Player, x: number, y: number) {
+    const d = Math.hypot(x - p.x, y - p.y);
+    if (d < 1e-4) return;
+    if (d > p.budget + 0.05) return;
+    if (!p.ghost) {
+      // 가는 길을 0.1칸씩 따라가며 벽에 걸리는지 봄(조금 여유를 둠)
+      const r = RULES.radius - 0.03;
+      const steps = Math.ceil(d / 0.1);
+      for (let i = 1; i <= steps; i++) {
+        const cx = p.x + ((x - p.x) * i) / steps;
+        const cy = p.y + ((y - p.y) * i) / steps;
+        if (
+          this.solid(Math.floor(cx - r), Math.floor(cy - r)) || this.solid(Math.floor(cx + r), Math.floor(cy - r)) ||
+          this.solid(Math.floor(cx - r), Math.floor(cy + r)) || this.solid(Math.floor(cx + r), Math.floor(cy + r))
+        )
+          return;
+      }
+    } else if (x < 0.5 || y < 0.5 || x > this.map.w - 0.5 || y > this.map.h - 0.5) return;
+    p.x = x;
+    p.y = y;
+    p.budget -= d;
   }
 
   // 벽에 막히면 미끄러지듯(축마다 따로) 움직임

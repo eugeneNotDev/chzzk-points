@@ -15,13 +15,21 @@ function loadImage(src: string) {
   });
 }
 
-export type Assets = { map: HTMLImageElement; info: MapInfo; body: HTMLImageElement; hair: HTMLImageElement; outfit: HTMLImageElement };
+export type Assets = {
+  map: HTMLImageElement;
+  objects: HTMLImageElement; // 임무 물건만 따로 모은 그림(빛 테두리용)
+  info: MapInfo;
+  body: HTMLImageElement;
+  hair: HTMLImageElement;
+  outfit: HTMLImageElement;
+};
 
 let cache: Promise<Assets> | null = null;
 export function loadAssets(mapId = "school"): Promise<Assets> {
   if (!cache) {
     cache = Promise.all([
       loadImage(`${WOLF_HTTP}/maps/${mapId}.png`),
+      loadImage(`${WOLF_HTTP}/maps/${mapId}-objects.png`),
       fetch(`${WOLF_HTTP}/maps/${mapId}.json`).then((r) => {
         if (!r.ok) throw new Error("맵 정보를 못 불러왔어요");
         return r.json() as Promise<MapInfo>;
@@ -29,7 +37,7 @@ export function loadAssets(mapId = "school"): Promise<Assets> {
       loadImage(`${WOLF_HTTP}/chars/body.png`),
       loadImage(`${WOLF_HTTP}/chars/hair.png`),
       loadImage(`${WOLF_HTTP}/chars/outfit.png`),
-    ]).then(([map, info, body, hair, outfit]) => ({ map, info, body, hair, outfit }));
+    ]).then(([map, objects, info, body, hair, outfit]) => ({ map, objects, info, body, hair, outfit }));
     cache.catch(() => {
       cache = null;
     });

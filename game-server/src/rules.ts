@@ -14,11 +14,12 @@ export const RULES = {
   catchDist: 0.75, // 늑대가 이 거리 안이면 잡음
   catchCooldownSec: 1.2,
   taskDist: 1.0, // 임무 지점에서 이 거리 안이어야 임무 가능
-  taskSec: 4, // 임무 하나에 걸리는 시간
+  taskSec: 14, // 임무 하나에 걸리는 시간(한 번 시작하면 저절로 진행, 그동안 스킬 체크가 계속 뜸)
   taskCutSec: 4, // 살아있는 네루가 임무 하나 끝내면 줄어드는 시간
   ghostTaskCutSec: 2, // 유령이 끝내면 줄어드는 시간
   skillFailPingSec: 3, // 스킬 체크 실패 시 늑대에게 위치가 보이는 시간
-  skillFailLoss: 0.5, // 실패하면 임무 진행도가 이만큼 깎임(비율)
+  skillFailLoss: 0.15, // 실패하면(놓쳐도) 임무 진행도가 이만큼 깎임(전체 대비 비율)
+  skillOkBonus: 0.03, // 성공하면 이만큼 더 진행
   lockerDist: 1.0,
   lockerUses: 3, // 한 판에 사물함 숨기 횟수
   lockerMaxSec: 12, // 한 번에 숨어 있을 수 있는 시간

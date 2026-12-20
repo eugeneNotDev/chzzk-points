@@ -43,7 +43,7 @@ export class Room extends DurableObject<Env> {
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
-    this.game = new Game(school as MapData, env.OWNER_ID);
+    this.game = new Game(school as unknown as MapData, env.OWNER_ID);
   }
 
   async fetch(_req: Request): Promise<Response> {
@@ -134,6 +134,9 @@ export class Room extends DurableObject<Env> {
     switch (m.t) {
       case "in":
         this.game.input(id, Number(m.x), Number(m.y));
+        break;
+      case "pos":
+        this.game.pos(id, Number(m.x), Number(m.y));
         break;
       case "act":
         this.game.act(id, m.on === true);

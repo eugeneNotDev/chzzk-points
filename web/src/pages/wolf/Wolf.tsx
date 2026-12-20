@@ -255,10 +255,15 @@ function ResultBox() {
 
 // ── 게임 화면 + 위에 겹치는 표시들 ─────────────────────
 type Toast = { id: number; text: string; tone?: "red" | "gold" };
+// 화면 위 가운데에 크게 뜨는 알림(임무 완료·잡힘·늑대 출발)
+type Banner = { id: number; tone: "gold" | "red" | "plain"; label: string; title: string; cut?: number; mine?: boolean };
 
 function GameView({ assets }: { assets: Assets }) {
   const st = useWolf();
   const [toasts, setToasts] = useState<Toast[]>([]);
+  const [banner, setBanner] = useState<Banner | null>(null);
+  const [cutFlash, setCutFlash] = useState<{ id: number; cut: number } | null>(null);
+  const bannerTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const nextId = useRef(1);
   const names = useMemo(() => new Map(st.players.map((p) => [p.i, p.n])), [st.players]);
   const namesRef = useRef(names);
@@ -270,19 +275,46 @@ function GameView({ assets }: { assets: Assets }) {
     setToasts((t) => [...t.slice(-3), { id, text, tone }]);
     setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 3200);
   };
+  const show = (b: Omit<Banner, "id">, ms = 2600) => {
+    const id = nextId.current++;
+    setBanner({ ...b, id });
+    if (bannerTimer.current) clearTimeout(bannerTimer.current);
+    bannerTimer.current = setTimeout(() => setBanner(null), ms);
+  };
+  const youRef = useRef(st.you);
+  youRef.current = st.you;
   const onEvent = (e: GameEvent) => {
     const n = (i: number) => namesRef.current.get(i) ?? "누군가";
-    if (e.e === "start") push("늑대가 곧 풀려나요. 흩어지세요!");
-    else if (e.e === "hunt") push("늑대가 풀려났어요", "red");
-    else if (e.e === "catch") push(`${n(e.i)} 님이 잡혔어요`, "red");
-    else if (e.e === "task") push(`${n(e.i)} 님이 임무 완료 · ${e.cut}초 단축`, "gold");
-    else if (e.e === "empty") push("빈 사물함이었어요");
+    const mine = "i" in e && e.i === youRef.current;
+    if (e.e === "start") show({ tone: "plain", label: "판 시작", title: "늑대가 곧 풀려나요. 흩어지세요!" }, 3000);
+    else if (e.e === "hunt") show({ tone: "red", label: "사냥 시작", title: "늑대가 풀려났어요" });
+    else if (e.e === "catch")
+      show({ tone: "red", label: mine ? "잡혔어요" : "네루가 잡혔어요", title: mine ? "유령이 되어 남은 임무를 도와요" : `${n(e.i)} 님` }, 3000);
+    else if (e.e === "task") {
+      const task = assets.info.tasks[e.k]?.name ?? "임무";
+      show({ tone: "gold", label: mine ? "임무 완료!" : `${n(e.i)} 님 임무 완료`, title: task, cut: e.cut, mine });
+      setCutFlash({ id: nextId.current++, cut: e.cut });
+    } else if (e.e === "empty") push("빈 사물함이었어요");
   };
 
   return (
     <div className={styles.game}>
       <GameCanvas assets={assets} onEvent={onEvent} />
-      <Hud role={me?.r ?? null} total={assets.info.tasks.length} />
+      <Hud role={me?.r ?? null} total={assets.info.tasks.length} cutFlash={cutFlash} />
+      {banner && (
+        <div key={banner.id} className={`${styles.banner2} ${styles["b_" + banner.tone]} ${banner.mine ? styles.bMine : ""}`}>
+          <div className={styles.bText}>
+            <small>{banner.label}</small>
+            <strong>{banner.title}</strong>
+          </div>
+          {banner.cut != null && (
+            <div className={styles.bCut}>
+              <b className="num">−{banner.cut}</b>
+              <small>초</small>
+            </div>
+          )}
+        </div>
+      )}
       <div className={styles.toasts} aria-live="polite">
         {toasts.map((t) => (
           <div key={t.id} className={`${styles.toast} ${t.tone ? styles[t.tone] : ""}`}>
@@ -300,7 +332,7 @@ function GameView({ assets }: { assets: Assets }) {
 }
 
 // 위쪽 가운데: 남은 시간·남은 네루, 왼쪽 위: 내 역할·임무
-function Hud({ role, total }: { role: "sheep" | "wolf" | null; total: number }) {
+function Hud({ role, total, cutFlash }: { role: "sheep" | "wolf" | null; total: number; cutFlash: { id: number; cut: number } | null }) {
   const st = useWolf();
   const [, force] = useState(0);
   useEffect(() => {
@@ -320,7 +352,16 @@ function Hud({ role, total }: { role: "sheep" | "wolf" | null; total: number }) 
     <>
       <div className={`${styles.hudTop} ${rage ? styles.rage : ""}`}>
         <span className={styles.hudPhase}>{snap.ph === "release" ? "늑대가 풀려나기까지" : PHASE_TEXT[snap.ph]}</span>
-        <span className={`num ${styles.hudTime}`}>{time}</span>
+        <span className={styles.hudTimeWrap}>
+          <span key={cutFlash?.id ?? 0} className={`num ${styles.hudTime} ${cutFlash ? styles.timeCut : ""}`}>
+            {time}
+          </span>
+          {cutFlash && (
+            <span key={`c${cutFlash.id}`} className={`num ${styles.cutFloat}`}>
+              −{cutFlash.cut}초
+            </span>
+          )}
+        </span>
         <span className={styles.hudCount}>
           남은 네루 <b className="num">{sheepLeft}</b>
         </span>

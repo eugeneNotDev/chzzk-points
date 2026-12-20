@@ -18,14 +18,22 @@ run(g, 8.1); assert(g.phase === "play", "10초 뒤 사냥 시작"); g.input("OWN
 // 벽 충돌: 왼쪽 끝 벽으로 계속 가도 벽 안으로 안 들어감
 g.input("a", -1, 0); run(g, 5); assert(a.x >= 1 + RULES.radius - 0.01, `벽에 막힘 (x=${a.x.toFixed(2)})`);
 g.input("a", 0, 0);
-// 임무: 임무 A(2,2) 옆으로 순간이동시키고 누르고 있기
-a.x = 2.5; a.y = 3.2; const tl = g.timeLeft; g.act("a", true); run(g, RULES.taskSec + 0.2);
+// 임무: 멀리서 누르면 시작 안 됨
+a.x = 6.5; a.y = 6.5; g.act("a", true); run(g, 0.5); assert(a.taskIdx === -1 && !a.acting, "임무 지점 밖에선 시작 안 됨");
+// 임무 A(2,2) 옆에서 한 번 누르면 저절로 진행 — 중간에 움직이면 멈추고, 다시 하면 이어서
+a.x = 2.5; a.y = 3.2; g.act("a", true); run(g, RULES.taskSec / 2);
+const half = a.taskProg; g.input("a", 0, 1); run(g, 0.1); g.input("a", 0, 0);
+assert(a.taskIdx === -1 && !a.acting, "움직이면 임무가 멈춤");
+a.x = 2.5; a.y = 3.2; g.act("a", true); assert(Math.abs(a.taskProg - half) < 0.05, "다시 하면 하던 데서 이어짐");
+const tl = g.timeLeft; run(g, RULES.taskSec / 2 + 0.3);
 assert(a.taskCount === 1 && a.doneTasks.has(0), "임무 완료");
 assert(tl - g.timeLeft > RULES.taskCutSec - 0.01, "임무 끝내면 시간 줄어듦");
+assert(!a.acting, "임무 끝나면 자동으로 멈춤");
 g.act("a", true); run(g, 1); assert(a.taskIdx === -1, "같은 임무는 두 번 못 함");
 g.act("a", false);
 // 스킬 실패 → 진행도 깎이고 위치 드러남
 b.x = 15.5; b.y = 14.7; g.act("b", true); run(g, 2); const before = b.taskProg; g.skill("b", false);
+assert(b.acting, "스킬 실패해도 임무는 계속");
 assert(b.taskProg < before && g.t < b.pingUntil, "스킬 실패 패널티");
 g.act("b", false); run(g, 0.2);
 // 사물함 숨기 → 늑대가 근처 와도 안 잡힘, 늑대가 열면 잡힘
@@ -49,4 +57,19 @@ g2.join("OWNER", "유진"); g2.setJoined("OWNER", true);
 assert(g2.start() === "not_enough" && g2.start(true) === null, "혼자 연습은 혼자서도 시작");
 assert(g2.players.get("OWNER")!.role === "sheep", "연습판에선 주인도 네루");
 run(g2, RULES.releaseSec + 5); assert(g2.phase === "play", "늑대 없어도 판이 끝나지 않음");
+// 화면이 보낸 위치: 정상 속도면 받아들이고, 순간이동·벽 통과는 무시
+{
+  const g3 = new Game(map as MapData, "OWNER");
+  g3.join("OWNER", "유진"); g3.setJoined("OWNER", true); g3.start(true); run(g3, RULES.releaseSec + 0.2);
+  const o = g3.players.get("OWNER")!;
+  const sx = o.x, sy = o.y;
+  g3.input("OWNER", 1, 0); g3.pos("OWNER", sx + 0.2, sy); run(g3, 1 / RULES.tickHz);
+  assert(Math.abs(o.x - (sx + 0.2)) < 1e-6, "정상 이동 위치는 그대로 받아들임");
+  g3.pos("OWNER", sx + 5, sy); run(g3, 1 / RULES.tickHz);
+  assert(Math.abs(o.x - (sx + 0.2)) < 1e-6, "너무 먼 위치(순간이동)는 무시");
+  g3.input("OWNER", 0, 0); o.x = 1.5; o.y = 3.5; run(g3, 0.5);
+  g3.pos("OWNER", 0.9, 3.5); run(g3, 1 / RULES.tickHz);
+  assert(o.x === 1.5, "벽 안쪽 위치는 무시");
+  g3.input("OWNER", 0, 0);
+}
 console.log("모든 판정 테스트 통과");

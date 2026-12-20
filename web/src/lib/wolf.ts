@@ -39,7 +39,8 @@ export type GameEvent =
 
 export type MapInfo = {
   id: string; name: string; w: number; h: number; solid: string[];
-  tasks: { x: number; y: number; name: string }[]; lockers: { x: number; y: number }[];
+  // obj: 임무 물건 그림 위치(맵 픽셀)와 물건 그림 묶음(school-objects.png)에서의 가로 위치
+  tasks: { x: number; y: number; name: string; obj?: { x: number; y: number; w: number; h: number; sx: number } }[]; lockers: { x: number; y: number }[];
 };
 
 type State = {

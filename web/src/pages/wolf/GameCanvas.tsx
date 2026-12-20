@@ -76,7 +76,6 @@ export function GameCanvas({ assets, onEvent }: Props) {
   const keys = useRef(new Set<string>());
   const touchVec = useRef<{ x: number; y: number } | null>(null);
   const inputVec = useRef({ x: 0, y: 0 }); // 지금 서버에 알린 방향(내 예측 이동에도 씀)
-  const acting = useRef(false);
   // 스킬 체크: 시작 시각, 성공 구간 시작 각도
   const skill = useRef<{ start: number; zone: number } | null>(null);
   const nextSkillAt = useRef(0);
@@ -112,10 +111,12 @@ export function GameCanvas({ assets, onEvent }: Props) {
     }
   }
 
-  function setAct(on: boolean) {
-    if (acting.current === on) return;
-    acting.current = on;
-    send({ t: "act", on });
+  // 임무 시작/그만두기 — 지금 임무 중이면 그만두고, 아니면 시작
+  function toggleTask() {
+    const st = wolfState();
+    const snap = live.snaps[live.snaps.length - 1];
+    const row = snap?.p.find((r) => r[0] === st.you);
+    send({ t: "act", on: !(row && row[4] & F.task) });
   }
 
   function flashResult(r: SkillResult) {
@@ -128,7 +129,7 @@ export function GameCanvas({ assets, onEvent }: Props) {
     setSkillOn(null);
     send({ t: "skill", ok });
     flashResult(ok ? "ok" : "fail");
-    nextSkillAt.current = performance.now() + 1300 + Math.random() * 1500;
+    nextSkillAt.current = performance.now() + 700 + Math.random() * 900;
   }
   function pressSkill() {
     const s = skill.current;
@@ -145,7 +146,7 @@ export function GameCanvas({ assets, onEvent }: Props) {
         keys.current.add(e.code);
         e.preventDefault();
         pushInput();
-      } else if (e.code === "KeyE" && !e.repeat) setAct(true);
+      } else if (e.code === "KeyE" && !e.repeat) toggleTask();
       else if ((e.code === "KeyQ" || e.code === "KeyF") && !e.repeat) send({ t: "locker" });
       else if (e.code === "Space") {
         e.preventDefault();
@@ -155,12 +156,10 @@ export function GameCanvas({ assets, onEvent }: Props) {
     const up = (e: KeyboardEvent) => {
       keys.current.delete(e.code);
       if (MOVE.has(e.code)) pushInput();
-      if (e.code === "KeyE") setAct(false);
     };
     const blur = () => {
       keys.current.clear();
       pushInput();
-      setAct(false);
     };
     window.addEventListener("keydown", down);
     window.addEventListener("keyup", up);
@@ -198,7 +197,10 @@ export function GameCanvas({ assets, onEvent }: Props) {
     const info = assets.info;
     const move = makeMover(info);
     const pred = { x: 0, y: 0, dir: 3, init: false };
+    // 로컬 테스트 빌드에서만 자동 테스트가 내 예측 위치를 읽을 수 있게
+    if (import.meta.env.VITE_WOLF_DEV === "1") (window as unknown as Record<string, unknown>).__wolfPred = pred;
     let last = performance.now();
+    const sentPos = { x: 0, y: 0, at: 0 };
     let shownProg = 0;
 
     const setHintOnce = (h: Hint) => {
@@ -261,16 +263,27 @@ export function GameCanvas({ assets, onEvent }: Props) {
             move(pred, mx * speed * dt, my * speed * dt, rules.radius, ghost);
             pred.dir = Math.abs(mx) >= Math.abs(my) ? (mx > 0 ? 0 : 2) : my < 0 ? 1 : 3;
           }
-          // 서버 위치와 차이 맞추기 — 많이 어긋나면 바로, 멈춰 있으면 부드럽게, 움직이는 중엔 크게 어긋날 때만
+          // 서버 위치와 차이 맞추기 — 많이 어긋나면 바로. 서버 쪽도 멈춘 뒤에만 부드럽게 맞춤
+          // (서버가 보낸 위치는 왕복 시간만큼 늦어서, 움직이는 동안 맞추면 뒤로 끌려가 보임)
           const err = Math.hypot(sx - pred.x, sy - pred.y);
+          const serverMoving = (flags & F.moving) !== 0;
           if (err > 2.2) {
             pred.x = sx;
             pred.y = sy;
           } else {
-            const k = movingIn ? (err > 0.8 ? dt * 3 : 0) : Math.min(1, dt * 10);
+            // 마지막 위치를 보낸 지 얼마 안 됐으면 서버가 아직 모름 → 기다림
+            const settled = now - sentPos.at > 300;
+            const k = movingIn || serverMoving || !settled ? (err > 1.2 ? dt * 3 : 0) : Math.min(1, dt * 6);
             pred.x += (sx - pred.x) * k;
             pred.y += (sy - pred.y) * k;
           }
+        }
+        // 화면에서 먼저 움직인 위치를 서버에 알림(초당 약 16번) — 서버는 속도·벽만 검사하고 받아들임
+        if (!frozen && Math.abs(pred.x - sentPos.x) + Math.abs(pred.y - sentPos.y) > 0.002 && (now - sentPos.at >= 60 || !movingIn)) {
+          sentPos.x = pred.x;
+          sentPos.y = pred.y;
+          sentPos.at = now;
+          send({ t: "pos", x: Math.round(pred.x * 1000) / 1000, y: Math.round(pred.y * 1000) / 1000 });
         }
         me = {
           idx: meRow[0],
@@ -333,36 +346,23 @@ export function GameCanvas({ assets, onEvent }: Props) {
         });
       }
 
-      // 임무 지점 — 바닥에 번지는 빛 + 위에 떠 있는 마름모 표시(네루·유령·관전)
+      // 임무 물건 — 물건 테두리가 금빛으로 은은하게 숨 쉬듯 빛남(가까이 가면 더 밝게)
+      const myTaskNow = !!me && (me.flags & F.task) !== 0;
       if (!iAmWolf) {
         info.tasks.forEach((tk, i) => {
-          if (!watch && done.has(i)) return;
-          const px = (tk.x + 0.5) * TILE;
-          const py = (tk.y + 0.5) * TILE;
+          const o = tk.obj;
+          if (!o || (!watch && done.has(i))) return;
           const near = i === nearTask;
-          const pulse = 0.5 + 0.5 * Math.sin(t * 2.4 + i * 1.7);
-          const R = TILE * (near ? 1.25 : 0.95);
-          const grd = g.createRadialGradient(px, py + 4, 1, px, py + 4, R);
-          grd.addColorStop(0, `rgba(255,206,110,${near ? 0.5 : 0.22 + 0.12 * pulse})`);
-          grd.addColorStop(1, "rgba(255,206,110,0)");
-          g.fillStyle = grd;
-          g.beginPath();
-          g.ellipse(px, py + 4, R, R * 0.6, 0, 0, Math.PI * 2);
-          g.fill();
-          // 위에 떠 있는 마름모
-          const my = py - TILE * 0.95 + Math.sin(t * 2.2 + i) * 2.2;
-          const d = near ? 5.5 : 4.5;
+          const pulse = 0.5 + 0.5 * Math.sin(t * 2.2 + i * 1.3);
           g.save();
-          g.shadowColor = "rgba(255,214,130,0.9)";
-          g.shadowBlur = near ? 10 : 6;
-          g.fillStyle = near ? "#fff1c9" : `rgba(255,222,150,${0.75 + 0.25 * pulse})`;
-          g.beginPath();
-          g.moveTo(px, my - d * 1.3);
-          g.lineTo(px + d, my);
-          g.lineTo(px, my + d * 1.3);
-          g.lineTo(px - d, my);
-          g.closePath();
-          g.fill();
+          g.shadowColor = near ? "rgba(255,232,160,1)" : `rgba(255,200,100,${0.55 + 0.4 * pulse})`;
+          g.shadowBlur = (near ? 20 : 9 + 9 * pulse) * dpr;
+          g.drawImage(assets.objects, o.sx, 0, o.w, o.h, o.x, o.y, o.w, o.h);
+          if (near) g.drawImage(assets.objects, o.sx, 0, o.w, o.h, o.x, o.y, o.w, o.h);
+          g.shadowBlur = 0;
+          g.globalCompositeOperation = "lighter";
+          g.globalAlpha = near ? (myTaskNow ? 0.18 + 0.12 * pulse : 0.32) : 0.08 + 0.12 * pulse;
+          g.drawImage(assets.objects, o.sx, 0, o.w, o.h, o.x, o.y, o.w, o.h);
           g.restore();
         });
       }
@@ -408,6 +408,21 @@ export function GameCanvas({ assets, onEvent }: Props) {
         dg.fill();
       }
       g.drawImage(dark, 0, 0);
+
+      // 임무 표시 — 물건 위에 떠 있는 금색 느낌표. 어둠 위에 그려서 시야 밖에서도 흐릿하게 보임(길 찾기용)
+      if (!iAmWolf && !(watch && st.watch)) {
+        info.tasks.forEach((tk, i) => {
+          const o = tk.obj;
+          if (!o || done.has(i) || (myTaskNow && i === nearTask)) return;
+          const wx = (o.x + o.w / 2) / TILE;
+          const wy = o.y / TILE;
+          const inView = !me || Math.hypot(wx - me.x, wy + 0.5 - me.y) < radius * 0.9;
+          const near = i === nearTask;
+          const bob = Math.sin(t * 2.6 + i) * 3 * dpr;
+          const [mx, my0] = toScreen(wx, wy);
+          drawMarker(g, mx, my0 - 14 * dpr + bob, dpr, near ? 1.15 : 1, inView ? 1 : 0.4, near, t);
+        });
+      }
 
       // 이름표 — 보이는 범위 안의 사람만(관전은 전부)
       g.font = `600 ${Math.round(11 * dpr)}px Pretendard Variable, Pretendard, sans-serif`;
@@ -492,9 +507,9 @@ export function GameCanvas({ assets, onEvent }: Props) {
 
       // 스킬 체크 — 임무 중이면 가끔 뜸
       if (myTask && !skill.current && now >= nextSkillAt.current) {
-        if (nextSkillAt.current === 0) nextSkillAt.current = now + 900 + Math.random() * 900;
+        if (nextSkillAt.current === 0) nextSkillAt.current = now + 500 + Math.random() * 400;
         else {
-          const zone = 120 + Math.random() * 170;
+          const zone = 100 + Math.random() * 190;
           skill.current = { start: now, zone };
           setSkillOn({ zone });
         }
@@ -559,7 +574,7 @@ export function GameCanvas({ assets, onEvent }: Props) {
         <div className={`${styles.hint} ${hint.kind === "open" ? styles.hintWolf : ""}`} key={hint.kind + hint.text}>
           <kbd className={styles.key}>{TOUCH ? (hint.kind === "task" ? "임무" : "숨기") : hint.kind === "task" ? "E" : "Q"}</kbd>
           <div className={styles.hintText}>
-            {hint.kind === "task" && <small>길게 눌러 임무 시작</small>}
+            {hint.kind === "task" && <small>눌러서 임무 시작</small>}
             {hint.kind === "inLocker" && <small>{TOUCH ? "숨기를 누르면 나가요" : "Q를 누르면 나가요"}</small>}
             {hint.kind === "open" && <small>안에 네루가 있으면 잡혀요</small>}
             <strong>{hint.text}</strong>
@@ -585,8 +600,8 @@ export function GameCanvas({ assets, onEvent }: Props) {
               : skillResult === "ok"
                 ? "좋아요!"
                 : TOUCH
-                  ? "임무 버튼을 계속 누르고 있어요"
-                  : "E를 계속 누르고 있어요 · 움직이면 끊겨요"}
+                  ? "원이 뜨면 탭 · 임무 버튼을 다시 누르면 그만둬요"
+                  : "원이 뜨면 스페이스 · 움직이거나 E를 다시 누르면 그만둬요"}
           </small>
         </div>
       )}
@@ -607,14 +622,7 @@ export function GameCanvas({ assets, onEvent }: Props) {
           <span className={styles.knob} style={knob ? { transform: `translate(${knob.x * 34}px, ${knob.y * 34}px)` } : undefined} />
         </div>
         <div className={styles.touchBtns}>
-          <button
-            type="button"
-            className={styles.touchBtn}
-            onPointerDown={() => setAct(true)}
-            onPointerUp={() => setAct(false)}
-            onPointerCancel={() => setAct(false)}
-            onPointerLeave={() => setAct(false)}
-          >
+          <button type="button" className={styles.touchBtn} onPointerDown={toggleTask}>
             임무
           </button>
           <button type="button" className={styles.touchBtn} onPointerDown={() => send({ t: "locker" })}>
@@ -666,6 +674,45 @@ function SkillRing({ zone, needleRef }: { zone: number; needleRef: React.RefObje
       <span className={styles.skillKey}>{TOUCH ? "탭" : "Space"}</span>
     </div>
   );
+}
+
+// 임무 표시 — 금색 동그라미 안 느낌표 + 아래로 향한 꼬리. 가까우면 둘레에 퍼지는 고리
+function drawMarker(g: CanvasRenderingContext2D, x: number, y: number, dpr: number, scale: number, alpha: number, near: boolean, t: number) {
+  const r = 9 * dpr * scale;
+  g.save();
+  g.globalAlpha = alpha;
+  if (near) {
+    const k = (t * 1.4) % 1;
+    g.strokeStyle = `rgba(255,220,140,${(1 - k) * 0.9})`;
+    g.lineWidth = 2 * dpr;
+    g.beginPath();
+    g.arc(x, y, r + 14 * dpr * k, 0, Math.PI * 2);
+    g.stroke();
+  }
+  g.shadowColor = "rgba(255,190,80,0.95)";
+  g.shadowBlur = 12 * dpr;
+  const grd = g.createLinearGradient(x, y - r, x, y + r);
+  grd.addColorStop(0, "#fff3cf");
+  grd.addColorStop(1, "#ffb648");
+  g.fillStyle = grd;
+  g.beginPath();
+  g.arc(x, y, r, 0, Math.PI * 2);
+  g.moveTo(x - r * 0.45, y + r * 0.8);
+  g.lineTo(x, y + r * 1.55);
+  g.lineTo(x + r * 0.45, y + r * 0.8);
+  g.fill();
+  g.shadowBlur = 0;
+  g.strokeStyle = "rgba(90,50,0,0.55)";
+  g.lineWidth = 1.2 * dpr;
+  g.beginPath();
+  g.arc(x, y, r, 0, Math.PI * 2);
+  g.stroke();
+  g.fillStyle = "#4a2a00";
+  g.font = `900 ${Math.round(12 * dpr * scale)}px Pretendard Variable, Pretendard, sans-serif`;
+  g.textAlign = "center";
+  g.textBaseline = "middle";
+  g.fillText("!", x, y + 0.5 * dpr);
+  g.restore();
 }
 
 function nameTag(g: CanvasRenderingContext2D, text: string, x: number, y: number, dpr: number, kind: "wolf" | "sheep" | "ghost" | "me") {
