@@ -9,7 +9,7 @@ export const WOLF_ENABLED: boolean = import.meta.env.MODE !== "live";
 
 // 게임 서버 주소 — Cloudflare에 배포하면 나오는 주소(https://wolf-game.<계정>.workers.dev)
 // (로컬 테스트 땐 VITE_WOLF_HTTP로 바꿔 끼움 — 커밋하는 설정엔 안 넣음)
-export const WOLF_HTTP: string = import.meta.env.VITE_WOLF_HTTP || "https://wolf-game.REPLACE_ME.workers.dev";
+export const WOLF_HTTP: string = import.meta.env.VITE_WOLF_HTTP || "https://wolf-game.eugene4lpha.workers.dev";
 // 로컬 테스트용 가짜 로그인 이름(?dev=이름) — VITE_WOLF_DEV=1로 빌드했을 때만. 서버도 DEV_AUTH일 때만 받아줌
 const DEV_NAME = import.meta.env.VITE_WOLF_DEV === "1" ? new URLSearchParams(location.search).get("dev") : null;
 const WOLF_WS = WOLF_HTTP.replace(/^http/, "ws") + "/ws";
