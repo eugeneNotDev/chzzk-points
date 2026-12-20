@@ -6,6 +6,7 @@
 import { useEffect, useRef, useState, type PointerEvent as RPointerEvent } from "react";
 import { F, live, send, wolfState, type GameEvent, type MapInfo, type Row, type Rules, type Snap } from "../../lib/wolf";
 import { characterSheet, frameRect, FRAME_H, FRAME_W, TILE, type Assets } from "./sprites";
+import { playSfx, unlockSfx } from "./sfx";
 import styles from "./Wolf.module.css";
 
 type Props = { assets: Assets; onEvent: (e: GameEvent) => void };
@@ -116,7 +117,9 @@ export function GameCanvas({ assets, onEvent }: Props) {
     const st = wolfState();
     const snap = live.snaps[live.snaps.length - 1];
     const row = snap?.p.find((r) => r[0] === st.you);
-    send({ t: "act", on: !(row && row[4] & F.task) });
+    const starting = !(row && row[4] & F.task);
+    send({ t: "act", on: starting });
+    if (starting && hintKey.current.startsWith("task")) playSfx("task-start", 0.8);
   }
 
   function flashResult(r: SkillResult) {
@@ -129,6 +132,7 @@ export function GameCanvas({ assets, onEvent }: Props) {
     setSkillOn(null);
     send({ t: "skill", ok });
     flashResult(ok ? "ok" : "fail");
+    playSfx(ok ? "skill-ok" : "skill-fail", ok ? 0.8 : 1);
     nextSkillAt.current = performance.now() + 700 + Math.random() * 900;
   }
   function pressSkill() {
@@ -142,6 +146,7 @@ export function GameCanvas({ assets, onEvent }: Props) {
     const MOVE = new Set(["KeyW", "KeyA", "KeyS", "KeyD", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"]);
     const down = (e: KeyboardEvent) => {
       if ((e.target as HTMLElement)?.closest("input, textarea, select")) return;
+      unlockSfx();
       if (MOVE.has(e.code)) {
         keys.current.add(e.code);
         e.preventDefault();
@@ -201,6 +206,7 @@ export function GameCanvas({ assets, onEvent }: Props) {
     if (import.meta.env.VITE_WOLF_DEV === "1") (window as unknown as Record<string, unknown>).__wolfPred = pred;
     let last = performance.now();
     const sentPos = { x: 0, y: 0, at: 0 };
+    let nextBeatAt = 0;
     let shownProg = 0;
 
     const setHintOnce = (h: Hint) => {
@@ -346,29 +352,45 @@ export function GameCanvas({ assets, onEvent }: Props) {
         });
       }
 
-      // 임무 물건 — 물건 테두리가 금빛으로 은은하게 숨 쉬듯 빛남(가까이 가면 더 밝게)
+      // 앞뒤 순서대로 그리기 — 캐릭터(발 위치), 벽 앞면·가구(바닥 기준선), 임무 물건 빛을 한 줄로 세워서 아래쪽이 앞에 오게.
+      // 벽·가구 뒤로 들어간 캐릭터는 가려지고, 끝에 반투명으로 한 번 더 그려서 비쳐 보이게 함.
       const myTaskNow = !!me && (me.flags & F.task) !== 0;
+      type Item = { key: number; draw: () => void };
+      const items: Item[] = [];
+      const viewL = -ox / s / TILE - 3;
+      const viewR = (canvas.width - ox) / s / TILE + 3;
+      const viewT = -oy / s / TILE - 3;
+      const viewB = (canvas.height - oy) / s / TILE + 4;
+      for (const f of info.front ?? []) {
+        if (f.base < viewT || f.y / TILE > viewB || (f.x + f.w) / TILE < viewL || f.x / TILE > viewR) continue;
+        items.push({ key: f.base, draw: () => g.drawImage(assets.front, f.x, f.y, f.w, f.h, f.x, f.y, f.w, f.h) });
+      }
+      // 임무 물건 — 물건 테두리가 금빛으로 은은하게 숨 쉬듯 빛남(가까이 가면 더 밝게)
       if (!iAmWolf) {
         info.tasks.forEach((tk, i) => {
           const o = tk.obj;
           if (!o || (!watch && done.has(i))) return;
           const near = i === nearTask;
-          const pulse = 0.5 + 0.5 * Math.sin(t * 2.2 + i * 1.3);
-          g.save();
-          g.shadowColor = near ? "rgba(255,232,160,1)" : `rgba(255,200,100,${0.55 + 0.4 * pulse})`;
-          g.shadowBlur = (near ? 20 : 9 + 9 * pulse) * dpr;
-          g.drawImage(assets.objects, o.sx, 0, o.w, o.h, o.x, o.y, o.w, o.h);
-          if (near) g.drawImage(assets.objects, o.sx, 0, o.w, o.h, o.x, o.y, o.w, o.h);
-          g.shadowBlur = 0;
-          g.globalCompositeOperation = "lighter";
-          g.globalAlpha = near ? (myTaskNow ? 0.18 + 0.12 * pulse : 0.32) : 0.08 + 0.12 * pulse;
-          g.drawImage(assets.objects, o.sx, 0, o.w, o.h, o.x, o.y, o.w, o.h);
-          g.restore();
+          items.push({
+            key: (o.y + o.h) / TILE + 0.001,
+            draw: () => {
+              const pulse = 0.5 + 0.5 * Math.sin(t * 2.2 + i * 1.3);
+              g.save();
+              g.shadowColor = near ? "rgba(255,232,160,1)" : `rgba(255,200,100,${0.55 + 0.4 * pulse})`;
+              g.shadowBlur = (near ? 20 : 9 + 9 * pulse) * dpr;
+              g.drawImage(assets.objects, o.sx, 0, o.w, o.h, o.x, o.y, o.w, o.h);
+              if (near) g.drawImage(assets.objects, o.sx, 0, o.w, o.h, o.x, o.y, o.w, o.h);
+              g.shadowBlur = 0;
+              g.globalCompositeOperation = "lighter";
+              g.globalAlpha = near ? (myTaskNow ? 0.18 + 0.12 * pulse : 0.32) : 0.08 + 0.12 * pulse;
+              g.drawImage(assets.objects, o.sx, 0, o.w, o.h, o.x, o.y, o.w, o.h);
+              g.restore();
+            },
+          });
         });
       }
-
-      // 캐릭터 — 아래에 있는 사람이 앞에 오게
       const list = [...pos.values()].sort((a, b) => a.y - b.y);
+      const shown: { p: Pos; draw: (alpha: number) => void }[] = [];
       for (const p of list) {
         const ghost = (p.flags & F.ghost) !== 0;
         if (p.flags & F.locker) continue;
@@ -377,13 +399,34 @@ export function GameCanvas({ assets, onEvent }: Props) {
         if (!rp) continue;
         const sheet = characterSheet(assets, rp.look);
         const fr = frameRect(p.dir, (p.flags & F.moving) !== 0, t + p.idx * 0.13);
-        g.globalAlpha = ghost ? 0.4 : 1;
-        g.fillStyle = "rgba(0,0,0,0.28)";
-        g.beginPath();
-        g.ellipse(p.x * TILE, p.y * TILE + 4, 9, 4, 0, 0, Math.PI * 2);
-        g.fill();
-        g.drawImage(sheet, fr.sx, fr.sy, FRAME_W, FRAME_H, p.x * TILE - FRAME_W / 2, p.y * TILE - FRAME_H + 8, FRAME_W, FRAME_H);
-        g.globalAlpha = 1;
+        const drawChar = (alpha: number) => {
+          g.globalAlpha = alpha;
+          g.drawImage(sheet, fr.sx, fr.sy, FRAME_W, FRAME_H, p.x * TILE - FRAME_W / 2, p.y * TILE - FRAME_H + 8, FRAME_W, FRAME_H);
+          g.globalAlpha = 1;
+        };
+        shown.push({ p, draw: drawChar });
+        items.push({
+          key: p.y,
+          draw: () => {
+            g.globalAlpha = ghost ? 0.4 : 1;
+            g.fillStyle = "rgba(0,0,0,0.28)";
+            g.beginPath();
+            g.ellipse(p.x * TILE, p.y * TILE + 4, 9, 4, 0, 0, Math.PI * 2);
+            g.fill();
+            drawChar(ghost ? 0.4 : 1);
+          },
+        });
+      }
+      items.sort((a, b) => a.key - b.key);
+      for (const it of items) it.draw();
+      // 뒤에 가려진 캐릭터를 반투명으로 비치게
+      for (const { p, draw } of shown) {
+        const l = p.x * TILE - FRAME_W / 2;
+        const top = p.y * TILE - FRAME_H + 8;
+        const behind = (info.front ?? []).some(
+          (f) => f.base > p.y && f.x < l + FRAME_W - 8 && f.x + f.w > l + 8 && f.y < p.y * TILE + 6 && f.y + f.h > top + 24,
+        );
+        if (behind) draw((p.flags & F.ghost) !== 0 ? 0.25 : 0.5);
       }
 
       // 어둠 — 내 주변만 밝음. 늑대는 풀려나기 전엔 앞이 안 보임
@@ -472,6 +515,11 @@ export function GameCanvas({ assets, onEvent }: Props) {
           const d = Math.hypot(wolf.x - me.x, wolf.y - me.y);
           if (d < DANGER_RANGE) {
             const k = 1 - d / DANGER_RANGE;
+            // 가까울수록 빠르고 크게 두근
+            if (now >= nextBeatAt) {
+              playSfx("heartbeat", 0.35 + 0.65 * k);
+              nextBeatAt = now + 1150 - 700 * k;
+            }
             const beat = 0.6 + 0.4 * Math.abs(Math.sin(t * (2 + 4 * k)));
             const R = Math.hypot(canvas.width, canvas.height) / 2;
             const grd = g.createRadialGradient(canvas.width / 2, canvas.height / 2, R * 0.45, canvas.width / 2, canvas.height / 2, R);
@@ -512,6 +560,7 @@ export function GameCanvas({ assets, onEvent }: Props) {
           const zone = 100 + Math.random() * 190;
           skill.current = { start: now, zone };
           setSkillOn({ zone });
+          playSfx("skill-warn", 0.9);
         }
       }
       if (!myTask) {
@@ -541,6 +590,7 @@ export function GameCanvas({ assets, onEvent }: Props) {
   const stickId = useRef<number | null>(null);
   const onStick = (e: RPointerEvent<HTMLDivElement>) => {
     if (e.type === "pointerdown") {
+      unlockSfx();
       stickId.current = e.pointerId;
       e.currentTarget.setPointerCapture(e.pointerId);
     }

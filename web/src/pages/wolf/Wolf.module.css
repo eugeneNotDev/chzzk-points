@@ -14,182 +14,433 @@
 
 /* ── 대기실 ── */
 .lobby {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
+}
+
+/* 무대 — 맵 그림 위에 어둠·달빛을 깔고 왼쪽 글, 오른쪽 내 캐릭터 */
+.hero {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--s-6);
+  align-items: center;
+  min-height: 300px;
+  padding: 36px 40px;
+  overflow: hidden;
+  border-radius: var(--r-xl);
+  background-color: #070810;
+  background-position: 18% 62%;
+  background-size: 2400px auto;
+  image-rendering: pixelated;
+  color: #f1f4f6;
+  isolation: isolate;
+}
+.heroShade {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    radial-gradient(ellipse 420px 300px at 82% 58%, rgba(255, 214, 140, 0.2), transparent 70%),
+    radial-gradient(ellipse 900px 500px at 100% 0%, rgba(120, 150, 255, 0.16), transparent 60%),
+    linear-gradient(90deg, rgba(5, 6, 14, 0.97) 0%, rgba(5, 6, 14, 0.86) 42%, rgba(5, 6, 14, 0.5) 100%),
+    linear-gradient(0deg, rgba(5, 6, 14, 0.9) 0%, transparent 40%);
+}
+/* 천천히 지나가는 빛 줄기 */
+.heroShade::after {
+  content: "";
+  position: absolute;
+  inset: -40% -10%;
+  background: linear-gradient(105deg, transparent 40%, rgba(255, 255, 255, 0.05) 50%, transparent 60%);
+  animation: heroSweep 9s ease-in-out infinite;
+}
+@keyframes heroSweep {
+  from {
+    transform: translateX(-40%);
+  }
+  to {
+    transform: translateX(40%);
+  }
+}
+.heroMain {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+}
+.heroTag {
+  padding: 4px 10px;
+  border: 1px solid rgba(255, 214, 140, 0.35);
+  border-radius: 99px;
+  background: rgba(255, 200, 100, 0.1);
+  color: #ffd98a;
+  font-size: 12px;
+  font-weight: 700;
+}
+.heroTitle {
+  margin: 0;
+  font-family: var(--font-logo);
+  font-size: clamp(36px, 5vw, 56px);
+  font-weight: 400;
+  line-height: 1.05;
+  text-shadow: 0 4px 30px rgba(0, 0, 0, 0.6);
+}
+.heroDesc {
+  max-width: 34em;
+  margin: 0;
+  color: rgba(241, 244, 246, 0.75);
+  font-size: 15px;
+  line-height: 1.6;
+}
+.heroStatus {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+  padding: 7px 14px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 99px;
+  background: rgba(10, 12, 22, 0.6);
+  font-size: 13px;
+  font-weight: 600;
+}
+.heroCount {
+  padding-left: 10px;
+  border-left: 1px solid rgba(255, 255, 255, 0.15);
+  color: rgba(241, 244, 246, 0.65);
+  font-weight: 500;
+}
+.heroCount b {
+  color: #f1f4f6;
+}
+.liveDot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--c-accent);
+  box-shadow: 0 0 0 0 rgba(0, 229, 160, 0.6);
+  animation: livePulse 1.8s ease-out infinite;
+}
+.liveRed {
+  background: #ff4d5a;
+  box-shadow: 0 0 0 0 rgba(255, 77, 90, 0.6);
+}
+@keyframes livePulse {
+  70% {
+    box-shadow: 0 0 0 8px rgba(0, 229, 160, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(0, 229, 160, 0);
+  }
+}
+.heroCta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+  margin-top: 8px;
+}
+.joinBtn {
+  min-width: 168px;
+  font-size: 17px;
+}
+.leaveBtn {
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.08);
+  color: #f1f4f6;
+}
+.leaveBtn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.14);
+}
+.heroNote {
+  margin: 0;
+  color: rgba(241, 244, 246, 0.6);
+  font-size: 13px;
+}
+
+/* 내 캐릭터 + 꾸미기 */
+.myLook {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+.stagePad {
+  position: relative;
+  display: grid;
+  place-items: end center;
+  width: 150px;
+  height: 210px;
+}
+/* 발밑 빛 */
+.stagePad::before {
+  content: "";
+  position: absolute;
+  bottom: 6px;
+  left: 50%;
+  width: 130px;
+  height: 30px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(255, 220, 150, 0.55), transparent);
+  transform: translateX(-50%);
+}
+.stagePad .sprite {
+  position: relative;
+  filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.5));
+}
+.myTag {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  padding: 2px 10px;
+  border: 1.5px solid var(--c-accent);
+  border-radius: 99px;
+  background: rgba(10, 12, 20, 0.85);
+  font-size: 12px;
+  font-weight: 700;
+  transform: translateX(-50%);
+}
+.myTagWolf {
+  border-color: transparent;
+  background: rgba(214, 38, 58, 0.92);
+}
+.parts {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 16px;
+  background: rgba(10, 12, 22, 0.66);
+  backdrop-filter: blur(6px);
+}
+.part {
+  display: grid;
+  grid-template-columns: 30px 72px 30px;
+  align-items: center;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: center;
+}
+.part small {
+  color: rgba(241, 244, 246, 0.5);
+}
+.part button {
+  width: 30px;
+  height: 30px;
+  border: 0;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #f1f4f6;
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+  transition: background var(--dur-fast);
+}
+.part button:hover {
+  background: rgba(255, 255, 255, 0.18);
+}
+
+/* 캐릭터 그림(서 있기 6칸 돌림) */
+.sprite {
+  display: inline-block;
+  flex: none;
+  background-repeat: no-repeat;
+  image-rendering: pixelated;
+  animation: idle 0.9s steps(6) infinite;
+}
+@keyframes idle {
+  from {
+    background-position-x: var(--from);
+  }
+  to {
+    background-position-x: var(--to);
+  }
+}
+
+/* 아래 두 칸 */
+.lobbyGrid {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 340px;
   gap: var(--s-4);
   align-items: start;
 }
-.lobbyMain,
-.side {
+.sideCol {
   display: flex;
   flex-direction: column;
   gap: var(--s-4);
 }
-.joinRow {
+.cardHead {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   justify-content: space-between;
-  gap: var(--s-4);
-  padding: var(--s-4) var(--s-5);
-  border-radius: var(--r-lg);
-  background: var(--c-accent-soft);
+  margin-bottom: var(--s-3);
 }
-.joinTitle {
-  display: block;
+.cardHead h3 {
+  margin: 0;
+  font-size: 16px;
+}
+.cardHead > span {
   font-size: 18px;
+  font-weight: 700;
 }
-.joinSub {
-  color: var(--c-text-2);
-  font-size: 14px;
+.cardHead small {
+  color: var(--c-text-3);
+  font-size: 13px;
+  font-weight: 500;
 }
-.lobbyNote {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: var(--s-4) var(--s-5);
-  border-radius: var(--r-lg);
-  background: var(--c-surface-2);
-}
-.lobbyNote span {
-  color: var(--c-text-2);
-  font-size: 14px;
+.empty {
+  margin: 0;
+  padding: 28px;
+  border: 1px dashed var(--c-border-strong);
+  border-radius: var(--r-md);
+  color: var(--c-text-3);
+  text-align: center;
 }
 
-.howto {
+/* 참가자 줄 — 캐릭터가 서 있는 칸 */
+.lineup {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--s-3) var(--s-5);
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
-.howto h4 {
-  margin: 0 0 var(--s-1);
-  font-size: 15px;
+.tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 12px 8px 10px;
+  border: 1px solid var(--c-border);
+  border-radius: var(--r-md);
+  background: linear-gradient(180deg, var(--c-surface-2), var(--c-surface));
 }
-.howto p {
-  margin: 0 0 var(--s-2);
+.tile .sprite {
+  margin-bottom: 2px;
+}
+.tileIdle {
+  opacity: 0.5;
+}
+.tileIdle .sprite {
+  animation-play-state: paused;
+  filter: grayscale(0.6);
+}
+.tileWolf {
+  border-color: color-mix(in srgb, var(--c-danger) 45%, transparent);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--c-danger) 12%, var(--c-surface-2)), var(--c-surface));
+}
+.tileName {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tileRole {
+  padding: 1px 8px;
+  border-radius: 99px;
+  background: var(--c-surface-3);
+  color: var(--c-text-3);
+  font-size: 11px;
+  font-weight: 700;
+}
+.roleSheep {
+  background: var(--c-accent-soft);
+  color: var(--c-accent);
+}
+.roleWolf {
+  background: var(--c-live-soft);
+  color: var(--c-live-text);
+}
+.tileAction {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  padding: 2px 6px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--c-surface-3);
   color: var(--c-text-2);
-  font-size: 14px;
-  line-height: 1.6;
+  font-size: 11px;
+  opacity: 0;
+  cursor: pointer;
+  transition: opacity var(--dur-fast);
 }
-.howto kbd {
-  display: inline-block;
-  min-width: 20px;
+.tile:hover .tileAction,
+.tileAction:focus-visible {
+  opacity: 1;
+}
+
+/* 하는 법 */
+.howto {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+}
+.howto .cardHead {
+  margin-bottom: 0;
+}
+.role h4 {
+  margin: 0 0 6px;
+  font-size: 14px;
+}
+.roleSheepTitle {
+  color: var(--c-accent);
+}
+.roleWolfTitle {
+  color: var(--c-live-text);
+}
+.keys2 {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--c-text-2);
+  font-size: 13px;
+}
+.keys2 li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.keys2 kbd {
+  display: inline-grid;
+  place-items: center;
+  min-width: 26px;
+  height: 24px;
   padding: 0 6px;
   border: 1px solid var(--c-border-strong);
   border-bottom-width: 2px;
-  border-radius: 5px;
+  border-radius: 6px;
   background: var(--c-surface-2);
   color: var(--c-text);
-  font: 600 12px/18px var(--font-sans);
-  text-align: center;
+  font: 700 11px var(--font-sans);
 }
 .howtoFoot {
-  grid-column: 1 / -1;
   margin: 0;
   padding-top: var(--s-3);
   border-top: 1px solid var(--c-border);
   color: var(--c-text-3);
-  font-size: 13px;
-}
-
-.h3 {
-  margin: 0 0 var(--s-2);
-  font-size: 15px;
-}
-.h3 small {
-  color: var(--c-text-3);
-  font-weight: 500;
-}
-
-.picker {
-  display: flex;
-  align-items: center;
-  gap: var(--s-4);
-  padding-bottom: var(--s-4);
-  border-bottom: 1px solid var(--c-border);
-}
-.pickerParts {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: var(--s-1);
-}
-.part {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 2px 4px;
-  border-radius: var(--r-sm);
-  background: var(--c-surface-2);
-  font-size: 14px;
-}
-.part small {
-  color: var(--c-text-3);
-}
-.avatar,
-.avatarBig {
-  image-rendering: pixelated;
-  flex: none;
-}
-.avatar {
-  width: 20px;
-  height: 31px;
-}
-.avatarBig {
-  width: 64px;
-  height: 100px;
-  padding: 4px 8px;
-  border-radius: var(--r-md);
-  background: var(--c-surface-2);
-}
-
-.rosterList {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  max-height: 360px;
-  margin: 0;
-  padding: 0;
-  overflow-y: auto;
-  list-style: none;
-}
-.rosterList li {
-  display: flex;
-  align-items: center;
-  gap: var(--s-2);
-  padding: 4px var(--s-2);
-  border-radius: var(--r-sm);
-  color: var(--c-text-3);
-  font-size: 14px;
-}
-.rosterList li.on {
-  color: var(--c-text);
-}
-.rosterList small {
-  color: var(--c-text-4);
-}
-.rosterName {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.wolfTag {
-  padding: 1px 8px;
-  border-radius: 99px;
-  background: var(--c-live-soft);
-  color: var(--c-live-text);
   font-size: 12px;
-  font-style: normal;
-  font-weight: 700;
+  line-height: 1.6;
 }
 
+/* 관리자 */
 .admin {
   display: flex;
   flex-direction: column;
   gap: var(--s-2);
-  padding-top: var(--s-4);
-  border-top: 1px solid var(--c-border);
+}
+.admin .cardHead {
+  margin-bottom: var(--s-1);
 }
 .adminBtns {
   display: grid;
@@ -201,25 +452,36 @@
 .result {
   display: flex;
   flex-direction: column;
-  gap: var(--s-2);
+  gap: var(--s-3);
   padding: var(--s-4) var(--s-5);
+  border: 1px solid color-mix(in srgb, var(--c-accent) 35%, transparent);
   border-radius: var(--r-lg);
   background: var(--c-accent-soft);
 }
-.result > strong {
+.resultHead {
+  display: flex;
+  align-items: baseline;
+  gap: var(--s-4);
+}
+.resultHead strong {
   font-family: var(--font-logo);
-  font-size: 24px;
+  font-size: 28px;
+  font-weight: 400;
   color: var(--c-accent);
 }
+.resultHead span {
+  color: var(--c-text-2);
+}
 .resultWolf {
+  border-color: color-mix(in srgb, var(--c-danger) 40%, transparent);
   background: var(--c-live-soft);
 }
-.resultWolf > strong {
+.resultWolf .resultHead strong {
   color: var(--c-live-text);
 }
 .result ul {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
   gap: 4px var(--s-3);
   margin: 0;
   padding: 0;
@@ -234,6 +496,14 @@
 }
 .result li.alive {
   color: var(--c-text);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sprite,
+  .heroShade::after,
+  .liveDot {
+    animation: none;
+  }
 }
 
 /* ── 게임 화면 ── */
@@ -320,6 +590,24 @@
   font-size: 12px;
 }
 
+.soundBtn {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 99px;
+  background: rgba(8, 10, 20, 0.66);
+  color: rgba(241, 244, 246, 0.8);
+  font: 600 12px var(--font-sans);
+  cursor: pointer;
+}
+.soundBtn:hover {
+  color: #fff;
+}
 .toasts {
   position: absolute;
   top: 64px;
@@ -905,16 +1193,22 @@
   color: #ff8a8a;
 }
 
+@media (max-width: 1100px) {
+  .lobbyGrid {
+    grid-template-columns: 1fr;
+  }
+}
 @media (max-width: 900px) {
-  .lobby {
+  .hero {
     grid-template-columns: 1fr;
+    padding: 24px 20px;
   }
-  .howto {
-    grid-template-columns: 1fr;
+  .myLook {
+    justify-content: center;
   }
-  .joinRow {
-    flex-direction: column;
-    align-items: stretch;
+  .stagePad {
+    width: 120px;
+    height: 180px;
   }
   .game {
     height: calc(100dvh - var(--mobile-bar-h) - 120px);

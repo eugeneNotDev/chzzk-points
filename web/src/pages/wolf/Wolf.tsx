@@ -1,6 +1,7 @@
 // 늑대와 양떼 — 베타 전용 시참 게임. 유진(늑대)이 네루(양)를 쫓고, 네루는 임무를 끝내 시간을 줄이며 버팀.
 // 주소 뒤에 ?watch=1을 붙이면 방송 화면(OBS)용 관전 화면(주인 계정만, 사이드바 없이 맵 전체).
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { Volume2, VolumeX } from "lucide-react";
 import { useAuth } from "../../lib/auth";
 import { LoginNeeded, PageHead } from "../../components/ui";
 import {
@@ -13,11 +14,13 @@ import {
   savedLook,
   send,
   useWolf,
+  WOLF_HTTP,
   type GameEvent,
   type Look,
 } from "../../lib/wolf";
 import { GameCanvas } from "./GameCanvas";
 import { characterSheet, loadAssets, type Assets } from "./sprites";
+import { isMuted, playSfx, setMuted, unlockSfx } from "./sfx";
 import styles from "./Wolf.module.css";
 
 const PHASE_TEXT = { lobby: "대기 중", release: "늑대가 풀려나는 중", play: "진행 중", end: "판 끝" } as const;
@@ -60,10 +63,6 @@ export default function Wolf() {
 
   return (
     <>
-      <PageHead
-        title="늑대와 양떼"
-        desc="늑대를 피해 임무를 끝내고 끝까지 살아남으세요. 늑대에게 잡히면 유령이 되어 남은 임무를 도울 수 있어요."
-      />
       {loadErr && <p className={styles.banner}>{loadErr} 잠시 뒤 새로고침해 주세요.</p>}
       {st.error && <p className={styles.banner}>{ERROR_TEXT[st.error] ?? "문제가 생겼어요: " + st.error}</p>}
       {st.status === "connecting" && <p className={styles.status}>게임 서버에 연결하는 중…</p>}
@@ -74,62 +73,94 @@ export default function Wolf() {
 }
 
 // ── 대기실 ─────────────────────────────────────────────
+// 위: 맵 그림을 깐 큰 무대(제목·참가 버튼·내 캐릭터와 꾸미기) / 아래: 참가자 줄, 규칙, 관리자 버튼
 function Lobby({ assets }: { assets: Assets | null }) {
   const st = useWolf();
   const me = st.players.find((p) => p.id === st.myId);
   const joined = st.players.filter((p) => p.j);
   const running = st.phase === "release" || st.phase === "play";
+  // 참가한 사람 먼저, 그다음 구경하는 사람
+  const ordered = [...st.players].sort((a, b) => Number(b.j) - Number(a.j) || Number(st.wolf === b.id) - Number(st.wolf === a.id));
 
   return (
     <div className={styles.lobby}>
-      <section className={`card ${styles.lobbyMain}`}>
-        {st.phase === "end" && st.result && <ResultBox />}
-        {running ? (
-          <div className={styles.lobbyNote}>
-            <strong>판이 진행 중이에요.</strong>
-            <span>이번 판이 끝나면 다음 판에 참가할 수 있어요.</span>
+      <section className={styles.hero} style={{ backgroundImage: `url(${WOLF_HTTP}/maps/school.png)` }}>
+        <div className={styles.heroShade} aria-hidden="true" />
+        <div className={styles.heroMain}>
+          <span className={styles.heroTag}>시청자 참여 게임</span>
+          <h2 className={styles.heroTitle}>늑대와 양떼</h2>
+          <p className={styles.heroDesc}>밤의 학교에 늑대가 풀렸어요. 임무를 끝내 시간을 줄이고, 끝까지 살아남으세요.</p>
+          <div className={styles.heroStatus}>
+            <span className={`${styles.liveDot} ${running ? styles.liveRed : ""}`} />
+            {running ? "판 진행 중" : st.phase === "end" ? "판이 끝났어요" : "참가자 모집 중"}
+            <span className={styles.heroCount}>
+              참가 <b className="num">{joined.length}</b> · 접속 <b className="num">{st.players.length}</b>
+            </span>
           </div>
-        ) : (
-          <div className={styles.joinRow}>
-            <div>
-              <strong className={styles.joinTitle}>{me?.j ? "참가 신청했어요" : "다음 판에 참가할까요?"}</strong>
-              <span className={styles.joinSub}>
-                {me?.j ? "유진이 시작하면 바로 게임 화면으로 바뀌어요." : "참가하면 시작할 때 자동으로 들어가요."}
+          {running ? (
+            <p className={styles.heroNote}>이번 판이 끝나면 다음 판에 참가할 수 있어요.</p>
+          ) : (
+            <div className={styles.heroCta}>
+              <button
+                type="button"
+                className={`btn btn-lg ${me?.j ? styles.leaveBtn : "btn-primary"} ${styles.joinBtn}`}
+                onClick={() => {
+                  unlockSfx();
+                  send({ t: "join", on: !me?.j });
+                }}
+              >
+                {me?.j ? "참가 취소" : "참가하기"}
+              </button>
+              <span className={styles.heroNote}>
+                {me?.j ? "참가 완료! 유진이 시작하면 바로 게임 화면으로 바뀌어요." : "참가해 두면 판이 시작될 때 자동으로 들어가요."}
               </span>
             </div>
-            <button type="button" className={`btn ${me?.j ? "btn-ghost" : "btn-primary"} btn-lg`} onClick={() => send({ t: "join", on: !me?.j })}>
-              {me?.j ? "참가 취소" : "참가하기"}
-            </button>
-          </div>
-        )}
-        <HowTo />
+          )}
+        </div>
+        {assets && <MyLook assets={assets} isWolf={st.wolf === st.myId} />}
       </section>
 
-      <section className={`card ${styles.side}`}>
-        {assets && <LookPicker assets={assets} />}
-        <div className={styles.roster}>
-          <h3 className={styles.h3}>
-            참가자 <span className="num">{joined.length}</span>
-            <small> / 접속 {st.players.length}</small>
-          </h3>
-          <ul className={styles.rosterList}>
-            {st.players.map((p) => (
-              <li key={p.id} className={p.j ? styles.on : undefined}>
-                {assets && <Avatar assets={assets} look={p.look} />}
-                <span className={styles.rosterName}>{p.n}</span>
-                {st.wolf === p.id && <em className={styles.wolfTag}>늑대</em>}
-                {!p.j && <small>구경</small>}
-                {st.admin && !running && st.wolf !== p.id && (
-                  <button type="button" className="link-btn" onClick={() => send({ t: "admin", cmd: "wolf", id: p.id })}>
-                    늑대로
-                  </button>
-                )}
-              </li>
-            ))}
-          </ul>
+      {st.phase === "end" && st.result && <ResultBox />}
+
+      <div className={styles.lobbyGrid}>
+        <section className={`card ${styles.rosterCard}`}>
+          <div className={styles.cardHead}>
+            <h3>참가자</h3>
+            <span className="num">
+              {joined.length}
+              <small> / {st.players.length}명 접속</small>
+            </span>
+          </div>
+          {st.players.length === 0 ? (
+            <p className={styles.empty}>아직 아무도 없어요.</p>
+          ) : (
+            <ul className={styles.lineup}>
+              {ordered.map((p) => {
+                const wolf = st.wolf === p.id;
+                return (
+                  <li key={p.id} className={`${styles.tile} ${p.j ? "" : styles.tileIdle} ${wolf ? styles.tileWolf : ""}`}>
+                    {assets && <Sprite assets={assets} look={p.look} scale={2} />}
+                    <span className={styles.tileName}>{p.n}</span>
+                    <span className={`${styles.tileRole} ${wolf ? styles.roleWolf : p.j ? styles.roleSheep : ""}`}>
+                      {wolf ? "늑대" : p.j ? "네루" : "구경"}
+                    </span>
+                    {st.admin && !running && !wolf && (
+                      <button type="button" className={styles.tileAction} onClick={() => send({ t: "admin", cmd: "wolf", id: p.id })}>
+                        늑대로
+                      </button>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </section>
+
+        <div className={styles.sideCol}>
+          <HowTo />
+          {st.admin && <AdminBar />}
         </div>
-        {st.admin && <AdminBar />}
-      </section>
+      </div>
     </div>
   );
 }
@@ -137,9 +168,14 @@ function Lobby({ assets }: { assets: Assets | null }) {
 function AdminBar() {
   const st = useWolf();
   const running = st.phase === "release" || st.phase === "play";
+  const [copied, setCopied] = useState(false);
   const watchUrl = `${location.origin}${location.pathname}?watch=1`;
   return (
-    <div className={styles.admin}>
+    <section className={`card ${styles.admin}`}>
+      <div className={styles.cardHead}>
+        <h3>진행</h3>
+        <small>관리자만 보여요</small>
+      </div>
       <div className={styles.adminBtns}>
         <button type="button" className="btn btn-primary" disabled={running} onClick={() => send({ t: "admin", cmd: "start" })}>
           판 시작
@@ -148,36 +184,64 @@ function AdminBar() {
           판 중단
         </button>
       </div>
-      <button type="button" className="btn btn-ghost btn-sm" disabled={running} onClick={() => send({ t: "admin", cmd: "practice" })}>
+      <button type="button" className="btn btn-ghost btn-sm btn-block" disabled={running} onClick={() => send({ t: "admin", cmd: "practice" })}>
         혼자 연습 (늑대 없이 전원 네루로)
       </button>
-      <button type="button" className="link-btn" onClick={() => navigator.clipboard?.writeText(watchUrl)}>
-        방송용 관전 화면 주소 복사
+      <button
+        type="button"
+        className="link-btn"
+        onClick={() => {
+          navigator.clipboard?.writeText(watchUrl);
+          setCopied(true);
+          setTimeout(() => setCopied(false), 1500);
+        }}
+      >
+        {copied ? "복사했어요" : "방송용 관전 화면 주소 복사"}
       </button>
-    </div>
+    </section>
   );
 }
 
 function HowTo() {
   return (
-    <div className={styles.howto}>
-      <div>
-        <h4>네루(양)</h4>
-        <p>빛나는 임무 지점에서 <kbd>E</kbd>를 누르고 있으면 임무가 진행돼요. 중간에 뜨는 원에서 바늘이 노란 칸에 오면 <kbd>스페이스</kbd>. 실패하면 늑대에게 위치가 들켜요.</p>
-        <p>복도 사물함 근처에서 <kbd>Q</kbd>로 숨을 수 있어요. 오래 숨어 있으면 저절로 나와요.</p>
+    <section className={`card ${styles.howto}`}>
+      <div className={styles.cardHead}>
+        <h3>하는 법</h3>
       </div>
-      <div>
-        <h4>늑대</h4>
-        <p>시작하고 몇 초 뒤에 풀려나요. 네루에게 다가가 <kbd>E</kbd>로 잡고, 사물함 앞에서 <kbd>Q</kbd>로 열어볼 수 있어요.</p>
-        <p>마지막 1분엔 늑대가 빨라지고, 네루 화면에 늑대 위치가 보여요.</p>
+      <div className={styles.role}>
+        <h4 className={styles.roleSheepTitle}>네루</h4>
+        <ul className={styles.keys2}>
+          <li>
+            <kbd>E</kbd> 빛나는 물건 앞에서 임무 시작
+          </li>
+          <li>
+            <kbd>Space</kbd> 원이 뜨면 바늘이 금색 칸에 올 때
+          </li>
+          <li>
+            <kbd>Q</kbd> 복도 사물함에 숨기(3번)
+          </li>
+        </ul>
       </div>
-      <p className={styles.howtoFoot}>모든 네루를 잡으면 늑대 승리, 시간이 다 가면 네루 승리. 임무를 끝낼수록 남은 시간이 줄어요. 폰에선 화면 아래 버튼으로 움직여요.</p>
-    </div>
+      <div className={styles.role}>
+        <h4 className={styles.roleWolfTitle}>늑대</h4>
+        <ul className={styles.keys2}>
+          <li>
+            <kbd>E</kbd> 가까운 네루 잡기
+          </li>
+          <li>
+            <kbd>Q</kbd> 사물함 열어보기
+          </li>
+        </ul>
+      </div>
+      <p className={styles.howtoFoot}>
+        전부 잡으면 늑대 승리, 시간이 다 가면 네루 승리. 임무 하나에 4초씩 줄어들고, 마지막 1분엔 늑대가 빨라져요.
+      </p>
+    </section>
   );
 }
 
-// 외형 고르기 — 몸·머리·옷을 화살표로 넘김(지금은 전부 무료)
-function LookPicker({ assets }: { assets: Assets }) {
+// 내 캐릭터 — 무대 오른쪽에 크게 세우고 옆에서 머리·옷·피부를 바꿈(지금은 전부 무료)
+function MyLook({ assets, isWolf }: { assets: Assets; isWolf: boolean }) {
   const [look, setLook] = useState<Look>(savedLook);
   const parts: { key: keyof Look; label: string }[] = [
     { key: "hair", label: "머리" },
@@ -191,18 +255,21 @@ function LookPicker({ assets }: { assets: Assets }) {
     saveLook(next);
   };
   return (
-    <div className={styles.picker}>
-      <Avatar assets={assets} look={look} big />
-      <div className={styles.pickerParts}>
+    <div className={styles.myLook}>
+      <div className={styles.stagePad}>
+        <Sprite assets={assets} look={look} scale={3.5} />
+        <span className={`${styles.myTag} ${isWolf ? styles.myTagWolf : ""}`}>{isWolf ? "늑대" : "나"}</span>
+      </div>
+      <div className={styles.parts}>
         {parts.map((p) => (
           <div key={p.key} className={styles.part}>
-            <button type="button" className="icon-btn" aria-label={`${p.label} 이전`} onClick={() => change(p.key, -1)}>
+            <button type="button" aria-label={`${p.label} 이전`} onClick={() => change(p.key, -1)}>
               ‹
             </button>
             <span>
               {p.label} <small className="num">{look[p.key] + 1}</small>
             </span>
-            <button type="button" className="icon-btn" aria-label={`${p.label} 다음`} onClick={() => change(p.key, 1)}>
+            <button type="button" aria-label={`${p.label} 다음`} onClick={() => change(p.key, 1)}>
               ›
             </button>
           </div>
@@ -212,17 +279,36 @@ function LookPicker({ assets }: { assets: Assets }) {
   );
 }
 
-function Avatar({ assets, look, big = false }: { assets: Assets; look: Look; big?: boolean }) {
-  const ref = useRef<HTMLCanvasElement>(null);
-  useEffect(() => {
-    const c = ref.current!;
-    const g = c.getContext("2d")!;
-    g.imageSmoothingEnabled = false;
-    g.clearRect(0, 0, c.width, c.height);
-    // 아래 방향 서 있기 첫 칸, 위쪽 빈 공간은 잘라서 얼굴·몸만
-    g.drawImage(characterSheet(assets, look), 18 * 32, 14, 32, 50, 0, 0, c.width, c.height);
-  }, [assets, look]);
-  return <canvas ref={ref} width={32} height={50} className={big ? styles.avatarBig : styles.avatar} />;
+// 캐릭터 그림 — 합친 캐릭터 묶음에서 "아래를 보고 서 있기" 6칸을 CSS로 돌려서 숨 쉬듯 움직임
+const sheetUrls = new Map<string, string>();
+function sheetUrl(assets: Assets, look: Look) {
+  const key = `${look.body}-${look.hair}-${look.outfit}`;
+  let u = sheetUrls.get(key);
+  if (!u) {
+    u = characterSheet(assets, look).toDataURL();
+    sheetUrls.set(key, u);
+  }
+  return u;
+}
+function Sprite({ assets, look, scale }: { assets: Assets; look: Look; scale: number }) {
+  const url = useMemo(() => sheetUrl(assets, look), [assets, look]);
+  return (
+    <span
+      className={styles.sprite}
+      aria-hidden="true"
+      style={
+        {
+          width: 32 * scale,
+          height: 50 * scale,
+          backgroundImage: `url(${url})`,
+          backgroundSize: `${768 * scale}px ${128 * scale}px`,
+          "--from": `${-18 * 32 * scale}px`,
+          "--to": `${-24 * 32 * scale}px`,
+          backgroundPositionY: `${-14 * scale}px`,
+        } as CSSProperties
+      }
+    />
+  );
 }
 
 // ── 결과 ───────────────────────────────────────────────
@@ -232,11 +318,13 @@ function ResultBox() {
   const sheep = r.players.filter((p) => p.role === "sheep");
   const alive = sheep.filter((p) => p.survived).length;
   return (
-    <div className={`${styles.result} ${r.winner === "wolf" ? styles.resultWolf : ""}`}>
-      <strong>{r.winner === "wolf" ? "늑대 승리" : "네루 승리"}</strong>
-      <span>
-        살아남은 네루 <b className="num">{alive}</b> / {sheep.length}
-      </span>
+    <section className={`${styles.result} ${r.winner === "wolf" ? styles.resultWolf : ""}`}>
+      <div className={styles.resultHead}>
+        <strong>{r.winner === "wolf" ? "늑대 승리" : "네루 승리"}</strong>
+        <span>
+          살아남은 네루 <b className="num">{alive}</b> / {sheep.length}
+        </span>
+      </div>
       <ul>
         {[...sheep]
           .sort((a, b) => Number(b.survived) - Number(a.survived) || b.tasks - a.tasks)
@@ -249,7 +337,7 @@ function ResultBox() {
             </li>
           ))}
       </ul>
-    </div>
+    </section>
   );
 }
 
@@ -286,6 +374,9 @@ function GameView({ assets }: { assets: Assets }) {
   const onEvent = (e: GameEvent) => {
     const n = (i: number) => namesRef.current.get(i) ?? "누군가";
     const mine = "i" in e && e.i === youRef.current;
+    if (e.e === "hunt") playSfx("hunt", 0.9);
+    else if (e.e === "catch") playSfx("caught", mine ? 1 : 0.6);
+    else if (e.e === "task") playSfx("task-done", mine ? 1 : 0.55);
     if (e.e === "start") show({ tone: "plain", label: "판 시작", title: "늑대가 곧 풀려나요. 흩어지세요!" }, 3000);
     else if (e.e === "hunt") show({ tone: "red", label: "사냥 시작", title: "늑대가 풀려났어요" });
     else if (e.e === "catch")
@@ -315,6 +406,7 @@ function GameView({ assets }: { assets: Assets }) {
           )}
         </div>
       )}
+      <SoundToggle />
       <div className={styles.toasts} aria-live="polite">
         {toasts.map((t) => (
           <div key={t.id} className={`${styles.toast} ${t.tone ? styles[t.tone] : ""}`}>
@@ -328,6 +420,26 @@ function GameView({ assets }: { assets: Assets }) {
         </button>
       )}
     </div>
+  );
+}
+
+function SoundToggle() {
+  const [off, setOff] = useState(isMuted);
+  return (
+    <button
+      type="button"
+      className={styles.soundBtn}
+      aria-label={off ? "효과음 켜기" : "효과음 끄기"}
+      aria-pressed={!off}
+      onClick={() => {
+        unlockSfx();
+        setMuted(!off);
+        setOff(!off);
+      }}
+    >
+      {off ? <VolumeX size={18} aria-hidden="true" /> : <Volume2 size={18} aria-hidden="true" />}
+      <span>{off ? "소리 꺼짐" : "소리 켜짐"}</span>
+    </button>
   );
 }
 

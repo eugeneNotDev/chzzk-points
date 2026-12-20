@@ -9,6 +9,8 @@ export const FRAME_H = 64;
 function loadImage(src: string) {
   return new Promise<HTMLImageElement>((resolve, reject) => {
     const img = new Image();
+    // 게임 서버(다른 주소) 그림 — 허용 머리말(assets/_headers)과 함께 받아야 캐릭터 그림을 이미지로 바꿀 수 있음(대기실 캐릭터)
+    img.crossOrigin = "anonymous";
     img.onload = () => resolve(img);
     img.onerror = () => reject(new Error(`그림을 못 불러왔어요: ${src}`));
     img.src = src;
@@ -18,6 +20,7 @@ function loadImage(src: string) {
 export type Assets = {
   map: HTMLImageElement;
   objects: HTMLImageElement; // 임무 물건만 따로 모은 그림(빛 테두리용)
+  front: HTMLImageElement; // 캐릭터 앞에 그려질 벽 앞면·가구만 모은 투명 그림
   info: MapInfo;
   body: HTMLImageElement;
   hair: HTMLImageElement;
@@ -30,6 +33,7 @@ export function loadAssets(mapId = "school"): Promise<Assets> {
     cache = Promise.all([
       loadImage(`${WOLF_HTTP}/maps/${mapId}.png`),
       loadImage(`${WOLF_HTTP}/maps/${mapId}-objects.png`),
+      loadImage(`${WOLF_HTTP}/maps/${mapId}-front.png`),
       fetch(`${WOLF_HTTP}/maps/${mapId}.json`).then((r) => {
         if (!r.ok) throw new Error("맵 정보를 못 불러왔어요");
         return r.json() as Promise<MapInfo>;
@@ -37,7 +41,7 @@ export function loadAssets(mapId = "school"): Promise<Assets> {
       loadImage(`${WOLF_HTTP}/chars/body.png`),
       loadImage(`${WOLF_HTTP}/chars/hair.png`),
       loadImage(`${WOLF_HTTP}/chars/outfit.png`),
-    ]).then(([map, objects, info, body, hair, outfit]) => ({ map, objects, info, body, hair, outfit }));
+    ]).then(([map, objects, front, info, body, hair, outfit]) => ({ map, objects, front, info, body, hair, outfit }));
     cache.catch(() => {
       cache = null;
     });

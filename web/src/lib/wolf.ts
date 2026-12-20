@@ -40,7 +40,10 @@ export type GameEvent =
 export type MapInfo = {
   id: string; name: string; w: number; h: number; solid: string[];
   // obj: 임무 물건 그림 위치(맵 픽셀)와 물건 그림 묶음(school-objects.png)에서의 가로 위치
-  tasks: { x: number; y: number; name: string; obj?: { x: number; y: number; w: number; h: number; sx: number } }[]; lockers: { x: number; y: number }[];
+  tasks: { x: number; y: number; name: string; obj?: { x: number; y: number; w: number; h: number; sx: number } }[];
+  lockers: { x: number; y: number }[];
+  // 캐릭터를 가릴 수 있는 벽 앞면·가구 조각(맵 픽셀) — base: 바닥 기준선(칸). 이보다 위에 선 캐릭터는 뒤에 가려짐
+  front?: { x: number; y: number; w: number; h: number; base: number }[];
 };
 
 type State = {
@@ -149,9 +152,16 @@ function onMessage(data: string) {
     case "me":
       set({ done: m.done as number[], lockersLeft: m.lockers as number });
       break;
-    case "err":
-      set({ error: m.error as string });
+    case "err": {
+      const error = m.error as string;
+      set({ error });
+      // 시작 실패 같은 알림은 잠깐만 보여주고 지움
+      if (["no_wolf", "not_enough", "already"].includes(error))
+        setTimeout(() => {
+          if (state.error === error) set({ error: null });
+        }, 4000);
       break;
+    }
   }
 }
 

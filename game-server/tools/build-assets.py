@@ -191,9 +191,20 @@ CAP = (52, 48, 70, 255)
 CAP_EDGE = (28, 26, 38, 255)
 
 
+# 가로벽의 아래쪽 앞면 칸 — 바로 아래가 바닥, 위도 벽, 옆으로 이어진 벽(세로벽 끝은 제외).
+# 이 칸은 지나갈 수 있게 열어 둠: 캐릭터가 벽 "뒤"로 반 칸쯤 들어가고, 벽이 캐릭터 위에 그려짐(반투명으로 비침).
+# 그래서 두 칸짜리 벽 그림이 실제로는 한 칸만 막힘.
+def _face_candidate(x, y):
+    return 0 <= x < W and 0 < y < H - 1 and is_wall(x, y) and floor_at(x, y + 1) is not None and is_wall(x, y - 1)
+
+
+def lower_face(x, y):
+    return _face_candidate(x, y) and (_face_candidate(x - 1, y) or _face_candidate(x + 1, y))
+
+
 def build_map():
     out = Image.new("RGBA", (W * T, H * T), (0, 0, 0, 255))
-    solid = [["#" if is_wall(x, y) else "." for x in range(W)] for y in range(H)]
+    solid = [["#" if is_wall(x, y) and not lower_face(x, y) else "." for x in range(W)] for y in range(H)]
     for y in range(H):
         for x in range(W):
             f = floor_at(x, y)
@@ -237,6 +248,35 @@ def build_map():
     for l in LOCKERS:
         assert solid[l["y"]][l["x"]] == "#", f"사물함 칸이 안 막힘: {l}"
     return out, ["".join(r) for r in solid]
+
+
+# 캐릭터보다 앞에 그려질 수 있는 것(벽 앞면·가구)만 모은 투명 그림 + 조각 목록.
+# 조각마다 base(바닥 기준선, 칸)가 있어서, 발이 base보다 위(작은 y)에 있는 캐릭터는 이 조각 뒤에 가려짐.
+def build_front():
+    out = Image.new("RGBA", (W * T, H * T))
+    pieces = []
+    for y in range(H):
+        x = 0
+        while x < W:
+            if not lower_face(x, y):
+                x += 1
+                continue
+            x0 = x
+            while x < W and lower_face(x, y):
+                x += 1
+            # 앞면 두 줄(위·아래)을 맵 그림에서 그대로 옮겨 옴
+            for xx in range(x0, x):
+                for yy in (y - 1, y):
+                    below = floor_at(xx, y + 1)
+                    out.paste(wall_face(below, 1 if yy == y else 0), (xx * T, yy * T))
+            pieces.append({"x": x0 * T, "y": (y - 1) * T, "w": (x - x0) * T, "h": 2 * T, "base": y + 1})
+    for sheet, sx, sy, w, h, x, y, _ in FURN:
+        piece = SHEETS[sheet].crop((sx * T, sy * T, (sx + w) * T, (sy + h) * T))
+        px, py = round(x * T), round(y * T)
+        out.alpha_composite(piece, (px, py))
+        pieces.append({"x": px, "y": py, "w": w * T, "h": h * T, "base": round(y + h, 2)})
+    out.save(os.path.join(OUT_ASSETS, "maps", "school-front.png"))
+    return pieces
 
 
 # 임무 물건만 따로 잘라 한 장에 가로로 이어 붙임(화면이 이 그림에 빛 테두리를 그림)
@@ -302,6 +342,7 @@ def main():
     pic, solid = build_map()
     pic.save(os.path.join(OUT_ASSETS, "maps", "school.png"))
     objs = build_task_objects()
+    front = build_front()
     tasks = [{"x": t["x"], "y": t["y"], "name": t["name"], "obj": o} for t, o in zip(TASKS, objs)]
     data = {
         "id": "school",
@@ -313,6 +354,7 @@ def main():
         "wolfSpawn": WOLF_SPAWN,
         "tasks": tasks,
         "lockers": LOCKERS,
+        "front": front,
     }
     # 팬보드(다른 주소)에서 맵 정보를 fetch로 읽을 수 있게 — Cloudflare 정적 파일 머리말 설정
     with open(os.path.join(OUT_ASSETS, "_headers"), "w", encoding="utf-8") as f:
