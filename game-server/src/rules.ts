@@ -1,0 +1,26 @@
+// 늑대와 양떼 — 게임 숫자 모음. 밸런스를 바꿀 땐 여기만 고치면 됨.
+export const RULES = {
+  tickHz: 15, // 서버 판정·화면 갱신 횟수(초당)
+  maxPlayers: 24, // 한 판 최대 인원(늑대 포함)
+  releaseSec: 10, // 시작 후 네루가 먼저 흩어지는 시간(늑대는 못 움직임)
+  gameSec: 300, // 기본 제한 시간(5분)
+  endShowSec: 12, // 결과 화면 시간 → 끝나면 대기실로
+  sheepSpeed: 3.4, // 칸/초
+  wolfSpeed: 3.8,
+  wolfRageSpeed: 4.4, // 마지막 1분 늑대 속도
+  rageSec: 60, // 남은 시간이 이 아래면 늑대 위치 공개 + 빨라짐
+  ghostSpeed: 3.8,
+  radius: 0.3, // 캐릭터 충돌 반지름(칸)
+  catchDist: 0.75, // 늑대가 이 거리 안이면 잡음
+  catchCooldownSec: 1.2,
+  taskDist: 1.0, // 임무 지점에서 이 거리 안이어야 임무 가능
+  taskSec: 4, // 임무 하나에 걸리는 시간
+  taskCutSec: 4, // 살아있는 네루가 임무 하나 끝내면 줄어드는 시간
+  ghostTaskCutSec: 2, // 유령이 끝내면 줄어드는 시간
+  skillFailPingSec: 3, // 스킬 체크 실패 시 늑대에게 위치가 보이는 시간
+  skillFailLoss: 0.5, // 실패하면 임무 진행도가 이만큼 깎임(비율)
+  lockerDist: 1.0,
+  lockerUses: 3, // 한 판에 사물함 숨기 횟수
+  lockerMaxSec: 12, // 한 번에 숨어 있을 수 있는 시간
+  lockerCooldownSec: 4,
+} as const;

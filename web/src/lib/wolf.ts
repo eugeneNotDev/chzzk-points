@@ -1,0 +1,204 @@
+// 늑대와 양떼 — 게임 서버(Cloudflare, game-server/)와의 연결과 받은 상태.
+// 판정은 전부 서버가 하고, 여기선 받은 상태를 모아두기만 함. 대기실 명단은 React가 구독(useWolf),
+// 매 틱 위치는 화면(캔버스)이 직접 읽음(React를 거치면 초당 15번 다시 그려져서 무거움).
+import { useSyncExternalStore } from "react";
+import { getToken } from "./auth";
+
+// 베타 사이트에서만(실제 사이트 빌드엔 메뉴·주소가 없음)
+export const WOLF_ENABLED: boolean = import.meta.env.MODE !== "live";
+
+// 게임 서버 주소 — Cloudflare에 배포하면 나오는 주소(https://wolf-game.<계정>.workers.dev)
+// (로컬 테스트 땐 VITE_WOLF_HTTP로 바꿔 끼움 — 커밋하는 설정엔 안 넣음)
+export const WOLF_HTTP: string = import.meta.env.VITE_WOLF_HTTP || "https://wolf-game.REPLACE_ME.workers.dev";
+// 로컬 테스트용 가짜 로그인 이름(?dev=이름) — VITE_WOLF_DEV=1로 빌드했을 때만. 서버도 DEV_AUTH일 때만 받아줌
+const DEV_NAME = import.meta.env.VITE_WOLF_DEV === "1" ? new URLSearchParams(location.search).get("dev") : null;
+const WOLF_WS = WOLF_HTTP.replace(/^http/, "ws") + "/ws";
+
+// 무료 외형 개수 — game-server/src/looks.ts의 LOOK_LIMITS, tools/build-assets.py 목록과 같아야 함
+export const LOOK_LIMITS = { body: 4, hair: 12, outfit: 10 } as const;
+export type Look = { body: number; hair: number; outfit: number };
+const LOOK_KEY = "chzzk_points_wolf_look";
+
+export type Phase = "lobby" | "release" | "play" | "end";
+export type RosterPlayer = { i: number; id: string; n: string; look: Look; j: boolean; r: "sheep" | "wolf" | null; c: boolean };
+export type Result = {
+  winner: "sheep" | "wolf";
+  players: { id: string; name: string; role: "sheep" | "wolf"; survived: boolean; tasks: number }[];
+};
+export type Rules = {
+  tickHz: number; gameSec: number; releaseSec: number; rageSec: number; taskSec: number; lockerUses: number; catchDist: number;
+};
+// 상태 한 줄: [번호, x×100, y×100, 방향, 상태비트, 임무진행 0~100]
+export type Row = [number, number, number, number, number, number];
+export const F = { moving: 1, ghost: 2, locker: 4, wolf: 8, ping: 16, task: 32 } as const;
+export type Snap = { at: number; ph: Phase; tl: number; pu: number; p: Row[] };
+export type GameEvent =
+  | { e: "start" } | { e: "hunt" } | { e: "catch"; i: number } | { e: "task"; i: number; k: number; cut: number }
+  | { e: "fail"; i: number } | { e: "empty"; l: number } | { e: "end"; winner: "sheep" | "wolf" };
+
+export type MapInfo = {
+  id: string; name: string; w: number; h: number; solid: string[];
+  tasks: { x: number; y: number; name: string }[]; lockers: { x: number; y: number }[];
+};
+
+type State = {
+  status: "idle" | "connecting" | "open" | "closed" | "error";
+  error: string | null;
+  you: number | null; // 내 상태 번호(관전이면 null)
+  myId: string | null;
+  admin: boolean;
+  watch: boolean;
+  phase: Phase;
+  wolf: string | null;
+  players: RosterPlayer[];
+  result: Result | null;
+  rules: Rules | null;
+  done: number[]; // 내가 끝낸 임무 번호
+  lockersLeft: number;
+};
+
+const initial: State = {
+  status: "idle", error: null, you: null, myId: null, admin: false, watch: false, phase: "lobby", wolf: null, players: [],
+  result: null, rules: null, done: [], lockersLeft: 0,
+};
+
+let state: State = initial;
+const listeners = new Set<() => void>();
+function set(patch: Partial<State>) {
+  state = { ...state, ...patch };
+  listeners.forEach((l) => l());
+}
+
+// 화면(캔버스)이 직접 읽는 값 — 최근 상태 두 개 사이를 이어 그려서 부드럽게 보이게
+export const live = {
+  snaps: [] as Snap[],
+  events: [] as GameEvent[], // 화면이 꺼내 가면서 비움
+};
+
+let ws: WebSocket | null = null;
+let retry: ReturnType<typeof setTimeout> | null = null;
+let wantOpen = false;
+let watchMode = false;
+
+export function connect(watch = false) {
+  wantOpen = true;
+  watchMode = watch;
+  if (ws && ws.readyState <= 1) return;
+  const token = getToken();
+  if (!token) {
+    set({ status: "error", error: "login" });
+    return;
+  }
+  set({ status: "connecting", error: null, watch });
+  const sock = new WebSocket(WOLF_WS);
+  ws = sock;
+  sock.onopen = () => sock.send(JSON.stringify({ t: "auth", token, watch, ...(DEV_NAME ? { dev: DEV_NAME } : {}) }));
+  sock.onmessage = (ev) => onMessage(ev.data);
+  sock.onclose = (ev) => {
+    if (ws !== sock) return;
+    ws = null;
+    // 다른 탭에서 들어왔거나(4000) 로그인 문제(4003)면 다시 붙지 않음
+    if (ev.code === 4000) return set({ status: "closed", error: "replaced" });
+    if (ev.code === 4003) return set({ status: "error", error: state.error ?? "unauthorized" });
+    set({ status: "closed" });
+    if (wantOpen) retry = setTimeout(() => connect(watchMode), 2000);
+  };
+}
+
+export function disconnect() {
+  wantOpen = false;
+  if (retry) clearTimeout(retry);
+  retry = null;
+  ws?.close();
+  ws = null;
+  live.snaps = [];
+  set({ ...initial });
+}
+
+export function send(msg: Record<string, unknown>) {
+  if (ws?.readyState === 1) ws.send(JSON.stringify(msg));
+}
+
+function onMessage(data: string) {
+  let m: Record<string, unknown>;
+  try {
+    m = JSON.parse(data);
+  } catch {
+    return;
+  }
+  switch (m.t) {
+    case "hello":
+      set({ status: "open", you: m.you as number | null, myId: m.id as string | null, admin: m.admin === true, rules: m.rules as Rules });
+      // 저장해 둔 외형이 있으면 들어오자마자 서버에 알림
+      if (m.you != null) send({ t: "look", look: savedLook() });
+      break;
+    case "roster":
+      set({ phase: m.ph as Phase, wolf: m.wolf as string | null, players: m.players as RosterPlayer[], result: (m.result as Result) ?? null });
+      if (m.ph === "lobby") live.snaps = [];
+      break;
+    case "s": {
+      const snap = { at: performance.now(), ph: m.ph as Phase, tl: m.tl as number, pu: m.pu as number, p: m.p as Row[] };
+      live.snaps.push(snap);
+      if (live.snaps.length > 6) live.snaps.shift();
+      for (const e of m.ev as GameEvent[]) live.events.push(e);
+      if (snap.ph !== state.phase) set({ phase: snap.ph });
+      break;
+    }
+    case "me":
+      set({ done: m.done as number[], lockersLeft: m.lockers as number });
+      break;
+    case "err":
+      set({ error: m.error as string });
+      break;
+  }
+}
+
+function subscribe(cb: () => void) {
+  listeners.add(cb);
+  return () => listeners.delete(cb);
+}
+export function useWolf() {
+  return useSyncExternalStore(subscribe, () => state);
+}
+export function wolfState() {
+  return state;
+}
+
+export function savedLook(): Look {
+  try {
+    const v = JSON.parse(localStorage.getItem(LOOK_KEY) || "null");
+    if (v && [v.body, v.hair, v.outfit].every((n) => Number.isInteger(n))) {
+      return {
+        body: Math.abs(v.body) % LOOK_LIMITS.body,
+        hair: Math.abs(v.hair) % LOOK_LIMITS.hair,
+        outfit: Math.abs(v.outfit) % LOOK_LIMITS.outfit,
+      };
+    }
+  } catch {
+    /* 기본값 */
+  }
+  return { body: 0, hair: 0, outfit: 0 };
+}
+export function saveLook(look: Look) {
+  try {
+    localStorage.setItem(LOOK_KEY, JSON.stringify(look));
+  } catch {
+    /* 무시 */
+  }
+  send({ t: "look", look });
+}
+
+export const ERROR_TEXT: Record<string, string> = {
+  login: "로그인하면 참가할 수 있어요.",
+  unauthorized: "로그인 정보를 확인하지 못했어요. 다시 로그인해 주세요.",
+  banned: "이용이 제한된 계정이에요.",
+  replaced: "다른 탭에서 게임에 들어와서 이 화면은 연결을 끊었어요.",
+  no_wolf: "늑대로 정한 사람이 참가하지 않았어요.",
+  not_enough: "두 명 이상 참가해야 시작할 수 있어요.",
+  already: "이미 판이 진행 중이에요.",
+};
+
+// 로컬 테스트 빌드(VITE_WOLF_DEV=1)에서만 자동 테스트가 상태를 읽고 조작할 수 있게 열어 둠
+if (import.meta.env.VITE_WOLF_DEV === "1") {
+  (window as unknown as Record<string, unknown>).__wolf = { live, send, state: () => state };
+}

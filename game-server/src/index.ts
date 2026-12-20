@@ -1,0 +1,219 @@
+// 늑대와 양떼 게임 서버 (Cloudflare Worker + Durable Object).
+// - GET /ws        → 웹소켓. 연결 후 첫 메시지로 {t:"auth", token} 을 보내야 함(팬보드 로그인 토큰)
+// - GET /health    → "ok"
+// - 그 밖의 경로   → assets/ 폴더의 그림 파일(맵·캐릭터). 구매한 도트라 git에는 안 올리고 배포할 때만 같이 올림.
+// 방(판)은 하나뿐이라 Durable Object 하나("main")가 모든 연결과 판정을 맡음.
+import { DurableObject } from "cloudflare:workers";
+import { Game, type MapData } from "./game";
+import { RULES } from "./rules";
+import { LOOK_LIMITS } from "./looks";
+import school from "./maps/school.json";
+
+export interface Env {
+  ROOM: DurableObjectNamespace<Room>;
+  ME_URL: string; // 팬보드 me 함수 주소 — 로그인 토큰 확인용
+  OWNER_ID: string; // 주인(유진 알파) channelId
+  ALLOWED_ORIGINS: string; // 쉼표로 구분. 웹소켓을 열 수 있는 사이트 주소
+  DEV_AUTH?: string; // "1"이면 로컬 테스트용 가짜 로그인 허용(배포에선 절대 켜지 말 것)
+}
+
+export default {
+  async fetch(req: Request, env: Env): Promise<Response> {
+    const url = new URL(req.url);
+    if (url.pathname === "/health") return new Response("ok");
+    if (url.pathname === "/ws") {
+      if (req.headers.get("Upgrade") !== "websocket") return new Response("websocket only", { status: 426 });
+      const origin = req.headers.get("Origin") ?? "";
+      const allowed = env.ALLOWED_ORIGINS.split(",").map((s) => s.trim());
+      if (env.DEV_AUTH !== "1" && !allowed.includes(origin)) return new Response("forbidden", { status: 403 });
+      return env.ROOM.get(env.ROOM.idFromName("main")).fetch(req);
+    }
+    return new Response("not found", { status: 404 });
+  },
+};
+
+type Conn = { ws: WebSocket; id: string | null; name: string; watch: boolean; admin: boolean };
+
+export class Room extends DurableObject<Env> {
+  game: Game;
+  conns = new Set<Conn>();
+  timer: ReturnType<typeof setInterval> | null = null;
+  rosterDirty = false;
+  tickCount = 0;
+
+  constructor(ctx: DurableObjectState, env: Env) {
+    super(ctx, env);
+    this.game = new Game(school as MapData, env.OWNER_ID);
+  }
+
+  async fetch(_req: Request): Promise<Response> {
+    const pair = new WebSocketPair();
+    const [client, server] = [pair[0], pair[1]];
+    server.accept();
+    const conn: Conn = { ws: server, id: null, name: "", watch: false, admin: false };
+    this.conns.add(conn);
+    // 10초 안에 로그인 확인이 안 되면 끊음
+    const authTimeout = setTimeout(() => {
+      if (!conn.id && !conn.watch) server.close(4001, "auth_timeout");
+    }, 10_000);
+    server.addEventListener("message", (ev) => {
+      this.onMessage(conn, ev.data).catch((err) => console.error("message error", err));
+    });
+    const onClose = () => {
+      clearTimeout(authTimeout);
+      this.conns.delete(conn);
+      if (conn.id && ![...this.conns].some((c) => c.id === conn.id && !c.watch)) {
+        this.game.disconnect(conn.id);
+        this.rosterDirty = true;
+      }
+      if (this.conns.size === 0) this.stopLoop();
+    };
+    server.addEventListener("close", onClose);
+    server.addEventListener("error", onClose);
+    this.startLoop();
+    return new Response(null, { status: 101, webSocket: client });
+  }
+
+  startLoop() {
+    if (this.timer) return;
+    this.timer = setInterval(() => this.loop(), 1000 / RULES.tickHz);
+  }
+
+  stopLoop() {
+    if (this.timer) clearInterval(this.timer);
+    this.timer = null;
+  }
+
+  loop() {
+    this.tickCount++;
+    const wasPhase = this.game.phase;
+    this.game.tick(1 / RULES.tickHz);
+    if (this.game.phase !== wasPhase) this.rosterDirty = true;
+    if (this.rosterDirty) {
+      this.rosterDirty = false;
+      this.broadcast(this.game.roster());
+    }
+    if (this.game.phase !== "lobby") {
+      this.broadcast(this.game.snapshot());
+      if (this.tickCount % 5 === 0) this.sendPrivate();
+    }
+  }
+
+  broadcast(msg: unknown) {
+    const s = JSON.stringify(msg);
+    for (const c of this.conns) if (c.id || c.watch) this.send(c.ws, s);
+  }
+
+  sendPrivate() {
+    for (const c of this.conns) {
+      if (!c.id || c.watch) continue;
+      const st = this.game.privateState(c.id);
+      if (st) this.send(c.ws, JSON.stringify(st));
+    }
+  }
+
+  send(ws: WebSocket, s: string) {
+    try {
+      ws.send(s);
+    } catch {
+      /* 끊긴 연결 — close 이벤트에서 정리됨 */
+    }
+  }
+
+  async onMessage(conn: Conn, data: string | ArrayBuffer) {
+    if (typeof data !== "string" || data.length > 2000) return;
+    let m: Record<string, unknown>;
+    try {
+      m = JSON.parse(data);
+    } catch {
+      return;
+    }
+    if (m.t === "auth") return this.auth(conn, m);
+    if (!conn.id) return;
+    const id = conn.id;
+    switch (m.t) {
+      case "in":
+        this.game.input(id, Number(m.x), Number(m.y));
+        break;
+      case "act":
+        this.game.act(id, m.on === true);
+        break;
+      case "skill":
+        this.game.skill(id, m.ok === true);
+        break;
+      case "locker":
+        this.game.locker(id);
+        break;
+      case "join":
+        this.game.setJoined(id, m.on === true);
+        this.rosterDirty = true;
+        break;
+      case "look": {
+        const look = m.look as Record<string, unknown> | undefined;
+        const pick = (k: keyof typeof LOOK_LIMITS) => {
+          const v = Number(look?.[k]);
+          return Number.isInteger(v) && v >= 0 && v < LOOK_LIMITS[k] ? v : 0;
+        };
+        this.game.setLook(id, { body: pick("body"), hair: pick("hair"), outfit: pick("outfit") });
+        this.rosterDirty = true;
+        break;
+      }
+      case "admin": {
+        if (!conn.admin) return;
+        if (m.cmd === "start") {
+          const err = this.game.start();
+          if (err) this.send(conn.ws, JSON.stringify({ t: "err", error: err }));
+        } else if (m.cmd === "abort") this.game.abort();
+        else if (m.cmd === "wolf" && typeof m.id === "string") this.game.setWolf(m.id);
+        this.rosterDirty = true;
+        break;
+      }
+    }
+  }
+
+  async auth(conn: Conn, m: Record<string, unknown>) {
+    if (conn.id || conn.watch) return;
+    const token = typeof m.token === "string" ? m.token : "";
+    let channelId = "";
+    let channelName = "";
+    if (this.env.DEV_AUTH === "1" && typeof m.dev === "string") {
+      // 로컬 테스트용: dev 이름 그대로 사람 하나로 취급("owner"는 주인 취급)
+      channelId = m.dev === "owner" ? this.env.OWNER_ID : `dev-${m.dev}`;
+      channelName = m.dev;
+    } else {
+      const res = await fetch(this.env.ME_URL, {
+        headers: { Authorization: `Bearer ${token}`, Origin: "https://eugene4lpha.com" },
+      }).catch(() => null);
+      if (!res || !res.ok) {
+        this.send(conn.ws, JSON.stringify({ t: "err", error: res?.status === 403 ? "banned" : "unauthorized" }));
+        conn.ws.close(4003, "unauthorized");
+        return;
+      }
+      const me = (await res.json()) as { channelId?: string; channelName?: string };
+      if (!me.channelId) return conn.ws.close(4003, "unauthorized");
+      channelId = me.channelId;
+      channelName = me.channelName ?? "네루";
+    }
+    conn.admin = channelId === this.env.OWNER_ID;
+    if (m.watch === true) {
+      // 방송용 관전 화면은 주인만
+      if (!conn.admin) return conn.ws.close(4003, "forbidden");
+      conn.watch = true;
+    } else {
+      // 같은 사람이 다른 탭으로 다시 들어오면 예전 연결은 끊음
+      for (const c of this.conns) {
+        if (c !== conn && c.id === channelId && !c.watch) {
+          c.id = null;
+          c.ws.close(4000, "replaced");
+        }
+      }
+      conn.id = channelId;
+      conn.name = channelName;
+      this.game.join(channelId, channelName);
+    }
+    const me = conn.id ? this.game.players.get(conn.id) : null;
+    this.send(conn.ws, JSON.stringify({ t: "hello", you: me ? me.idx : null, id: conn.id, admin: conn.admin, rules: RULES }));
+    this.send(conn.ws, JSON.stringify(this.game.roster()));
+    this.rosterDirty = true;
+  }
+}

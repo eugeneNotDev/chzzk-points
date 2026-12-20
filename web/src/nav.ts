@@ -10,6 +10,7 @@ import {
   Crown,
   Gamepad2,
   Gift,
+  Ghost,
   House,
   Megaphone,
   NotebookPen,
@@ -32,7 +33,11 @@ export type NavItem = {
   quiz?: boolean;
   // 베타 전용 메뉴 표시(life: true면 실제 사이트 빌드에선 빠짐 — lib/life.ts LIFE_ENABLED). 우진 키우기는 정식 공개돼서 지금은 안 씀
   life?: boolean;
+  // 베타 사이트에서만 보이는 메뉴(실제 사이트 빌드에선 빠짐 — 늑대와 양떼 등 시험 중인 기능)
+  beta?: boolean;
 };
+
+const BETA = import.meta.env.MODE !== "live";
 
 export type NavGroup = { title: string | null; items: NavItem[] };
 
@@ -62,6 +67,7 @@ const GROUPS: NavGroup[] = [
       { path: "freebox.html", label: "무료 뽑기", icon: Gift },
       { path: "minigame.html", label: "오늘의 미니게임", icon: Gamepad2 },
       { path: "life.html", label: "우진 키우기", icon: Sprout },
+      { path: "wolf.html", label: "늑대와 양떼", icon: Ghost, beta: true },
     ],
   },
   {
@@ -83,7 +89,7 @@ const GROUPS: NavGroup[] = [
 ];
 
 // 실제 사이트 빌드에선 우진 키우기를 메뉴·주소에서 뺌
-export const NAV_GROUPS: NavGroup[] = GROUPS.map((g) => ({ ...g, items: g.items.filter((i) => LIFE_ENABLED || !i.life) }));
+export const NAV_GROUPS: NavGroup[] = GROUPS.map((g) => ({ ...g, items: g.items.filter((i) => (LIFE_ENABLED || !i.life) && (BETA || !i.beta)) }));
 // 옛 주소(룰렛·가위바위보·홀짝이 따로 있던 때) → 오늘의 미니게임으로 넘김(main.tsx). copy-routes도 이 줄을 읽어서 주소를 만들어 둠.
 export const LEGACY_PATHS = [{ path: "roulette.html" }, { path: "rps.html" }, { path: "oddeven.html" }].map((p) => p.path);
 export const ALL_NAV_ITEMS = NAV_GROUPS.flatMap((g) => g.items);

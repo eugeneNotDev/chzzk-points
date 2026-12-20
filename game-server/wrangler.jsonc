@@ -1,0 +1,18 @@
+// 늑대와 양떼 게임 서버 설정. 배포: npx wrangler deploy (game-server 폴더에서)
+{
+  "name": "wolf-game",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "durable_objects": {
+    "bindings": [{ "name": "ROOM", "class_name": "Room" }]
+  },
+  // 무료 플랜은 SQLite 방식 Durable Object만 됨
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }],
+  // 맵·캐릭터 그림(구매한 도트라 git에는 안 올림 — tools/build-assets.py로 만들어서 여기에 둠)
+  "assets": { "directory": "./assets" },
+  "vars": {
+    "ME_URL": "https://azowisiuyeohhfxxmewb.supabase.co/functions/v1/me",
+    "OWNER_ID": "37a1acfaa35d56311bf428dc96142e9f",
+    "ALLOWED_ORIGINS": "https://eugene4lpha.com"
+  }
+}

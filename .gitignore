@@ -26,3 +26,9 @@ Claude outputs/
 # 사이트(React) — 설치 폴더, 빌드 결과(배포는 GitHub Actions가 빌드해서 올림)
 web/node_modules/
 web/dist/
+
+# 늑대와 양떼 게임 서버 — 설치 폴더, 로컬 테스트 설정, 구매한 도트로 만든 그림(재배포 금지라 저장소에 안 올림)
+game-server/node_modules/
+game-server/.dev.vars
+game-server/.wrangler/
+game-server/assets/

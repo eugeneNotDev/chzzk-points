@@ -1,0 +1,509 @@
+/* 늑대와 양떼 — 대기실은 사이트 카드 모양, 게임 화면은 어두운 무대 위에 표시를 겹침 */
+
+.banner {
+  margin: 0 0 var(--s-3);
+  padding: var(--s-3) var(--s-4);
+  border-radius: var(--r-md);
+  background: var(--c-live-soft);
+  color: var(--c-red-text);
+}
+.status {
+  margin: 0 0 var(--s-3);
+  color: var(--c-text-3);
+}
+
+/* ── 대기실 ── */
+.lobby {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: var(--s-4);
+  align-items: start;
+}
+.lobbyMain,
+.side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
+}
+.joinRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-4);
+  padding: var(--s-4) var(--s-5);
+  border-radius: var(--r-lg);
+  background: var(--c-accent-soft);
+}
+.joinTitle {
+  display: block;
+  font-size: 18px;
+}
+.joinSub {
+  color: var(--c-text-2);
+  font-size: 14px;
+}
+.lobbyNote {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--s-4) var(--s-5);
+  border-radius: var(--r-lg);
+  background: var(--c-surface-2);
+}
+.lobbyNote span {
+  color: var(--c-text-2);
+  font-size: 14px;
+}
+
+.howto {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--s-3) var(--s-5);
+}
+.howto h4 {
+  margin: 0 0 var(--s-1);
+  font-size: 15px;
+}
+.howto p {
+  margin: 0 0 var(--s-2);
+  color: var(--c-text-2);
+  font-size: 14px;
+  line-height: 1.6;
+}
+.howto kbd {
+  display: inline-block;
+  min-width: 20px;
+  padding: 0 6px;
+  border: 1px solid var(--c-border-strong);
+  border-bottom-width: 2px;
+  border-radius: 5px;
+  background: var(--c-surface-2);
+  color: var(--c-text);
+  font: 600 12px/18px var(--font-sans);
+  text-align: center;
+}
+.howtoFoot {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding-top: var(--s-3);
+  border-top: 1px solid var(--c-border);
+  color: var(--c-text-3);
+  font-size: 13px;
+}
+
+.h3 {
+  margin: 0 0 var(--s-2);
+  font-size: 15px;
+}
+.h3 small {
+  color: var(--c-text-3);
+  font-weight: 500;
+}
+
+.picker {
+  display: flex;
+  align-items: center;
+  gap: var(--s-4);
+  padding-bottom: var(--s-4);
+  border-bottom: 1px solid var(--c-border);
+}
+.pickerParts {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--s-1);
+}
+.part {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 2px 4px;
+  border-radius: var(--r-sm);
+  background: var(--c-surface-2);
+  font-size: 14px;
+}
+.part small {
+  color: var(--c-text-3);
+}
+.avatar,
+.avatarBig {
+  image-rendering: pixelated;
+  flex: none;
+}
+.avatar {
+  width: 20px;
+  height: 31px;
+}
+.avatarBig {
+  width: 64px;
+  height: 100px;
+  padding: 4px 8px;
+  border-radius: var(--r-md);
+  background: var(--c-surface-2);
+}
+
+.rosterList {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 360px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+.rosterList li {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  padding: 4px var(--s-2);
+  border-radius: var(--r-sm);
+  color: var(--c-text-3);
+  font-size: 14px;
+}
+.rosterList li.on {
+  color: var(--c-text);
+}
+.rosterList small {
+  color: var(--c-text-4);
+}
+.rosterName {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.wolfTag {
+  padding: 1px 8px;
+  border-radius: 99px;
+  background: var(--c-live-soft);
+  color: var(--c-live-text);
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 700;
+}
+
+.admin {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  padding-top: var(--s-4);
+  border-top: 1px solid var(--c-border);
+}
+.adminBtns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--s-2);
+}
+
+/* 결과 */
+.result {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  padding: var(--s-4) var(--s-5);
+  border-radius: var(--r-lg);
+  background: var(--c-accent-soft);
+}
+.result > strong {
+  font-family: var(--font-logo);
+  font-size: 24px;
+  color: var(--c-accent);
+}
+.resultWolf {
+  background: var(--c-live-soft);
+}
+.resultWolf > strong {
+  color: var(--c-live-text);
+}
+.result ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 4px var(--s-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.result li {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--s-2);
+  color: var(--c-text-3);
+  font-size: 14px;
+}
+.result li.alive {
+  color: var(--c-text);
+}
+
+/* ── 게임 화면 ── */
+.game {
+  position: relative;
+  height: min(78vh, 820px);
+  min-height: 420px;
+  overflow: hidden;
+  border-radius: var(--r-xl);
+  background: #05060c;
+  color: #f1f4f6;
+  user-select: none;
+  touch-action: none;
+}
+.stage,
+.canvas {
+  position: absolute;
+  inset: 0;
+}
+.canvas {
+  display: block;
+}
+
+.hudTop {
+  position: absolute;
+  top: 14px;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 6px 16px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 99px;
+  background: rgba(8, 10, 20, 0.66);
+  backdrop-filter: blur(6px);
+  transform: translateX(-50%);
+  font-size: 13px;
+  white-space: nowrap;
+}
+.hudPhase,
+.hudCount {
+  color: rgba(241, 244, 246, 0.7);
+}
+.hudTime {
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+.rage {
+  border-color: rgba(255, 77, 90, 0.6);
+}
+.rage .hudTime {
+  color: #ff6b74;
+}
+
+.hudMe {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 12px;
+  border-radius: var(--r-md);
+  background: rgba(8, 10, 20, 0.66);
+  font-size: 13px;
+}
+.meSheep,
+.meWolf {
+  font-weight: 700;
+  font-size: 15px;
+}
+.meSheep {
+  color: #00e5a0;
+}
+.meWolf {
+  color: #ff6b74;
+}
+.meGhost {
+  color: rgba(241, 244, 246, 0.75);
+}
+.keys {
+  color: rgba(241, 244, 246, 0.55);
+  font-size: 12px;
+}
+
+.toasts {
+  position: absolute;
+  top: 64px;
+  right: 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+  pointer-events: none;
+}
+.toast {
+  padding: 6px 12px;
+  border-radius: var(--r-md);
+  background: rgba(8, 10, 20, 0.74);
+  font-size: 13px;
+  animation: toastIn 0.22s var(--ease-out);
+}
+.toast.red {
+  border-left: 3px solid #ff4d5a;
+}
+.toast.gold {
+  border-left: 3px solid #ffd27a;
+}
+@keyframes toastIn {
+  from {
+    opacity: 0;
+    transform: translateX(10px);
+  }
+}
+.abort {
+  position: absolute;
+  right: 14px;
+  bottom: 14px;
+}
+
+/* 폰 조작 — 손가락으로 쓰는 기기에서만 보임 */
+.touch {
+  display: none;
+}
+@media (pointer: coarse) {
+  .touch {
+    position: absolute;
+    inset: auto 0 0;
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    padding: 18px;
+    pointer-events: none;
+  }
+  .abort {
+    bottom: auto;
+    top: 64px;
+  }
+  .keys {
+    display: none;
+  }
+}
+/* 좁은 화면 — 시간은 맨 위 가운데, 내 정보는 그 아래 왼쪽, 알림은 그 아래 오른쪽 */
+@media (max-width: 600px) {
+  .hudTop {
+    top: 10px;
+    gap: 10px;
+    padding: 4px 12px;
+  }
+  .hudTime {
+    font-size: 18px;
+  }
+  .hudMe {
+    top: 56px;
+    left: 10px;
+    padding: 6px 10px;
+  }
+  .toasts {
+    top: 112px;
+    right: 10px;
+  }
+}
+.stick {
+  position: relative;
+  width: 120px;
+  height: 120px;
+  border: 2px solid rgba(255, 255, 255, 0.18);
+  border-radius: 50%;
+  background: rgba(8, 10, 20, 0.35);
+  pointer-events: auto;
+  touch-action: none;
+}
+.knob {
+  position: absolute;
+  top: 35px;
+  left: 35px;
+  width: 50px;
+  height: 50px;
+  border-radius: 50%;
+  background: rgba(241, 244, 246, 0.6);
+}
+.touchBtns {
+  display: flex;
+  gap: 10px;
+  pointer-events: auto;
+}
+.touchBtn {
+  width: 72px;
+  height: 72px;
+  border: 2px solid rgba(255, 255, 255, 0.22);
+  border-radius: 50%;
+  background: rgba(8, 10, 20, 0.5);
+  color: #f1f4f6;
+  font: 700 15px var(--font-sans);
+  touch-action: none;
+}
+.touchBtn:active {
+  background: rgba(0, 229, 160, 0.35);
+}
+/* 스킬 체크가 뜨면 화면 아무 데나 눌러도 됨(폰) */
+.skillTap {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+@media (pointer: fine) {
+  .skillTap {
+    pointer-events: none;
+  }
+}
+
+/* ── 방송용 관전 화면(?watch=1) — 화면 전체를 맵으로 ── */
+.watch {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  background: #05060c;
+  color: #f1f4f6;
+}
+.watch .game {
+  height: 100%;
+  border-radius: 0;
+}
+.watchLobby {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 100%;
+  padding: 40px;
+  text-align: center;
+}
+.watchLobby > strong {
+  font-family: var(--font-logo);
+  font-size: 48px;
+}
+.watchLobby > span {
+  font-size: 22px;
+}
+.watchLobby p {
+  max-width: 900px;
+  color: rgba(241, 244, 246, 0.7);
+  font-size: 18px;
+}
+.watchLobby .result {
+  min-width: 520px;
+}
+.watchErr {
+  position: absolute;
+  bottom: 12px;
+  left: 12px;
+  color: #ff8a8a;
+}
+
+@media (max-width: 900px) {
+  .lobby {
+    grid-template-columns: 1fr;
+  }
+  .howto {
+    grid-template-columns: 1fr;
+  }
+  .joinRow {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .game {
+    height: calc(100dvh - var(--mobile-bar-h) - 120px);
+  }
+}
