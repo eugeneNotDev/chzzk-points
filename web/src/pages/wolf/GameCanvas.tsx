@@ -213,6 +213,9 @@ export function GameCanvas({ assets, onEvent }: Props) {
     let nextBeatAt = 0;
     let wasFrozen = false;
     let shakeUntil = 0; // 사물함에서 튕겨 나올 때 화면 흔들림
+    // 다른 사람 위치를 부드럽게 따라가게(위치를 초당 10번 받아서 생기는 미세한 끊김을 메움)
+    const smoothPos = new Map<number, { x: number; y: number }>();
+    let lastDraw = 0;
     let lockerAt = 0; // 내가 사물함에 들어간 시각(남은 초 표시)
     const bursts: { x: number; y: number; at: number }[] = []; // 사물함 문이 열리는 먼지 효과
     let shownProg = 0;
@@ -259,6 +262,20 @@ export function GameCanvas({ assets, onEvent }: Props) {
       g.fillRect(0, 0, canvas.width, canvas.height);
       if (!frame) return;
       const { snap, pos } = frame;
+      const sdt = lastDraw ? Math.min(0.1, (now - lastDraw) / 1000) : 0;
+      lastDraw = now;
+      for (const [i, p] of pos) {
+        const o = smoothPos.get(i);
+        if (!o || Math.abs(o.x - p.x) + Math.abs(o.y - p.y) > 1.5) {
+          smoothPos.set(i, { x: p.x, y: p.y });
+          continue;
+        }
+        const k = Math.min(1, sdt * 14);
+        o.x += (p.x - o.x) * k;
+        o.y += (p.y - o.y) * k;
+        p.x = o.x;
+        p.y = o.y;
+      }
       const rage = snap.ph === "play" && snap.tl <= (rules?.rageSec ?? 60);
 
       // 내 캐릭터 — 서버가 보낸 최신 위치를 기준으로, 화면에선 입력대로 먼저 움직임
@@ -309,8 +326,8 @@ export function GameCanvas({ assets, onEvent }: Props) {
             pred.y += (sy - pred.y) * k;
           }
         }
-        // 화면에서 먼저 움직인 위치를 서버에 알림(초당 약 16번) — 서버는 속도·벽만 검사하고 받아들임
-        if (!frozen && Math.abs(pred.x - sentPos.x) + Math.abs(pred.y - sentPos.y) > 0.002 && (now - sentPos.at >= 60 || !movingIn)) {
+        // 화면에서 먼저 움직인 위치를 서버에 알림(움직이는 동안 초당 10번 — 무료 사용량 한도 때문에 줄임, 멈출 땐 바로) — 서버는 속도·벽만 검사하고 받아들임
+        if (!frozen && Math.abs(pred.x - sentPos.x) + Math.abs(pred.y - sentPos.y) > 0.002 && now - sentPos.at >= (movingIn ? 100 : 50)) {
           sentPos.x = pred.x;
           sentPos.y = pred.y;
           sentPos.at = now;
