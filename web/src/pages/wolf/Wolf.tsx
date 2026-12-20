@@ -14,6 +14,7 @@ import {
   savedLook,
   send,
   useWolf,
+  wolfState,
   WOLF_HTTP,
   DEFAULT_LOOK,
   type GameEvent,
@@ -21,7 +22,7 @@ import {
 } from "../../lib/wolf";
 import { GameCanvas } from "./GameCanvas";
 import { loadAssets, partUrl, PARTS, thumbUrl, type Assets, type Part } from "./sprites";
-import { playSfx, unlockSfx } from "./sfx";
+import { playSfx, setSfxSilent, unlockSfx } from "./sfx";
 import { ACTIONS, DEFAULT_SETTINGS, getSettings, keyLabel, setSettings, useSettings, type Action } from "./settings";
 import styles from "./Wolf.module.css";
 
@@ -38,6 +39,7 @@ export default function Wolf() {
 
   useEffect(() => {
     if (!canEnter) return;
+    setSfxSilent(watch); // 방송 화면은 소리 없음(게임 화면 소리와 겹치지 않게)
     connect(watch, watchKey);
     loadAssets().then(setAssets, (e: Error) => setLoadErr(e.message));
     return () => disconnect();
@@ -233,27 +235,23 @@ function AdminBar() {
         혼자 연습 (늑대 없이 전원 네루로)
       </button>
       <div className={styles.watchBox}>
-        <small>방송용 관전 화면 — OBS 브라우저 소스에 이 주소를 넣으세요(1920×1080). 로그인 없이 보기만 돼요.</small>
-        <div className={styles.watchUrlRow}>
-          <input className="input" readOnly value={watchUrl} onFocus={(e) => e.currentTarget.select()} aria-label="방송용 관전 화면 주소" />
-          <button
-            type="button"
-            className="btn btn-sm"
-            disabled={!watchUrl}
-            onClick={() => {
-              navigator.clipboard?.writeText(watchUrl).then(
-                () => {
-                  setCopied(true);
-                  setTimeout(() => setCopied(false), 1500);
-                },
-                () => undefined,
-              );
-            }}
-          >
-            {copied ? "복사됨" : "복사"}
-          </button>
-        </div>
-        <small>이 주소를 방송 화면이나 채팅에 보이지 않게 주의해 주세요.</small>
+        <button
+          type="button"
+          className="btn btn-sm btn-block"
+          disabled={!watchUrl}
+          onClick={() => {
+            navigator.clipboard?.writeText(watchUrl).then(
+              () => {
+                setCopied(true);
+                setTimeout(() => setCopied(false), 1800);
+              },
+              () => undefined,
+            );
+          }}
+        >
+          {copied ? "복사했어요 — OBS 브라우저 소스에 붙여넣으세요" : "방송용 관전 화면 주소 복사"}
+        </button>
+        <small>OBS 브라우저 소스(1920×1080)에 넣으면 로그인 없이 내 시점으로 보여줘요. 주소는 다른 사람에게 보이지 않게 해 주세요.</small>
       </div>
     </section>
   );
@@ -299,8 +297,9 @@ function HowTo() {
         </ul>
       </div>
       <p className={styles.howtoFoot}>
-        모두 잡으면 늑대 승리, 시간이 다 가면 플레이어 승리. 임무 하나를 끝낼 때마다 남은 시간이 {cut}초씩 줄고, 마지막 1분엔
-        늑대가 빨라져요. 잡힌 플레이어는 유령이 되어 남은 임무를 도울 수 있어요.
+        모두 잡으면 늑대 승리, 시간이 다 가면 플레이어 승리. 임무 하나를 끝낼 때마다 남은 시간이 {cut}초씩 줄어요. 마지막 1분엔
+        늑대가 빨라지고, {rules?.rageRevealEvery ?? 10}초마다 플레이어 위치가 늑대에게 잠깐 보여요. 잡힌 플레이어는 유령이 되어 임무를 도울
+        수 있지만 느리고, 한 번에 {rules?.ghostTaskCutSec ?? 1}초씩(한 판 최대 {rules?.ghostCutMaxSec ?? 40}초)만 줄어요.
       </p>
     </section>
   );
@@ -613,12 +612,18 @@ function GameView({ assets }: { assets: Assets }) {
       show({ tone: "gold", label: mine ? "임무 완료!" : `${n(e.i)} 님 임무 완료`, title: task, cut: e.cut, mine });
       setCutFlash({ id: nextId.current++, cut: e.cut });
     } else if (e.e === "empty") push("빈 사물함이었어요");
+    else if (e.e === "hide" && mine) setTimeout(() => push(`사물함에 숨었어요 · 남은 ${wolfState().lockersLeft}번`), 450);
+    else if (e.e === "out" && mine && e.forced) push("너무 오래 숨어서 튕겨 나왔어요", "red");
+    else if (e.e === "reveal" && !st.watch) {
+      const iAmWolf = st.players.find((p) => p.id === st.myId)?.r === "wolf";
+      push(iAmWolf ? "플레이어 위치가 잠깐 보여요" : "늑대에게 내 위치가 잠깐 보였어요", "red");
+    }
   };
 
   return (
     <div className={styles.game}>
       <GameCanvas assets={assets} onEvent={onEvent} />
-      <Hud role={me?.r ?? null} total={assets.info.tasks.length} cutFlash={cutFlash} />
+      <Hud role={(st.watch ? st.players.find((p) => p.id === st.followId)?.r : me?.r) ?? null} total={assets.info.tasks.length} cutFlash={cutFlash} />
       {banner && (
         <div key={banner.id} className={`${styles.banner2} ${styles["b_" + banner.tone]} ${banner.mine ? styles.bMine : ""}`}>
           <div className={styles.bText}>
@@ -842,7 +847,7 @@ function Hud({ role, total, cutFlash }: { role: "sheep" | "wolf" | null; total: 
           )}
         </div>
       </div>
-      {role && !st.watch && (
+      {role && (
         <div className={`${styles.roleChip} ${role === "wolf" ? styles.chipWolf : ghost ? styles.chipGhost : styles.chipSheep}`}>
           <span className={styles.chipDot} />
           <div>
@@ -870,22 +875,87 @@ function Hud({ role, total, cutFlash }: { role: "sheep" | "wolf" | null; total: 
   );
 }
 
+// 방송용 대기·결과 화면(OBS, 1920×1080) — 맵을 흐리게 깐 무대에 참가자들이 줄지어 서 있음
 function WatchLobby() {
   const st = useWolf();
   const joined = st.players.filter((p) => p.j);
+  const wolf = st.players.find((p) => p.id === st.wolf);
+  const sheep = joined.filter((p) => p.id !== st.wolf);
+  const r = st.phase === "end" ? st.result : null;
+  const looks = new Map(st.players.map((p) => [p.id, p.look]));
   return (
-    <div className={styles.watchLobby}>
-      {st.phase === "end" && st.result ? (
-        <ResultBox />
-      ) : (
-        <>
-          <strong>늑대와 양떼</strong>
+    <div className={styles.wl}>
+      <div className={styles.wlBg} style={{ backgroundImage: `url(${WOLF_HTTP}/maps/school.png)` }} aria-hidden="true" />
+      <header className={styles.wlHead}>
+        <div>
+          <span className={styles.heroTag}>시청자 참여 게임</span>
+          <h1 className={styles.wlTitle}>늑대와 양떼</h1>
+        </div>
+        <div className={styles.wlStatus}>
+          <span className={`${styles.liveDot} ${r ? styles.liveRed : ""}`} />
+          {r ? "판이 끝났어요" : "참가자 모집 중"}
+        </div>
+      </header>
+
+      {r ? (
+        <section className={styles.wlResult}>
+          <strong className={r.winner === "wolf" ? styles.wlWinWolf : styles.wlWinSheep}>{r.winner === "wolf" ? "늑대 승리" : "플레이어 승리"}</strong>
           <span>
-            참가자 <b className="num">{joined.length}</b>명 대기 중
+            살아남은 플레이어 <b className="num">{r.players.filter((p) => p.role === "sheep" && p.survived).length}</b> /{" "}
+            {r.players.filter((p) => p.role === "sheep").length}
           </span>
-          <p>{joined.map((p) => p.n).join(", ")}</p>
-        </>
+          <ul className={styles.wlRow}>
+            {r.players
+              .filter((p) => p.role === "sheep")
+              .sort((a, b) => Number(b.survived) - Number(a.survived) || b.tasks - a.tasks)
+              .map((p) => (
+                <li key={p.id} className={p.survived ? "" : styles.wlDown}>
+                  {looks.get(p.id) && <Sprite look={looks.get(p.id)!} scale={3} still={!p.survived} />}
+                  <span className={styles.wlName}>{p.name}</span>
+                  <small>
+                    {p.survived ? "생존" : "잡힘"} · 임무 {p.tasks}
+                  </small>
+                </li>
+              ))}
+          </ul>
+        </section>
+      ) : (
+        <section className={styles.wlStage}>
+          {wolf && (
+            <div className={styles.wlWolf}>
+              <Sprite look={wolf.look} scale={4.5} />
+              <span className={`${styles.wlName} ${styles.wlNameWolf}`}>{wolf.n}</span>
+              <small>늑대</small>
+            </div>
+          )}
+          <div className={styles.wlCrowd}>
+            {sheep.length === 0 ? (
+              <p className={styles.wlEmpty}>아직 참가한 플레이어가 없어요. 지금 들어와 주세요!</p>
+            ) : (
+              <ul className={styles.wlRow}>
+                {sheep.map((p) => (
+                  <li key={p.id}>
+                    <Sprite look={p.look} scale={3} />
+                    <span className={styles.wlName}>{p.n}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </section>
       )}
+
+      <footer className={styles.wlFoot}>
+        <div>
+          <small>참가 방법</small>
+          <strong>유진 팬보드 → 미니게임 → 늑대와 양떼 → 참가하기</strong>
+        </div>
+        <div className={styles.wlCount}>
+          <small>참가</small>
+          <b className="num">{joined.length}</b>
+          <small>명</small>
+        </div>
+      </footer>
     </div>
   );
 }

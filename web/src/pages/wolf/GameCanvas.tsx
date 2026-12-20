@@ -211,6 +211,10 @@ export function GameCanvas({ assets, onEvent }: Props) {
     let last = performance.now();
     const sentPos = { x: 0, y: 0, at: 0 };
     let nextBeatAt = 0;
+    let wasFrozen = false;
+    let shakeUntil = 0; // 사물함에서 튕겨 나올 때 화면 흔들림
+    let lockerAt = 0; // 내가 사물함에 들어간 시각(남은 초 표시)
+    const bursts: { x: number; y: number; at: number }[] = []; // 사물함 문이 열리는 먼지 효과
     let shownProg = 0;
 
     const setHintOnce = (h: Hint) => {
@@ -233,7 +237,20 @@ export function GameCanvas({ assets, onEvent }: Props) {
       pushInput();
       const st = wolfState();
       const rules = st.rules as Rules | null;
-      for (const e of live.events.splice(0)) onEventRef.current(e);
+      for (const e of live.events.splice(0)) {
+        if (e.e === "hide" && e.i === st.you) {
+          playSfx("locker-in", 0.9);
+          lockerAt = now;
+        } else if (e.e === "out") {
+          const l = assets.info.lockers[e.l];
+          if (l) bursts.push({ x: l.x + 0.5, y: l.y + 0.9, at: now });
+          if (e.i === st.you) {
+            playSfx(e.forced ? "locker-out" : "locker-in", e.forced ? 1 : 0.7);
+            if (e.forced) shakeUntil = now + 380;
+          }
+        }
+        onEventRef.current(e);
+      }
       const tickMs = 1000 / (rules?.tickHz ?? 15);
       const frame = interpolate(now, tickMs);
       const t = now / 1000;
@@ -263,10 +280,14 @@ export function GameCanvas({ assets, onEvent }: Props) {
           my /= len;
         }
         const movingIn = !frozen && (mx !== 0 || my !== 0);
-        if (!pred.init || frozen || !rules) {
+        // 사물함 안·풀려나기 전엔 서버 위치 그대로. 거기서 막 풀려난 순간에도 서버 위치로 바로 옮김
+        // (사물함 칸 안에 남아 있으면 벽에 끼어서 못 움직이고 천천히 밀려나 보였음)
+        if (!pred.init || frozen || wasFrozen || !rules) {
           pred.x = sx;
           pred.y = sy;
           pred.init = true;
+          sentPos.x = sx;
+          sentPos.y = sy;
         } else {
           if (movingIn) {
             const speed = wolf ? (rage ? rules.wolfRageSpeed : rules.wolfSpeed) : ghost ? rules.ghostSpeed : rules.sheepSpeed;
@@ -295,6 +316,7 @@ export function GameCanvas({ assets, onEvent }: Props) {
           sentPos.at = now;
           send({ t: "pos", x: Math.round(pred.x * 1000) / 1000, y: Math.round(pred.y * 1000) / 1000 });
         }
+        wasFrozen = frozen;
         me = {
           idx: meRow[0],
           x: pred.x,
@@ -306,7 +328,13 @@ export function GameCanvas({ assets, onEvent }: Props) {
         pos.set(me.idx, me);
       }
 
-      const watch = st.watch || !me;
+      // 방송용 관전 화면은 주인 캐릭터 시점으로(주인이 판에 없으면 맵 전체)
+      const mine = st.you != null;
+      if (!me && st.watch && st.followId) {
+        const fi = st.players.find((p) => p.id === st.followId && p.r)?.i;
+        if (fi != null) me = pos.get(fi);
+      }
+      const watch = !me;
       const iAmWolf = !!me && (me.flags & F.wolf) !== 0;
       const iAmGhost = !!me && (me.flags & F.ghost) !== 0;
       const byIdx = new Map(st.players.map((p) => [p.i, p]));
@@ -326,8 +354,9 @@ export function GameCanvas({ assets, onEvent }: Props) {
         cy = me!.y;
       }
       const s = zoom * dpr;
-      const ox = canvas.width / 2 - cx * TILE * s;
-      const oy = canvas.height / 2 - cy * TILE * s;
+      const shake = now < shakeUntil ? ((shakeUntil - now) / 380) * 7 * dpr : 0;
+      const ox = canvas.width / 2 - cx * TILE * s + (Math.random() - 0.5) * shake * 2;
+      const oy = canvas.height / 2 - cy * TILE * s + (Math.random() - 0.5) * shake * 2;
       const toScreen = (x: number, y: number) => [ox + x * TILE * s, oy + y * TILE * s] as const;
       g.imageSmoothingEnabled = false;
       g.setTransform(s, 0, 0, s, ox, oy);
@@ -460,6 +489,31 @@ export function GameCanvas({ assets, onEvent }: Props) {
         if (behind) draw((p.flags & F.ghost) !== 0 ? 0.25 : 0.5);
       }
 
+      // 사물함 문이 열릴 때 퍼지는 먼지
+      for (let i = bursts.length - 1; i >= 0; i--) {
+        const b = bursts[i];
+        const k = (now - b.at) / 450;
+        if (k >= 1) {
+          bursts.splice(i, 1);
+          continue;
+        }
+        g.save();
+        g.globalAlpha = 1 - k;
+        g.strokeStyle = "rgba(220,230,255,0.8)";
+        g.lineWidth = 2;
+        g.beginPath();
+        g.ellipse(b.x * TILE, b.y * TILE, 6 + 18 * k, 3 + 8 * k, 0, 0, Math.PI * 2);
+        g.stroke();
+        g.fillStyle = "rgba(200,205,220,0.7)";
+        for (let j = 0; j < 7; j++) {
+          const a = (j / 7) * Math.PI * 2 + 0.4;
+          g.beginPath();
+          g.arc(b.x * TILE + Math.cos(a) * (8 + 20 * k), b.y * TILE + Math.sin(a) * (4 + 9 * k) - 6 * k, 2.4 * (1 - k) + 0.6, 0, Math.PI * 2);
+          g.fill();
+        }
+        g.restore();
+      }
+
       // 어둠 — 내 주변만 밝음. 늑대는 풀려나기 전엔 앞이 안 보임
       g.setTransform(1, 0, 0, 1, 0, 0);
       dg.setTransform(1, 0, 0, 1, 0, 0);
@@ -484,7 +538,7 @@ export function GameCanvas({ assets, onEvent }: Props) {
       g.drawImage(dark, 0, 0);
 
       // 임무 표시 — 물건 위에 떠 있는 금색 느낌표. 어둠 위에 그려서 시야 밖에서도 흐릿하게 보임(길 찾기용)
-      if (!iAmWolf && !(watch && st.watch)) {
+      if (!iAmWolf && mine) {
         info.tasks.forEach((tk, i) => {
           const o = tk.obj;
           if (!o || done.has(i) || (myTaskNow && i === nearTask)) return;
@@ -563,10 +617,13 @@ export function GameCanvas({ assets, onEvent }: Props) {
       }
 
       // ── 겹쳐 그리는 안내 ──
-      const myTask = !!me && (me.flags & F.task) !== 0;
+      const myTask = mine && !!me && (me.flags & F.task) !== 0;
       const inLocker = !!meRow && (meRow[4] & F.locker) !== 0;
-      if (!me && !inLocker) setHintOnce(null);
-      else if (inLocker) setHintOnce({ kind: "inLocker", text: "사물함에 숨어 있어요" });
+      if (!mine || (!me && !inLocker)) setHintOnce(null);
+      else if (inLocker) {
+        const left = Math.max(0, Math.ceil((rules?.lockerMaxSec ?? 12) - (now - lockerAt) / 1000));
+        setHintOnce({ kind: "inLocker", text: lockerAt ? `사물함에 숨어 있어요 · ${left}초 뒤 밖으로 튕겨 나가요` : "사물함에 숨어 있어요" });
+      }
       else if (iAmWolf) setHintOnce(nearLocker >= 0 ? { kind: "open", text: "사물함 열어보기" } : null);
       else if (myTask) setHintOnce(null);
       else if (nearTask >= 0) setHintOnce({ kind: "task", text: info.tasks[nearTask].name });

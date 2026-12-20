@@ -2,7 +2,7 @@
 // 크기는 상점 알림음과 비슷하게 파일에서 맞춰 둠. 설정의 효과음 크기를 곱해서 냄.
 import { getSettings } from "./settings";
 
-const NAMES = ["skill-warn", "skill-ok", "skill-fail", "task-start", "task-done", "caught", "hunt", "heartbeat"] as const;
+const NAMES = ["skill-warn", "skill-ok", "skill-fail", "task-start", "task-done", "caught", "hunt", "heartbeat", "locker-in", "locker-out"] as const;
 export type SfxName = (typeof NAMES)[number];
 
 let ctx: AudioContext | null = null;
@@ -41,7 +41,14 @@ export function unlockSfx() {
   if (c && c.state === "suspended") c.resume().catch(() => undefined);
 }
 
+// 방송용 관전 화면은 소리를 안 냄(방송 PC의 게임 화면 소리와 겹치지 않게)
+let silent = false;
+export function setSfxSilent(on: boolean) {
+  silent = on;
+}
+
 export function playSfx(name: SfxName, volume = 1) {
+  if (silent) return;
   const st = getSettings();
   const v = volume * st.sfx * (name === "heartbeat" ? st.heartbeat : 1);
   if (v <= 0) return;

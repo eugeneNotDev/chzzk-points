@@ -62,6 +62,8 @@ export class Game {
   t = 0; // 판이 시작된 뒤 흐른 시간(초)
   timeLeft: number = RULES.gameSec;
   phaseUntil = 0;
+  ghostCut = 0; // 이번 판에 유령 임무로 줄어든 시간 합계
+  nextReveal = 0; // 마지막 1분 위치 공개 다음 시각
   wolfId: string | null = null; // 늑대로 정해진 사람(기본은 주인)
   result: Result | null = null;
   events: unknown[] = []; // 이번 틱에 일어난 일(잡힘, 임무 완료 등) — 상태와 같이 보내고 비움
@@ -199,12 +201,13 @@ export class Game {
     const p = this.players.get(id);
     if (!p || this.phase !== "play" || p.ghost) return;
     if (p.role === "sheep") {
-      if (p.locker >= 0) return this.leaveLocker(p);
+      if (p.locker >= 0) return this.leaveLocker(p, false);
       if (p.lockerUses >= RULES.lockerUses || this.t < p.lockerReadyAt) return;
       const li = this.nearLocker(p);
       if (li < 0 || this.lockerTaken(li)) return;
       p.locker = li;
       p.lockerSince = this.t;
+      this.events.push({ e: "hide", i: p.idx, l: li });
       p.lockerUses++;
       this.stopTask(p);
       const l = this.map.lockers[li];
@@ -216,14 +219,17 @@ export class Game {
       const hidden = [...this.players.values()].find((s) => s.locker === li);
       p.catchReadyAt = this.t + RULES.catchCooldownSec;
       if (hidden) {
-        this.leaveLocker(hidden);
+        this.leaveLocker(hidden, false);
         this.catchSheep(p, hidden);
       } else this.events.push({ e: "empty", l: li });
     }
   }
 
-  private leaveLocker(p: Player) {
-    const l = this.map.lockers[p.locker];
+  // forced: 오래 숨어 있어서 튕겨 나옴(화면이 쿵 소리·흔들림으로 보여줌)
+  private leaveLocker(p: Player, forced: boolean) {
+    const li = p.locker;
+    const l = this.map.lockers[li];
+    this.events.push({ e: "out", i: p.idx, l: li, forced });
     p.locker = -1;
     p.lockerReadyAt = this.t + RULES.lockerCooldownSec;
     // 사물함 앞 빈칸으로 나옴
@@ -288,6 +294,8 @@ export class Game {
     }
     this.t = 0;
     this.timeLeft = RULES.gameSec;
+    this.ghostCut = 0;
+    this.nextReveal = 0;
     this.result = null;
     this.phase = "release";
     this.phaseUntil = RULES.releaseSec;
@@ -319,12 +327,20 @@ export class Game {
     }
     if (this.phase === "play") this.timeLeft -= dt;
     const rage = this.phase === "play" && this.timeLeft <= RULES.rageSec;
+    // 마지막 1분: 몇 초마다 살아있는 플레이어 위치를 늑대에게 잠깐 보여줌(끝까지 숨기만 하는 걸 막음)
+    if (rage && this.t >= this.nextReveal) {
+      this.nextReveal = this.t + RULES.rageRevealEvery;
+      for (const s of this.players.values()) {
+        if (s.role === "sheep" && !s.ghost) s.pingUntil = Math.max(s.pingUntil, this.t + RULES.rageRevealSec);
+      }
+      this.events.push({ e: "reveal" });
+    }
 
     for (const p of this.players.values()) {
       if (!p.role) continue;
       if (p.locker >= 0) {
         p.want = null;
-        if (this.t - p.lockerSince >= RULES.lockerMaxSec) this.leaveLocker(p);
+        if (this.t - p.lockerSince >= RULES.lockerMaxSec) this.leaveLocker(p, true);
         continue;
       }
       if (p.role === "wolf" && this.phase === "release") {
@@ -380,11 +396,13 @@ export class Game {
   private doTask(p: Player, moving: boolean, dt: number) {
     if (p.taskIdx < 0) return;
     if (this.phase !== "play" || !p.acting || moving) return this.stopTask(p);
-    p.taskProg += dt / RULES.taskSec;
+    p.taskProg += dt / (RULES.taskSec * (p.ghost ? RULES.ghostTaskSlow : 1));
     if (p.taskProg >= 1) {
       p.doneTasks.add(p.taskIdx);
       p.taskCount++;
-      const cut = p.ghost ? RULES.ghostTaskCutSec : RULES.taskCutSec;
+      // 유령 임무는 조금만, 그리고 한 판 합계에 한도
+      const cut = p.ghost ? Math.max(0, Math.min(RULES.ghostTaskCutSec, RULES.ghostCutMaxSec - this.ghostCut)) : RULES.taskCutSec;
+      if (p.ghost) this.ghostCut += cut;
       this.timeLeft = Math.max(0, this.timeLeft - cut);
       this.events.push({ e: "task", i: p.idx, k: p.taskIdx, cut });
       p.taskIdx = -1;

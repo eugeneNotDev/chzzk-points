@@ -27,7 +27,7 @@ export type Result = {
 };
 export type Rules = {
   tickHz: number; gameSec: number; releaseSec: number; rageSec: number; taskSec: number; lockerUses: number; catchDist: number;
-  lockerMaxSec: number; taskCutSec: number;
+  lockerMaxSec: number; taskCutSec: number; ghostTaskCutSec: number; ghostCutMaxSec: number; rageRevealEvery: number;
   sheepSpeed: number; wolfSpeed: number; wolfRageSpeed: number; ghostSpeed: number; radius: number; taskDist: number; lockerDist: number;
 };
 // 상태 한 줄: [번호, x×100, y×100, 방향, 상태비트, 임무진행 0~100]
@@ -36,7 +36,8 @@ export const F = { moving: 1, ghost: 2, locker: 4, wolf: 8, ping: 16, task: 32 }
 export type Snap = { at: number; ph: Phase; tl: number; pu: number; p: Row[] };
 export type GameEvent =
   | { e: "start" } | { e: "hunt" } | { e: "catch"; i: number } | { e: "task"; i: number; k: number; cut: number }
-  | { e: "fail"; i: number } | { e: "empty"; l: number } | { e: "end"; winner: "sheep" | "wolf" };
+  | { e: "fail"; i: number } | { e: "empty"; l: number } | { e: "end"; winner: "sheep" | "wolf" }
+  | { e: "hide"; i: number; l: number } | { e: "out"; i: number; l: number; forced: boolean } | { e: "reveal" };
 
 export type MapInfo = {
   id: string; name: string; w: number; h: number; solid: string[];
@@ -62,11 +63,12 @@ type State = {
   done: number[]; // 내가 끝낸 임무 번호
   lockersLeft: number;
   watchKey: string | null; // 방송용 관전 주소 열쇠(주인에게만 옴)
+  followId: string | null; // 방송 화면이 따라갈 사람(주인)
 };
 
 const initial: State = {
   status: "idle", error: null, you: null, myId: null, admin: false, watch: false, phase: "lobby", wolf: null, players: [],
-  result: null, rules: null, done: [], lockersLeft: 0, watchKey: null,
+  result: null, rules: null, done: [], lockersLeft: 0, watchKey: null, followId: null,
 };
 
 let state: State = initial;
@@ -150,6 +152,7 @@ function onMessage(data: string) {
         admin: m.admin === true,
         rules: m.rules as Rules,
         watchKey: typeof m.watchKey === "string" ? m.watchKey : null,
+        followId: typeof m.follow === "string" ? m.follow : null,
       });
       // 저장해 둔 외형이 있으면 들어오자마자 서버에 알림
       if (m.you != null) send({ t: "look", look: savedLook() });

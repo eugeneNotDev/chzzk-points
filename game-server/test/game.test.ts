@@ -72,4 +72,24 @@ run(g2, RULES.releaseSec + 5); assert(g2.phase === "play", "늑대 없어도 판
   assert(o.x === 1.5, "벽 안쪽 위치는 무시");
   g3.input("OWNER", 0, 0);
 }
+// 사물함: 한 번 들어가면 횟수 1만 줄고, 오래 숨으면 튕겨 나오며 "out" 알림(forced)
+{
+  const g4 = new Game(map as MapData, "OWNER");
+  g4.join("OWNER", "유진"); g4.setJoined("OWNER", true); g4.start(true); run(g4, RULES.releaseSec + 0.2);
+  const o = g4.players.get("OWNER")!;
+  o.x = 8.5; o.y = 2.4; g4.locker("OWNER");
+  assert(o.locker === 0 && o.lockerUses === 1, "사물함 한 번 = 1회");
+  g4.events.splice(0); run(g4, RULES.lockerMaxSec + 0.2);
+  const out = g4.events.find((e) => (e as { e: string }).e === "out") as { forced?: boolean } | undefined;
+  assert(o.locker === -1 && o.lockerUses === 1 && out?.forced === true, "오래 숨으면 튕겨 나오고 횟수는 그대로");
+}
+// 유령 임무: 줄이는 시간 합계에 한도
+{
+  const g5 = new Game(map as MapData, "OWNER");
+  g5.join("OWNER", "유진"); g5.setJoined("OWNER", true); g5.join("z", "양"); g5.setJoined("z", true); g5.start(true); run(g5, RULES.releaseSec + 0.2);
+  const o = g5.players.get("OWNER")!;
+  o.ghost = true; g5.ghostCut = RULES.ghostCutMaxSec - 0.5;
+  o.x = 2.5; o.y = 3.2; const tl = g5.timeLeft; g5.act("OWNER", true); run(g5, RULES.taskSec * RULES.ghostTaskSlow + 0.5);
+  assert(o.taskCount === 1 && tl - g5.timeLeft < 0.5 + RULES.taskSec * RULES.ghostTaskSlow + 0.6, "유령 임무는 한도까지만 시간을 줄임");
+}
 console.log("모든 판정 테스트 통과");

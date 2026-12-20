@@ -86,4 +86,9 @@ save("hunt", mix((0, horn(110)), (0.55, horn(98))))
 # 심장 박동 한 번(두근) — 늑대가 가까우면 화면이 거리만큼 빠르게 반복해서 틈
 beat = lambda: tone(55, 0.25, ((1, 1), (2, 0.2)), a=0.004, d=0.09, curve=3)
 save("heartbeat", mix((0, beat()), (0.16, beat() * 0.7)))
+# 사물함 들어가기 — 철문이 닫히는 짧은 "탁"
+clank = lambda f: tone(f, 0.25, ((1, 1), (2.3, 0.5), (3.9, 0.3)), a=0.001, d=0.06, curve=4)
+save("locker-in", mix((0, noise(0.05) * env(int(SR * 0.05), 0.001, 0.015, 5) * 0.7), (0, clank(380)), (0.01, tone(95, 0.3, ((1, 1),), a=0.002, d=0.08) * 0.8)))
+# 사물함에서 튕겨 나오기 — 문이 확 열리며 "쿵"
+save("locker-out", mix((0, boom * 1.0), (0, noise(0.3, lp=0.3) * env(int(SR * 0.3), 0.001, 0.07, 5) * 0.9), (0.005, clank(310) * 0.9)))
 print("만듦:", sorted(os.listdir(OUT)))

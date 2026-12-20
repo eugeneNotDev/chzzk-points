@@ -1785,30 +1785,211 @@
   height: 100%;
   border-radius: 0;
 }
-.watchLobby {
+/* 방송용 대기·결과 화면 */
+.wl {
+  position: relative;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  height: 100%;
+  padding: 56px 80px 48px;
+  overflow: hidden;
+  isolation: isolate;
+}
+.wlBg {
+  position: absolute;
+  inset: -40px;
+  z-index: -1;
+  background-position: center;
+  background-size: cover;
+  image-rendering: pixelated;
+  filter: blur(5px) brightness(0.32) saturate(0.85);
+  animation: wlDrift 40s ease-in-out infinite alternate;
+}
+.wl::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    radial-gradient(ellipse 900px 420px at 50% 62%, rgba(255, 214, 140, 0.12), transparent 70%),
+    radial-gradient(ellipse 100% 80% at 50% 50%, transparent 40%, rgba(3, 4, 10, 0.85) 100%);
+}
+@keyframes wlDrift {
+  to {
+    transform: scale(1.06) translate(-20px, 10px);
+  }
+}
+.wlHead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+}
+.wlTitle {
+  margin: 12px 0 0;
+  font-family: var(--font-logo);
+  font-size: 96px;
+  font-weight: 400;
+  line-height: 1;
+  text-shadow: 0 6px 40px rgba(0, 0, 0, 0.7);
+}
+.wlStatus {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 24px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 99px;
+  background: rgba(10, 12, 22, 0.7);
+  font-size: 24px;
+  font-weight: 700;
+}
+.wlStatus .liveDot {
+  width: 12px;
+  height: 12px;
+}
+.wlStage {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 80px;
+  padding-bottom: 20px;
+}
+.wlWolf,
+.wlRow li {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+.wlWolf::before,
+.wlRow li::before {
+  content: "";
+  position: absolute;
+  bottom: 54px;
+  left: 50%;
+  width: 120%;
+  height: 26px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(255, 220, 150, 0.4), transparent);
+  transform: translateX(-50%);
+}
+.wlWolf::before {
+  bottom: 60px;
+  height: 40px;
+  background: radial-gradient(closest-side, rgba(255, 60, 80, 0.55), transparent);
+}
+.wlWolf .sprite,
+.wlRow .sprite {
+  position: relative;
+  filter: drop-shadow(0 8px 12px rgba(0, 0, 0, 0.6));
+}
+.wlWolf small {
+  color: #ff8a8a;
+  font-size: 20px;
+  font-weight: 800;
+}
+.wlName {
+  max-width: 200px;
+  overflow: hidden;
+  padding: 4px 14px;
+  border: 1.5px solid rgba(255, 255, 255, 0.8);
+  border-radius: 99px;
+  background: rgba(10, 12, 20, 0.8);
+  font-size: 20px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.wlNameWolf {
+  border-color: transparent;
+  background: rgba(214, 38, 58, 0.92);
+  font-size: 24px;
+}
+.wlCrowd {
+  flex: 1;
+  max-width: 1300px;
+}
+.wlRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 28px 36px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.wlRow small {
+  color: rgba(241, 244, 246, 0.65);
+  font-size: 16px;
+}
+.wlDown {
+  opacity: 0.45;
+  filter: grayscale(0.8);
+}
+.wlEmpty {
+  margin: 0 0 120px;
+  color: rgba(241, 244, 246, 0.65);
+  font-size: 30px;
+  text-align: center;
+}
+.wlResult {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  height: 100%;
-  padding: 40px;
-  text-align: center;
+  gap: 16px;
 }
-.watchLobby > strong {
+.wlResult > strong {
   font-family: var(--font-logo);
-  font-size: 48px;
+  font-size: 120px;
+  font-weight: 400;
+  line-height: 1;
+  animation: pop 0.5s var(--ease-spring);
 }
-.watchLobby > span {
-  font-size: 22px;
+.wlResult > span {
+  margin-bottom: 28px;
+  color: rgba(241, 244, 246, 0.75);
+  font-size: 28px;
 }
-.watchLobby p {
-  max-width: 900px;
-  color: rgba(241, 244, 246, 0.7);
+.wlWinWolf {
+  color: #ff6b74;
+  text-shadow: 0 0 60px rgba(255, 60, 80, 0.6);
+}
+.wlWinSheep {
+  color: #3dffc4;
+  text-shadow: 0 0 60px rgba(0, 229, 160, 0.5);
+}
+.wlFoot {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  padding: 22px 32px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 24px;
+  background: rgba(10, 12, 22, 0.75);
+  backdrop-filter: blur(8px);
+}
+.wlFoot small {
+  display: block;
+  color: rgba(241, 244, 246, 0.55);
   font-size: 18px;
+  font-weight: 600;
 }
-.watchLobby .result {
-  min-width: 520px;
+.wlFoot strong {
+  font-size: 30px;
+}
+.wlCount {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.wlCount b {
+  color: #3dffc4;
+  font-size: 64px;
+  font-weight: 800;
+  line-height: 1;
 }
 .watchErr {
   position: absolute;

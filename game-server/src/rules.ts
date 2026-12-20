@@ -16,7 +16,11 @@ export const RULES = {
   taskDist: 1.0, // 임무 지점에서 이 거리 안이어야 임무 가능
   taskSec: 14, // 임무 하나에 걸리는 시간(한 번 시작하면 저절로 진행, 그동안 스킬 체크가 계속 뜸)
   taskCutSec: 4, // 살아있는 네루가 임무 하나 끝내면 줄어드는 시간
-  ghostTaskCutSec: 2, // 유령이 끝내면 줄어드는 시간
+  ghostTaskCutSec: 1, // 유령이 끝내면 줄어드는 시간
+  ghostTaskSlow: 2, // 유령은 임무가 이 배수만큼 오래 걸림
+  ghostCutMaxSec: 40, // 한 판에 유령 임무로 줄일 수 있는 시간 합계(한 명만 숨고 유령들이 다 끝내버리는 걸 막음)
+  rageRevealEvery: 10, // 마지막 1분엔 이 초마다 살아있는 플레이어 위치가 늑대에게 잠깐 보임
+  rageRevealSec: 2,
   skillFailPingSec: 3, // 스킬 체크 실패 시 늑대에게 위치가 보이는 시간
   skillFailLoss: 0.15, // 실패하면(놓쳐도) 임무 진행도가 이만큼 깎임(전체 대비 비율)
   skillOkBonus: 0.03, // 성공하면 이만큼 더 진행

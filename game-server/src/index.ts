@@ -192,7 +192,8 @@ export class Room extends DurableObject<Env> {
     if (m.watch === true && typeof m.key === "string" && m.key.length > 0) {
       if (m.key !== (await this.watchKey())) return conn.ws.close(4003, "bad_key");
       conn.watch = true;
-      this.send(conn.ws, JSON.stringify({ t: "hello", you: null, id: null, admin: false, rules: RULES }));
+      // 방송 화면은 주인 캐릭터를 따라감(follow)
+      this.send(conn.ws, JSON.stringify({ t: "hello", you: null, id: null, admin: false, rules: RULES, follow: this.env.OWNER_ID }));
       this.send(conn.ws, JSON.stringify(this.game.roster()));
       return;
     }
@@ -236,7 +237,7 @@ export class Room extends DurableObject<Env> {
     }
     const me = conn.id ? this.game.players.get(conn.id) : null;
     const watchKey = conn.admin ? await this.watchKey() : undefined;
-    this.send(conn.ws, JSON.stringify({ t: "hello", you: me ? me.idx : null, id: conn.id, admin: conn.admin, rules: RULES, watchKey }));
+    this.send(conn.ws, JSON.stringify({ t: "hello", you: me ? me.idx : null, id: conn.id, admin: conn.admin, rules: RULES, watchKey, follow: this.env.OWNER_ID }));
     this.send(conn.ws, JSON.stringify(this.game.roster()));
     this.rosterDirty = true;
   }
