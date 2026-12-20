@@ -14,7 +14,7 @@ import { getAdminClient, type Admin } from "../_shared/db.ts";
 import { json } from "../_shared/http.ts";
 import { handleCors } from "../_shared/cors.ts";
 import { requireSession } from "../_shared/session.ts";
-import { nextChangeAt, notToday, todayGame } from "../_shared/rotation.ts";
+import { nextChangeAt, todayGame } from "../_shared/rotation.ts";
 
 const MIN_BET = 100;
 const MAX_BET = 10_000_000;
@@ -163,14 +163,9 @@ async function handlePost(admin: Admin, channelId: string, req: Request) {
   if (blockError) throw new Error(`users 조회 실패: ${blockError.message}`);
   const block = minigameBlock(blockRow?.minigame_blocked_until ?? null);
   if (block.blocked) return json({ error: "minigame_blocked", blockedUntil: block.until }, 403);
-  // 오늘의 미니게임이 아니면 발사 불가(내리기·지켜보기는 자정을 넘겨도 끝까지 됨)
-  const off = notToday("rocket", channelId);
-  if (off) return off;
-
-  const bet = typeof body.bet === "number" ? body.bet : Number.NaN;
-  if (!Number.isInteger(bet) || bet < MIN_BET || bet > MAX_BET) return json({ error: "invalid_bet" }, 400);
-  // 자동 내리기는 없앰(DB 함수는 auto 인자를 아직 받지만 항상 null로 보냄)
-  return await rpc(admin, "rocket_start", { p_channel_id: channelId, p_bet: bet, p_auto: null });
+  // 양 로켓은 종료돼서 오늘의 미니게임 순서(rotation.ts)에서 빠짐 — 새 발사는 항상 막음
+  // (이미 날던 판의 내리기·지켜보기는 위에서 그대로 처리됨)
+  return json({ error: "not_today", today: todayGame(), nextChangeAt: nextChangeAt() }, 403);
 }
 
 Deno.serve(async (req: Request) => {
