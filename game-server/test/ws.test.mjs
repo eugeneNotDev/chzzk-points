@@ -11,11 +11,11 @@ const owner = await open("owner"); const s1 = await open("s1"); const s2 = await
 await wait(500);
 if (!owner.msgs.find((m) => m.t === "hello" && m.admin)) fail("주인 hello"); console.log("ok - 로그인/인사");
 for (const c of [owner, s1, s2]) c.send({ t: "join", on: true });
-s1.send({ t: "look", look: { body: 1, hair: 3, outfit: 99 } });
+s1.send({ t: "look", look: { body: 1, hair: 3, outfit: 999, acc: 5 } });
 await wait(400);
 const roster = [...s2.msgs].reverse().find((m) => m.t === "roster");
 if (roster.players.filter((p) => p.j).length !== 3) fail("참가 3명"); console.log("ok - 참가 명단 공유");
-if (roster.players.find((p) => p.n === "s1").look.outfit !== 0) fail("범위 밖 외형 거름"); console.log("ok - 외형 검사");
+{ const lk = roster.players.find((p) => p.n === "s1").look; if (lk.outfit !== 0 || lk.acc !== 5 || lk.hair !== 3) fail("범위 밖 외형 거름"); } console.log("ok - 외형 검사");
 s1.send({ t: "admin", cmd: "start" }); await wait(300);
 if (s1.msgs.some((m) => m.t === "roster" && m.ph === "release")) fail("관리자 아닌데 시작됨"); console.log("ok - 시청자는 시작 못 함");
 owner.send({ t: "admin", cmd: "start" }); await wait(600);

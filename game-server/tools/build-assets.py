@@ -9,6 +9,7 @@
 필요: Python 3, Pillow (pip install pillow)
 """
 import json
+import re
 import os
 import sys
 
@@ -310,13 +311,20 @@ def build_task_objects():
 
 
 # ── 캐릭터 ────────────────────────────────────────────────────────────────
-# 서 있기(2번째 줄)·걷기(3번째 줄)만 잘라서 부위별로 세로로 쌓음. 한 묶음 = 24칸 × 2줄(32×64).
-# 목록 순서 = 외형 번호(서버 looks.ts의 LOOK_LIMITS와 개수가 같아야 함)
-BODIES = ["02", "03", "01", "04"]
-HAIRS = [("01", "01"), ("01", "03"), ("05", "02"), ("07", "04"), ("10", "01"), ("13", "05"),
-         ("15", "02"), ("17", "03"), ("21", "05"), ("21", "01"), ("26", "02"), ("28", "01")]
-OUTFITS = [("01", "01"), ("02", "01"), ("05", "03"), ("08", "01"), ("10", "02"), ("13", "04"),
-           ("16", "02"), ("19", "01"), ("24", "03"), ("31", "05")]
+# 캐릭터 생성기의 부위를 전부 씀: 몸(피부)·눈·옷·머리·액세서리(작가 설명서의 겹치는 순서 그대로).
+# 부위마다 한 개씩 따로 파일(assets/chars/<부위>/<번호>.png, 768×128 = [서 있기 24칸][걷기 24칸], 칸 32×64)로 —
+# 한 장에 다 쌓으면 너무 커서, 화면은 판에 나온 사람 것만 받아감.
+# 옷장 미리보기용으로 부위마다 "앞을 보고 서 있는 첫 칸"만 모은 작은 그림(<부위>-thumbs.png, 가로 20칸)도 만듦.
+# 목록 순서 = 외형 번호. 개수는 src/looks.json(서버 검사)과 assets/chars/index.json(화면)에 같이 적힘.
+THUMB_COLS = 20
+ACC_NAMES = {
+    "Ladybug": "무당벌레", "Bee": "꿀벌", "Backpack": "백팩", "Snapback": "스냅백", "Dino_Snapback": "공룡 스냅백",
+    "Policeman_Hat": "경찰 모자", "Bataclava": "복면", "Detective_Hat": "탐정 모자", "Zombie_Brain": "좀비 뇌",
+    "Bolt": "번개", "Beanie": "비니", "Mustache": "콧수염", "Beard": "턱수염", "Gloves": "장갑", "Glasses": "안경",
+    "Monocle": "외눈 안경", "Medical_Mask": "마스크", "Chef": "셰프 모자", "Party_Cone": "파티 고깔",
+}
+# 피부는 사람 피부색 넷을 앞에, 나머지(특이한 색)는 뒤에
+BODY_ORDER = ["02", "03", "01", "04", "05", "06", "07", "08", "09"]
 
 
 def strip(path):
@@ -324,20 +332,48 @@ def strip(path):
     return sheet.crop((0, 64, 24 * 32, 64 + 128))
 
 
+def part_items(part):
+    """부위별 (파일 경로, 모양 번호, 색 번호, 이름) 목록"""
+    d = {"body": "Bodies", "eyes": "Eyes", "outfit": "Outfits", "hair": "Hairstyles", "acc": "Accessories"}[part]
+    folder = os.path.join(CHARS, d, "32x32")
+    files = sorted(os.listdir(folder))
+    items = []
+    if part == "body":
+        for n in BODY_ORDER:
+            items.append((os.path.join(folder, f"Body_32x32_{n}.png"), int(n), 1, None))
+        return items
+    for f in files:
+        m = re.match(r"^(?:Eyes|Outfit|Hairstyle|Accessory)_(?:(\d+)_)?(?:([A-Za-z_]+?)_)?32x32_(\d+)\.png$", f)
+        assert m, f"이름 모양이 다름: {f}"
+        style = int(m.group(1)) if m.group(1) else int(m.group(3))
+        variant = int(m.group(3)) if m.group(1) else 1
+        name = ACC_NAMES.get(m.group(2)) if part == "acc" else None
+        items.append((os.path.join(folder, f), style, variant, name))
+    items.sort(key=lambda t: (t[1], t[2]))
+    return items
+
+
 def build_chars():
-    os.makedirs(os.path.join(OUT_ASSETS, "chars"), exist_ok=True)
-    eyes = img(os.path.join(CHARS, "Eyes", "32x32", "Eyes_32x32_01.png")).crop((0, 64, 24 * 32, 192))
-    out = Image.new("RGBA", (768, 128 * len(BODIES)))
-    for i, b in enumerate(BODIES):
-        s = strip(os.path.join(CHARS, "Bodies", "32x32", f"Body_32x32_{b}.png"))
-        s.alpha_composite(eyes)
-        out.paste(s, (0, i * 128))
-    out.save(os.path.join(OUT_ASSETS, "chars", "body.png"))
-    for name, folder, prefix, items in [("hair", "Hairstyles", "Hairstyle", HAIRS), ("outfit", "Outfits", "Outfit", OUTFITS)]:
-        out = Image.new("RGBA", (768, 128 * len(items)))
-        for i, (n, v) in enumerate(items):
-            out.paste(strip(os.path.join(CHARS, folder, "32x32", f"{prefix}_{n}_32x32_{v}.png")), (0, i * 128))
-        out.save(os.path.join(OUT_ASSETS, "chars", f"{name}.png"))
+    index = {}
+    counts = {}
+    for part in ("body", "eyes", "outfit", "hair", "acc"):
+        out_dir = os.path.join(OUT_ASSETS, "chars", part)
+        os.makedirs(out_dir, exist_ok=True)
+        items = part_items(part)
+        rows = (len(items) + THUMB_COLS - 1) // THUMB_COLS
+        thumbs = Image.new("RGBA", (THUMB_COLS * 32, rows * 64))
+        for i, (path, style, variant, name) in enumerate(items):
+            s = strip(path)
+            s.save(os.path.join(out_dir, f"{i}.png"))
+            thumbs.paste(s.crop((18 * 32, 0, 19 * 32, 64)), ((i % THUMB_COLS) * 32, (i // THUMB_COLS) * 64))
+        thumbs.save(os.path.join(OUT_ASSETS, "chars", f"{part}-thumbs.png"))
+        index[part] = [{"s": st, "v": v, **({"n": n} if n else {})} for _, st, v, n in items]
+        counts[part] = len(items)
+    with open(os.path.join(OUT_ASSETS, "chars", "index.json"), "w", encoding="utf-8") as f:
+        json.dump({"cols": THUMB_COLS, "parts": index}, f, ensure_ascii=False)
+    with open(os.path.join(ROOT, "src", "looks.json"), "w", encoding="utf-8") as f:
+        json.dump(counts, f)
+    return counts
 
 
 def main():
@@ -367,8 +403,8 @@ def main():
     for path in (OUT_MAP_JSON, os.path.join(OUT_ASSETS, "maps", "school.json")):
         with open(path, "w", encoding="utf-8") as f:
             json.dump(data, f, ensure_ascii=False)
-    build_chars()
-    print(f"맵 {W}×{H}, 임무 {len(TASKS)}개, 사물함 {len(LOCKERS)}개, 외형 몸{len(BODIES)}·머리{len(HAIRS)}·옷{len(OUTFITS)}")
+    counts = build_chars()
+    print(f"맵 {W}×{H}, 임무 {len(TASKS)}개, 사물함 {len(LOCKERS)}개, 외형 {counts}")
 
 
 if __name__ == "__main__":

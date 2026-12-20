@@ -9,18 +9,18 @@ import {
   connect,
   disconnect,
   ERROR_TEXT,
-  LOOK_LIMITS,
   live,
   saveLook,
   savedLook,
   send,
   useWolf,
   WOLF_HTTP,
+  DEFAULT_LOOK,
   type GameEvent,
   type Look,
 } from "../../lib/wolf";
 import { GameCanvas } from "./GameCanvas";
-import { characterSheet, loadAssets, type Assets } from "./sprites";
+import { loadAssets, partUrl, PARTS, thumbUrl, type Assets, type Part } from "./sprites";
 import { playSfx, unlockSfx } from "./sfx";
 import { ACTIONS, DEFAULT_SETTINGS, getSettings, keyLabel, setSettings, useSettings, type Action } from "./settings";
 import styles from "./Wolf.module.css";
@@ -99,7 +99,7 @@ function Lobby({ assets }: { assets: Assets | null }) {
         <div className={styles.heroMain}>
           <span className={styles.heroTag}>시청자 참여 게임</span>
           <h2 className={styles.heroTitle}>늑대와 양떼</h2>
-          <p className={styles.heroDesc}>밤의 학교에 늑대가 풀렸어요. 임무를 끝내 시간을 줄이고, 끝까지 살아남으세요.</p>
+          <p className={styles.heroDesc}>늑대가 숨어들었어요. 임무를 끝내 남은 시간을 줄이고, 끝까지 살아남으세요.</p>
           <div className={styles.heroStatus}>
             <span className={`${styles.liveDot} ${running ? styles.liveRed : ""}`} />
             {running ? "판 진행 중" : st.phase === "end" ? "판이 끝났어요" : "참가자 모집 중"}
@@ -150,7 +150,7 @@ function Lobby({ assets }: { assets: Assets | null }) {
                 const wolf = st.wolf === p.id;
                 return (
                   <li key={p.id} className={`${styles.tile} ${p.j ? "" : styles.tileIdle} ${wolf ? styles.tileWolf : ""}`}>
-                    {assets && <Sprite assets={assets} look={p.look} scale={2} />}
+                    <Sprite look={p.look} scale={2} />
                     <span className={styles.tileName}>{p.n}</span>
                     <span className={`${styles.tileRole} ${wolf ? styles.roleWolf : p.j ? styles.roleSheep : ""}`}>
                       {wolf ? "늑대" : p.j ? "네루" : "구경"}
@@ -261,13 +261,17 @@ function AdminBar() {
 
 function HowTo() {
   const k = useSettings().keys;
+  const rules = useWolf().rules;
+  const hideSec = rules?.lockerMaxSec ?? 12;
+  const hideUses = rules?.lockerUses ?? 3;
+  const cut = rules?.taskCutSec ?? 4;
   return (
     <section className={`card ${styles.howto}`}>
       <div className={styles.cardHead}>
         <h3>하는 법</h3>
       </div>
       <div className={styles.role}>
-        <h4 className={styles.roleSheepTitle}>네루</h4>
+        <h4 className={styles.roleSheepTitle}>플레이어</h4>
         <ul className={styles.keys2}>
           <li>
             <kbd>{keyLabel(k.act)}</kbd> 빛나는 물건 앞에서 임무 시작
@@ -276,15 +280,18 @@ function HowTo() {
             <kbd>{keyLabel(k.skill)}</kbd> 원이 뜨면 바늘이 금색 칸에 올 때
           </li>
           <li>
-            <kbd>{keyLabel(k.locker)}</kbd> 복도 사물함에 숨기(3번)
+            <kbd>{keyLabel(k.locker)}</kbd> 사물함에 숨기 · 나오기
           </li>
         </ul>
+        <p className={styles.roleNote}>
+          사물함은 한 판에 {hideUses}번까지, 한 번에 {hideSec}초까지 숨을 수 있어요. 넘으면 저절로 밖으로 나와요.
+        </p>
       </div>
       <div className={styles.role}>
         <h4 className={styles.roleWolfTitle}>늑대</h4>
         <ul className={styles.keys2}>
           <li>
-            <kbd>{keyLabel(k.act)}</kbd> 가까운 네루 잡기
+            <kbd>{keyLabel(k.act)}</kbd> 가까운 플레이어 잡기
           </li>
           <li>
             <kbd>{keyLabel(k.locker)}</kbd> 사물함 열어보기
@@ -292,7 +299,8 @@ function HowTo() {
         </ul>
       </div>
       <p className={styles.howtoFoot}>
-        전부 잡으면 늑대 승리, 시간이 다 가면 네루 승리. 임무 하나에 4초씩 줄어들고, 마지막 1분엔 늑대가 빨라져요.
+        모두 잡으면 늑대 승리, 시간이 다 가면 플레이어 승리. 임무 하나를 끝낼 때마다 남은 시간이 {cut}초씩 줄고, 마지막 1분엔
+        늑대가 빨라져요. 잡힌 플레이어는 유령이 되어 남은 임무를 도울 수 있어요.
       </p>
     </section>
   );
@@ -305,7 +313,7 @@ function MyLook({ assets, isWolf }: { assets: Assets; isWolf: boolean }) {
   return (
     <div className={styles.myLook}>
       <div className={styles.stagePad}>
-        <Sprite assets={assets} look={look} scale={3.5} />
+        <Sprite look={look} scale={3.5} />
         <span className={`${styles.myTag} ${isWolf ? styles.myTagWolf : ""}`}>{isWolf ? "늑대" : "나"}</span>
       </div>
       <button type="button" className={styles.closetBtn} onClick={() => setOpen(true)}>
@@ -326,13 +334,17 @@ function MyLook({ assets, isWolf }: { assets: Assets; isWolf: boolean }) {
   );
 }
 
-// 옷장 — 왼쪽에 지금 모습(방향을 돌려볼 수 있음), 오른쪽에 머리·옷·피부별로 가진 것을 전부 펼쳐 놓고 눌러서 바로 입음.
-// 지금은 전부 기본 제공. 나중에 포인트로 사는 외형이 생기면 owned에 없는 건 잠금 표시로 보여주면 됨.
-const CLOSET_TABS: { key: keyof Look; label: string }[] = [
+// 옷장 — 왼쪽에 지금 모습(방향을 돌려볼 수 있음), 오른쪽에 부위별 탭.
+// 머리·옷·액세서리는 "모양"을 고르고 아래 "색"에서 같은 모양의 다른 색을 고름. 피부·눈은 한 번에 펼쳐 놓음.
+// 지금은 캐릭터 생성기 전부가 기본 제공. 나중에 포인트로 사는 외형이 생기면 안 가진 칸에 잠금 표시만 붙이면 됨.
+const CLOSET_TABS: { key: Part; label: string }[] = [
   { key: "hair", label: "머리" },
   { key: "outfit", label: "옷" },
+  { key: "acc", label: "액세서리" },
   { key: "body", label: "피부" },
+  { key: "eyes", label: "눈" },
 ];
+const STYLED: Part[] = ["hair", "outfit", "acc"];
 const DIR_LABEL = ["오른쪽", "뒤", "왼쪽", "앞"];
 function Closet({
   assets,
@@ -347,10 +359,26 @@ function Closet({
   onClose: () => void;
   onPick: (l: Look) => void;
 }) {
-  const [tab, setTab] = useState<keyof Look>("hair");
+  const [tab, setTab] = useState<Part>("hair");
   const [dir, setDir] = useState(3);
   const [walk, setWalk] = useState(false);
-  const count = LOOK_LIMITS[tab];
+  const items = assets.chars.parts[tab];
+  const cur = look[tab];
+  const pick = (i: number) => onPick({ ...look, [tab]: i });
+
+  // 모양별로 묶기: 모양 번호 → 그 모양의 항목 번호들(색 순서)
+  const styles_ = useMemo(() => {
+    const m = new Map<number, number[]>();
+    items.forEach((it, i) => m.set(it.s, [...(m.get(it.s) ?? []), i]));
+    return [...m.entries()];
+  }, [items]);
+  const curStyle = cur >= 0 ? items[cur]?.s : undefined;
+  const curVariant = cur >= 0 ? items[cur]?.v : 1;
+  const colors = styles_.find(([st]) => st === curStyle)?.[1] ?? [];
+  // 모양 칸에는 지금 고른 색 번호와 같은 색(없으면 첫 색)으로 보여줌
+  const styleRep = (idxs: number[]) => idxs.find((i) => items[i].v === curVariant) ?? idxs[0];
+  const styled = STYLED.includes(tab);
+
   return (
     <Modal
       open={open}
@@ -359,15 +387,20 @@ function Closet({
       title="옷장"
       subtitle="눌러서 바로 갈아입어요. 게임 안에서도 이 모습으로 나와요."
       actions={
-        <button type="button" className="btn btn-primary" onClick={onClose}>
-          다 골랐어요
-        </button>
+        <>
+          <button type="button" className="btn btn-ghost" onClick={() => onPick(DEFAULT_LOOK)}>
+            처음 모습으로
+          </button>
+          <button type="button" className="btn btn-primary" onClick={onClose}>
+            다 골랐어요
+          </button>
+        </>
       }
     >
       <div className={styles.closet}>
         <div className={styles.closetPreview}>
           <div className={styles.closetStage}>
-            <Sprite assets={assets} look={look} scale={4} dir={dir} walk={walk} />
+            <Sprite look={look} scale={4} dir={dir} walk={walk} />
           </div>
           <div className={styles.closetTurn}>
             <button type="button" className="btn btn-ghost btn-sm" onClick={() => setDir((d) => (d + 1) % 4)} aria-label="돌리기">
@@ -391,64 +424,99 @@ function Closet({
                 onClick={() => setTab(t.key)}
               >
                 {t.label}
-                <small className="num">{LOOK_LIMITS[t.key]}</small>
               </button>
             ))}
           </div>
-          <ul className={`${styles.closetGrid} ${tab === "hair" ? styles.closetGridHead : ""}`}>
-            {Array.from({ length: count }, (_, i) => {
-              const next = { ...look, [tab]: i };
-              const on = look[tab] === i;
-              return (
-                <li key={i}>
+
+          {styled && colors.length > 1 && (
+            <div className={styles.colorRow}>
+              <span>색</span>
+              <ul>
+                {colors.map((i) => (
+                  <li key={i}>
+                    <button
+                      type="button"
+                      className={`${styles.colorChip} ${cur === i ? styles.colorChipOn : ""}`}
+                      aria-pressed={cur === i}
+                      aria-label={`색 ${items[i].v}`}
+                      onClick={() => pick(i)}
+                    >
+                      <Thumb assets={assets} look={{ ...look, [tab]: i }} focus={tab} scale={1.25} />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          <div className={styles.closetScroll}>
+            <ul className={`${styles.closetGrid} ${tab === "hair" || tab === "eyes" || tab === "acc" ? styles.closetGridHead : ""}`}>
+              {tab === "acc" && (
+                <li>
                   <button
                     type="button"
-                    className={`${styles.closetItem} ${on ? styles.closetItemOn : ""}`}
-                    aria-pressed={on}
-                    aria-label={`${CLOSET_TABS.find((t) => t.key === tab)!.label} ${i + 1}`}
-                    onClick={() => onPick(next)}
+                    className={`${styles.closetItem} ${styles.closetNone} ${cur < 0 ? styles.closetItemOn : ""}`}
+                    aria-pressed={cur < 0}
+                    onClick={() => pick(-1)}
                   >
-                    <Sprite assets={assets} look={next} scale={2} still />
-                    {on && <span className={styles.closetCheck}>입는 중</span>}
+                    없음
                   </button>
                 </li>
-              );
-            })}
-          </ul>
+              )}
+              {(styled ? styles_.map(([st, idxs]) => ({ key: st, i: styleRep(idxs), on: st === curStyle, n: idxs.length })) : items.map((_, i) => ({ key: i, i, on: cur === i, n: 1 }))).map(
+                (it) => (
+                  <li key={it.key}>
+                    <button
+                      type="button"
+                      className={`${styles.closetItem} ${it.on ? styles.closetItemOn : ""}`}
+                      aria-pressed={it.on}
+                      aria-label={`${CLOSET_TABS.find((t) => t.key === tab)!.label} ${items[it.i].n ?? it.key}`}
+                      onClick={() => pick(it.i)}
+                    >
+                      <Thumb assets={assets} look={{ ...look, [tab]: it.i }} focus={tab} scale={2} />
+                      {items[it.i].n && <span className={styles.itemName}>{items[it.i].n}</span>}
+                      {it.n > 1 && <span className={styles.itemColors}>{it.n}색</span>}
+                    </button>
+                  </li>
+                ),
+              )}
+            </ul>
+          </div>
         </div>
       </div>
     </Modal>
   );
 }
 
-// 캐릭터 그림 — 합친 캐릭터 묶음에서 "아래를 보고 서 있기" 6칸을 CSS로 돌려서 숨 쉬듯 움직임
-const sheetUrls = new Map<string, string>();
-function sheetUrl(assets: Assets, look: Look) {
-  const key = `${look.body}-${look.hair}-${look.outfit}`;
-  let u = sheetUrls.get(key);
-  if (!u) {
-    u = characterSheet(assets, look).toDataURL();
-    sheetUrls.set(key, u);
-  }
-  return u;
+// 옷장 칸 그림 — 부위마다 "앞을 보고 선 첫 칸"만 모은 작은 그림을 겹쳐서 보여줌(파일 다섯 장으로 모든 칸을 그림)
+function Thumb({ assets, look, scale, focus }: { assets: Assets; look: Look; scale: number; focus: Part }) {
+  const cols = assets.chars.cols;
+  const layers = PARTS.filter((p) => !(p === "acc" && look.acc < 0)).reverse(); // 위에 올 것부터(CSS 배경 순서)
+  const pos = (p: Part) => {
+    const i = look[p];
+    return `${-(i % cols) * 32 * scale}px ${-(Math.floor(i / cols) * 64 + 14) * scale}px`;
+  };
+  const size = (p: Part) => `${cols * 32 * scale}px ${Math.ceil(assets.chars.parts[p].length / cols) * 64 * scale}px`;
+  return (
+    <span
+      className={styles.thumb}
+      data-focus={focus}
+      aria-hidden="true"
+      style={{
+        width: 32 * scale,
+        height: 50 * scale,
+        backgroundImage: layers.map((p) => `url(${thumbUrl(p)})`).join(","),
+        backgroundPosition: layers.map(pos).join(","),
+        backgroundSize: layers.map(size).join(","),
+      }}
+    />
+  );
 }
-// dir: 0 오른쪽 · 1 뒤 · 2 왼쪽 · 3 앞, walk: 걷기 줄, still: 움직이지 않음(옷장 칸처럼 많이 늘어놓을 때)
-function Sprite({
-  assets,
-  look,
-  scale,
-  dir = 3,
-  walk = false,
-  still = false,
-}: {
-  assets: Assets;
-  look: Look;
-  scale: number;
-  dir?: number;
-  walk?: boolean;
-  still?: boolean;
-}) {
-  const url = useMemo(() => sheetUrl(assets, look), [assets, look]);
+
+// 캐릭터 그림 — 부위 그림 다섯 장을 CSS 배경으로 겹치고, 6칸을 돌려서 숨 쉬듯(걷기면 걷듯) 움직임.
+// dir: 0 오른쪽 · 1 뒤 · 2 왼쪽 · 3 앞, still: 움직이지 않음
+function Sprite({ look, scale, dir = 3, walk = false, still = false }: { look: Look; scale: number; dir?: number; walk?: boolean; still?: boolean }) {
+  const layers = PARTS.filter((p) => !(p === "acc" && look.acc < 0)).reverse();
   return (
     <span
       className={`${styles.sprite} ${still ? styles.spriteStill : ""}`}
@@ -457,7 +525,7 @@ function Sprite({
         {
           width: 32 * scale,
           height: 50 * scale,
-          backgroundImage: `url(${url})`,
+          backgroundImage: layers.map((p) => `url(${partUrl(p, look[p])})`).join(","),
           backgroundSize: `${768 * scale}px ${128 * scale}px`,
           "--from": `${-dir * 6 * 32 * scale}px`,
           "--to": `${-(dir * 6 + 6) * 32 * scale}px`,

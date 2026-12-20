@@ -413,6 +413,87 @@
   font-weight: 800;
   white-space: nowrap;
 }
+.closetScroll {
+  max-height: min(52vh, 520px);
+  margin-right: -8px;
+  padding: 3px 8px 3px 3px;
+  overflow-y: auto;
+}
+.thumb {
+  display: inline-block;
+  flex: none;
+  background-repeat: no-repeat;
+  image-rendering: pixelated;
+}
+.closetNone {
+  place-items: center;
+  min-height: 84px;
+  color: var(--c-text-3);
+  font-size: 13px;
+  font-weight: 700;
+}
+.itemName,
+.itemColors {
+  position: absolute;
+  bottom: 4px;
+  max-width: calc(100% - 8px);
+  overflow: hidden;
+  padding: 1px 6px;
+  border-radius: 99px;
+  background: rgba(8, 10, 18, 0.75);
+  color: var(--c-text-2);
+  font-size: 10px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.itemName {
+  left: 4px;
+}
+.itemColors {
+  right: 4px;
+}
+.itemName + .itemColors {
+  display: none;
+}
+.colorRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px;
+  border-radius: var(--r-md);
+  background: var(--c-surface-2);
+}
+.colorRow > span {
+  color: var(--c-text-3);
+  font-size: 12px;
+  font-weight: 700;
+}
+.colorRow ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.colorChip {
+  display: grid;
+  place-items: start center;
+  width: 44px;
+  height: 44px;
+  overflow: hidden;
+  padding: 2px 0 0;
+  border: 1.5px solid var(--c-border);
+  border-radius: 10px;
+  background: var(--c-surface);
+  cursor: pointer;
+}
+.colorChipOn {
+  border-color: var(--c-accent);
+  box-shadow: 0 0 0 2px var(--c-accent-soft);
+}
+
 /* 머리 칸은 얼굴 쪽만 크게 보이게 아래를 잘라냄 */
 .closetGridHead .closetItem {
   height: 84px;
@@ -604,6 +685,15 @@
   background: var(--c-surface-2);
   color: var(--c-text);
   font: 700 11px var(--font-sans);
+}
+.roleNote {
+  margin: 8px 0 0;
+  padding: 8px 10px;
+  border-radius: var(--r-sm);
+  background: var(--c-surface-2);
+  color: var(--c-text-3);
+  font-size: 12px;
+  line-height: 1.5;
 }
 .howtoFoot {
   margin: 0;

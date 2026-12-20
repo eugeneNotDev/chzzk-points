@@ -1,2 +1,6 @@
-// 무료로 고를 수 있는 외형 개수(그림 묶음 순서와 같아야 함 — tools/build-assets.py가 같은 목록으로 그림을 만듦)
-export const LOOK_LIMITS = { body: 4, hair: 12, outfit: 10 } as const;
+// 외형 개수 — tools/build-assets.py가 구매한 캐릭터 생성기에서 뽑아 적어 둔 값(src/looks.json).
+// 액세서리(acc)는 -1이면 없음.
+import counts from "./looks.json";
+
+export const LOOK_LIMITS = counts as { body: number; eyes: number; outfit: number; hair: number; acc: number };
+export type LookPart = keyof typeof LOOK_LIMITS;

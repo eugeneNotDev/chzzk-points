@@ -14,9 +14,9 @@ export const WOLF_HTTP: string = import.meta.env.VITE_WOLF_HTTP || "https://wolf
 const DEV_NAME = import.meta.env.VITE_WOLF_DEV === "1" ? new URLSearchParams(location.search).get("dev") : null;
 const WOLF_WS = WOLF_HTTP.replace(/^http/, "ws") + "/ws";
 
-// 무료 외형 개수 — game-server/src/looks.ts의 LOOK_LIMITS, tools/build-assets.py 목록과 같아야 함
-export const LOOK_LIMITS = { body: 4, hair: 12, outfit: 10 } as const;
-export type Look = { body: number; hair: number; outfit: number };
+// 외형 — 캐릭터 생성기 부위 번호(개수는 게임 서버의 chars/index.json). acc는 -1이면 액세서리 없음
+export type Look = { body: number; eyes: number; outfit: number; hair: number; acc: number };
+export const DEFAULT_LOOK: Look = { body: 0, eyes: 0, outfit: 0, hair: 0, acc: -1 };
 const LOOK_KEY = "chzzk_points_wolf_look";
 
 export type Phase = "lobby" | "release" | "play" | "end";
@@ -27,6 +27,7 @@ export type Result = {
 };
 export type Rules = {
   tickHz: number; gameSec: number; releaseSec: number; rageSec: number; taskSec: number; lockerUses: number; catchDist: number;
+  lockerMaxSec: number; taskCutSec: number;
   sheepSpeed: number; wolfSpeed: number; wolfRageSpeed: number; ghostSpeed: number; radius: number; taskDist: number; lockerDist: number;
 };
 // 상태 한 줄: [번호, x×100, y×100, 방향, 상태비트, 임무진행 0~100]
@@ -195,17 +196,15 @@ export function wolfState() {
 export function savedLook(): Look {
   try {
     const v = JSON.parse(localStorage.getItem(LOOK_KEY) || "null");
-    if (v && [v.body, v.hair, v.outfit].every((n) => Number.isInteger(n))) {
-      return {
-        body: Math.abs(v.body) % LOOK_LIMITS.body,
-        hair: Math.abs(v.hair) % LOOK_LIMITS.hair,
-        outfit: Math.abs(v.outfit) % LOOK_LIMITS.outfit,
-      };
+    if (v && typeof v === "object") {
+      const n = (x: unknown, d: number) => (Number.isInteger(x) ? (x as number) : d);
+      // 범위 밖이면 서버가 기본값으로 바꿔 줌
+      return { body: n(v.body, 0), eyes: n(v.eyes, 0), outfit: n(v.outfit, 0), hair: n(v.hair, 0), acc: n(v.acc, -1) };
     }
   } catch {
     /* 기본값 */
   }
-  return { body: 0, hair: 0, outfit: 0 };
+  return DEFAULT_LOOK;
 }
 export function saveLook(look: Look) {
   try {

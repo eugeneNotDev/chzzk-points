@@ -32,3 +32,4 @@ game-server/node_modules/
 game-server/.dev.vars
 game-server/.wrangler/
 game-server/assets/
+game-server/chars.zip

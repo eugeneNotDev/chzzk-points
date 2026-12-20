@@ -153,11 +153,11 @@ export class Room extends DurableObject<Env> {
         break;
       case "look": {
         const look = m.look as Record<string, unknown> | undefined;
-        const pick = (k: keyof typeof LOOK_LIMITS) => {
+        const pick = (k: keyof typeof LOOK_LIMITS, none = 0) => {
           const v = Number(look?.[k]);
-          return Number.isInteger(v) && v >= 0 && v < LOOK_LIMITS[k] ? v : 0;
+          return Number.isInteger(v) && v >= (k === "acc" ? -1 : 0) && v < LOOK_LIMITS[k] ? v : none;
         };
-        this.game.setLook(id, { body: pick("body"), hair: pick("hair"), outfit: pick("outfit") });
+        this.game.setLook(id, { body: pick("body"), eyes: pick("eyes"), outfit: pick("outfit"), hair: pick("hair"), acc: pick("acc", -1) });
         this.rosterDirty = true;
         break;
       }

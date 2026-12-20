@@ -427,7 +427,8 @@ export function GameCanvas({ assets, onEvent }: Props) {
         if (ghost && !(watch || iAmGhost)) continue;
         const rp = byIdx.get(p.idx);
         if (!rp) continue;
-        const sheet = characterSheet(assets, rp.look);
+        const sheet = characterSheet(rp.look);
+        if (!sheet) continue; // 외형 그림을 받는 중
         const fr = frameRect(p.dir, (p.flags & F.moving) !== 0, t + p.idx * 0.13);
         const drawChar = (alpha: number) => {
           g.globalAlpha = alpha;

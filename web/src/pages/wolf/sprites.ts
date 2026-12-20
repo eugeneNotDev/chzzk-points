@@ -17,14 +17,18 @@ function loadImage(src: string) {
   });
 }
 
+// 캐릭터 부위 — 그리는 순서(작가 설명서: 몸 → 눈 → 옷 → 머리 → 액세서리)
+export const PARTS = ["body", "eyes", "outfit", "hair", "acc"] as const;
+export type Part = (typeof PARTS)[number];
+// 부위별 목록: s 모양 번호, v 색 번호, n 이름(액세서리만)
+export type CharIndex = { cols: number; parts: Record<Part, { s: number; v: number; n?: string }[]> };
+
 export type Assets = {
   map: HTMLImageElement;
-  objects: HTMLImageElement; // 임무 물건만 따로 모은 그림(빛 테두리용)
+  objects: HTMLImageElement; // 임무 물건·사물함만 따로 모은 그림(빛 테두리용)
   front: HTMLImageElement; // 캐릭터 앞에 그려질 벽 앞면·가구만 모은 투명 그림
   info: MapInfo;
-  body: HTMLImageElement;
-  hair: HTMLImageElement;
-  outfit: HTMLImageElement;
+  chars: CharIndex;
 };
 
 let cache: Promise<Assets> | null = null;
@@ -34,34 +38,63 @@ export function loadAssets(mapId = "school"): Promise<Assets> {
       loadImage(`${WOLF_HTTP}/maps/${mapId}.png`),
       loadImage(`${WOLF_HTTP}/maps/${mapId}-objects.png`),
       loadImage(`${WOLF_HTTP}/maps/${mapId}-front.png`),
-      fetch(`${WOLF_HTTP}/maps/${mapId}.json`).then((r) => {
-        if (!r.ok) throw new Error("맵 정보를 못 불러왔어요");
-        return r.json() as Promise<MapInfo>;
-      }),
-      loadImage(`${WOLF_HTTP}/chars/body.png`),
-      loadImage(`${WOLF_HTTP}/chars/hair.png`),
-      loadImage(`${WOLF_HTTP}/chars/outfit.png`),
-    ]).then(([map, objects, front, info, body, hair, outfit]) => ({ map, objects, front, info, body, hair, outfit }));
+      fetchJson<MapInfo>(`${WOLF_HTTP}/maps/${mapId}.json`),
+      fetchJson<CharIndex>(`${WOLF_HTTP}/chars/index.json`),
+    ]).then(([map, objects, front, info, chars]) => ({ map, objects, front, info, chars }));
     cache.catch(() => {
       cache = null;
     });
   }
   return cache;
 }
+async function fetchJson<T>(url: string) {
+  const r = await fetch(url);
+  if (!r.ok) throw new Error("게임 정보를 못 불러왔어요");
+  return (await r.json()) as T;
+}
 
-// 외형마다 몸·옷·머리를 한 번 합쳐 둔 그림(768×128) — 매 프레임 세 겹을 따로 그리지 않게
+// 부위 그림 하나(768×128) / 옷장용 모아 놓은 작은 그림
+export const partUrl = (part: Part, i: number) => `${WOLF_HTTP}/chars/${part}/${i}.png`;
+export const thumbUrl = (part: Part) => `${WOLF_HTTP}/chars/${part}-thumbs.png`;
+
+// 판에 나온 사람 것만 그때그때 받음
+const parts = new Map<string, HTMLImageElement | "loading" | "error">();
+function partImage(part: Part, i: number) {
+  const key = `${part}/${i}`;
+  const got = parts.get(key);
+  if (got && got !== "loading" && got !== "error") return got;
+  if (!got) {
+    parts.set(key, "loading");
+    loadImage(partUrl(part, i)).then(
+      (img) => parts.set(key, img),
+      () => parts.set(key, "error"),
+    );
+  }
+  return got === "error" ? "error" : null;
+}
+
+// 외형마다 다섯 부위를 한 번 합쳐 둔 그림(768×128) — 매 프레임 여러 겹을 따로 그리지 않게.
+// 아직 받는 중인 부위가 있으면 null(다음 프레임에 다시 물어봄)
 const composed = new Map<string, HTMLCanvasElement>();
-export function characterSheet(a: Assets, look: Look) {
-  const key = `${look.body}-${look.hair}-${look.outfit}`;
-  let c = composed.get(key);
-  if (c) return c;
-  c = document.createElement("canvas");
+export function characterSheet(look: Look): HTMLCanvasElement | null {
+  const key = `${look.body}-${look.eyes}-${look.outfit}-${look.hair}-${look.acc}`;
+  const c0 = composed.get(key);
+  if (c0) return c0;
+  const imgs: HTMLImageElement[] = [];
+  let waiting = false;
+  for (const p of PARTS) {
+    if (p === "acc" && look.acc < 0) continue;
+    const img = partImage(p, look[p]);
+    if (img === "error") continue; // 없는 부위는 빼고 그림
+    if (!img) waiting = true;
+    else imgs.push(img);
+  }
+  if (waiting) return null;
+  const c = document.createElement("canvas");
   c.width = 768;
   c.height = 128;
   const g = c.getContext("2d")!;
-  g.drawImage(a.body, 0, look.body * 128, 768, 128, 0, 0, 768, 128);
-  g.drawImage(a.outfit, 0, look.outfit * 128, 768, 128, 0, 0, 768, 128);
-  g.drawImage(a.hair, 0, look.hair * 128, 768, 128, 0, 0, 768, 128);
+  for (const img of imgs) g.drawImage(img, 0, 0);
   composed.set(key, c);
   return c;
 }

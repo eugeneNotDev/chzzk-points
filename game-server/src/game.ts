@@ -14,7 +14,7 @@ export type MapData = {
   lockers: { x: number; y: number }[];
 };
 
-export type Look = { body: number; hair: number; outfit: number };
+export type Look = { body: number; eyes: number; outfit: number; hair: number; acc: number }; // acc -1 = 없음
 export type Phase = "lobby" | "release" | "play" | "end";
 
 export type Player = {
@@ -85,7 +85,7 @@ export class Game {
       return p;
     }
     p = {
-      idx: this.nextIdx++, id, name, look: { body: 0, hair: 0, outfit: 0 }, joined: false, role: null,
+      idx: this.nextIdx++, id, name, look: { body: 0, eyes: 0, outfit: 0, hair: 0, acc: -1 }, joined: false, role: null,
       x: 0, y: 0, dir: 3, dx: 0, dy: 0, ghost: false, locker: -1, lockerSince: 0, lockerUses: 0, lockerReadyAt: 0,
       acting: false, taskIdx: -1, taskProg: 0, partial: new Map(), doneTasks: new Set(), want: null, wantAt: -99, budget: 0, taskCount: 0, caughtAt: null, catchReadyAt: 0,
       pingUntil: 0, connected: true,
