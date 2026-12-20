@@ -436,12 +436,12 @@ function Closet({
                     <button
                       type="button"
                       className={`${styles.colorChip} ${cur === i ? styles.colorChipOn : ""}`}
+                      style={{ background: items[i].c }}
                       aria-pressed={cur === i}
                       aria-label={`색 ${items[i].v}`}
+                      title={`색 ${items[i].v}`}
                       onClick={() => pick(i)}
-                    >
-                      <Thumb assets={assets} look={{ ...look, [tab]: i }} focus={tab} scale={1.25} />
-                    </button>
+                    />
                   </li>
                 ))}
               </ul>
@@ -462,7 +462,10 @@ function Closet({
                   </button>
                 </li>
               )}
-              {(styled ? styles_.map(([st, idxs]) => ({ key: st, i: styleRep(idxs), on: st === curStyle, n: idxs.length })) : items.map((_, i) => ({ key: i, i, on: cur === i, n: 1 }))).map(
+              {(styled
+                ? styles_.map(([st, idxs]) => ({ key: st, i: styleRep(idxs), on: st === curStyle, colors: idxs.map((k) => items[k].c) }))
+                : items.map((_, i) => ({ key: i, i, on: cur === i, colors: [] as string[] }))
+              ).map(
                 (it) => (
                   <li key={it.key}>
                     <button
@@ -472,9 +475,17 @@ function Closet({
                       aria-label={`${CLOSET_TABS.find((t) => t.key === tab)!.label} ${items[it.i].n ?? it.key}`}
                       onClick={() => pick(it.i)}
                     >
-                      <Thumb assets={assets} look={{ ...look, [tab]: it.i }} focus={tab} scale={2} />
+                      <span className={styles.closetPic}>
+                        <Thumb assets={assets} look={{ ...look, [tab]: it.i }} focus={tab} scale={2} />
+                      </span>
                       {items[it.i].n && <span className={styles.itemName}>{items[it.i].n}</span>}
-                      {it.n > 1 && <span className={styles.itemColors}>{it.n}색</span>}
+                      {it.colors.length > 1 && (
+                        <span className={styles.itemColors} aria-hidden="true">
+                          {it.colors.map((c, k) => (
+                            <i key={k} style={{ background: c }} />
+                          ))}
+                        </span>
+                      )}
                     </button>
                   </li>
                 ),

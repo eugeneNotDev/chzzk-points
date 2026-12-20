@@ -20,8 +20,8 @@ function loadImage(src: string) {
 // 캐릭터 부위 — 그리는 순서(작가 설명서: 몸 → 눈 → 옷 → 머리 → 액세서리)
 export const PARTS = ["body", "eyes", "outfit", "hair", "acc"] as const;
 export type Part = (typeof PARTS)[number];
-// 부위별 목록: s 모양 번호, v 색 번호, n 이름(액세서리만)
-export type CharIndex = { cols: number; parts: Record<Part, { s: number; v: number; n?: string }[]> };
+// 부위별 목록: s 모양 번호, v 색 번호, c 대표색(옷장 색 칸), n 이름(액세서리만)
+export type CharIndex = { cols: number; parts: Record<Part, { s: number; v: number; c: string; n?: string }[]> };
 
 export type Assets = {
   map: HTMLImageElement;

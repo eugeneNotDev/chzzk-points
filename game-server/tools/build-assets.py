@@ -361,6 +361,38 @@ def part_items(part):
     return items
 
 
+def _front(strip_img):
+    return list(strip_img.crop((18 * 32, 0, 19 * 32, 64)).get_flattened_data())
+
+
+def _mode(pixels):
+    counts = {}
+    for r, g, b, a in pixels:
+        if a < 200:
+            continue
+        key = (r // 8 * 8, g // 8 * 8, b // 8 * 8)
+        counts[key] = counts.get(key, 0) + 1
+    if not counts:
+        return "#888888"
+    r, g, b = max(counts, key=counts.get)
+    return f"#{r:02x}{g:02x}{b:02x}"
+
+
+def style_colors(strips):
+    """옷장 색 칸에 쓸 대표색 — 같은 모양의 색 버전끼리 서로 다른 픽셀(= 색이 바뀌는 부분)에서 가장 많이 쓰인 색.
+    색 버전이 하나뿐이면 테두리 같은 어두운 색을 빼고 가장 많이 쓰인 색."""
+    fronts = [_front(st) for st in strips]
+    if len(fronts) > 1:
+        diff = [i for i in range(len(fronts[0])) if len({f[i] for f in fronts}) > 1 and all(f[i][3] >= 200 for f in fronts)]
+        if diff:
+            return [_mode([f[i] for i in diff]) for f in fronts]
+    out = []
+    for f in fronts:
+        bright = [px for px in f if (px[0] * 299 + px[1] * 587 + px[2] * 114) / 1000 >= 75]
+        out.append(_mode(bright or f))
+    return out
+
+
 def build_chars():
     index = {}
     counts = {}
@@ -375,7 +407,12 @@ def build_chars():
             s.save(os.path.join(out_dir, f"{i}.png"))
             thumbs.paste(s.crop((18 * 32, 0, 19 * 32, 64)), ((i % THUMB_COLS) * 32, (i // THUMB_COLS) * 64))
         thumbs.save(os.path.join(OUT_ASSETS, "chars", f"{part}-thumbs.png"))
-        index[part] = [{"s": st, "v": v, **({"n": n} if n else {})} for _, st, v, n in items]
+        colors = {}
+        for st in sorted({t[1] for t in items}):
+            group = [i for i, t in enumerate(items) if t[1] == st]
+            for i, c in zip(group, style_colors([strip(items[i][0]) for i in group])):
+                colors[i] = c
+        index[part] = [{"s": st, "v": v, "c": colors[i], **({"n": n} if n else {})} for i, (_, st, v, n) in enumerate(items)]
         counts[part] = len(items)
     with open(os.path.join(OUT_ASSETS, "chars", "index.json"), "w", encoding="utf-8") as f:
         json.dump({"cols": THUMB_COLS, "parts": index}, f, ensure_ascii=False)
