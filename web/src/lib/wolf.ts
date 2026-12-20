@@ -27,6 +27,7 @@ export type Result = {
 };
 export type Rules = {
   tickHz: number; gameSec: number; releaseSec: number; rageSec: number; taskSec: number; lockerUses: number; catchDist: number;
+  sheepSpeed: number; wolfSpeed: number; wolfRageSpeed: number; ghostSpeed: number; radius: number; taskDist: number; lockerDist: number;
 };
 // 상태 한 줄: [번호, x×100, y×100, 방향, 상태비트, 임무진행 0~100]
 export type Row = [number, number, number, number, number, number];

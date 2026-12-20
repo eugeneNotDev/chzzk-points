@@ -1,7 +1,10 @@
 // 늑대와 양떼 — 게임 화면(캔버스). 서버가 보낸 위치를 이어 그리고, 키보드·터치 입력을 서버로 보냄.
-// 그리는 순서: 맵 → 임무 지점 빛 → 캐릭터(아래쪽이 앞) → 어둠(내 주변만 밝음) → 이름표·경고 표시 → 스킬 체크.
+// 내 캐릭터는 키를 누르는 즉시 화면에서 먼저 움직이고(예측), 서버 위치와 조금씩 맞춤 — 서버 왕복을 기다리면
+// 누르고 0.1~0.2초 뒤에야 움직여서 답답함. 판정(잡기·임무)은 여전히 서버가 함.
+// 그리는 순서: 맵 → 임무 지점 빛 → 캐릭터(아래쪽이 앞) → 어둠(내 주변만 밝음) → 이름표·경고 표시.
+// 임무 안내·진행 막대·스킬 체크는 캔버스 위에 겹친 HTML(TaskOverlay).
 import { useEffect, useRef, useState, type PointerEvent as RPointerEvent } from "react";
-import { F, live, send, wolfState, type GameEvent, type Row, type Snap } from "../../lib/wolf";
+import { F, live, send, wolfState, type GameEvent, type MapInfo, type Row, type Rules, type Snap } from "../../lib/wolf";
 import { characterSheet, frameRect, FRAME_H, FRAME_W, TILE, type Assets } from "./sprites";
 import styles from "./Wolf.module.css";
 
@@ -10,14 +13,17 @@ type Props = { assets: Assets; onEvent: (e: GameEvent) => void };
 // 시야 반지름(칸)
 const VIEW = { sheep: 5.5, ghost: 9, wolf: 4.6 };
 const DANGER_RANGE = 7; // 늑대가 이 거리 안이면 화면 가장자리가 붉어짐
+const TOUCH = typeof matchMedia !== "undefined" && matchMedia("(pointer: coarse)").matches;
+const SKILL_MS = 1150; // 바늘이 한 바퀴 도는 시간
+const SKILL_ZONE = 46; // 성공 구간 크기(도)
 
 type Pos = { idx: number; x: number; y: number; dir: number; flags: number; prog: number };
 
-// 서버 틱 사이를 이어서 그림(조금 늦게 = 받은 두 상태 사이)
+// 다른 사람은 받은 상태 두 개 사이를 이어 그림(살짝 늦게 그려야 끊김 없이 이어짐)
 function interpolate(now: number, tickMs: number): { snap: Snap; pos: Map<number, Pos> } | null {
   const s = live.snaps;
   if (s.length === 0) return null;
-  const rt = now - tickMs * 1.6;
+  const rt = now - tickMs * 1.25;
   let a = s[0];
   let b = s[0];
   for (let i = 0; i < s.length - 1; i++) {
@@ -39,8 +45,28 @@ function interpolate(now: number, tickMs: number): { snap: Snap; pos: Map<number
     const y = (jump ? r[2] : p0[2] + (r[2] - p0[2]) * k) / 100;
     pos.set(r[0], { idx: r[0], x, y, dir: r[3], flags: r[4], prog: r[5] });
   }
-  return { snap: b, pos };
+  return { snap: s[s.length - 1], pos };
 }
+
+// 서버와 같은 벽 판정(game-server/src/game.ts move)
+function makeMover(info: MapInfo) {
+  const solid = (x: number, y: number) => x < 0 || y < 0 || x >= info.w || y >= info.h || info.solid[y][x] === "#";
+  return (p: { x: number; y: number }, mx: number, my: number, r: number, ghost: boolean) => {
+    if (ghost) {
+      p.x = Math.min(info.w - 0.5, Math.max(0.5, p.x + mx));
+      p.y = Math.min(info.h - 0.5, Math.max(0.5, p.y + my));
+      return;
+    }
+    const blocked = (x: number, y: number) =>
+      solid(Math.floor(x - r), Math.floor(y - r)) || solid(Math.floor(x + r), Math.floor(y - r)) ||
+      solid(Math.floor(x - r), Math.floor(y + r)) || solid(Math.floor(x + r), Math.floor(y + r));
+    if (!blocked(p.x + mx, p.y)) p.x += mx;
+    if (!blocked(p.x, p.y + my)) p.y += my;
+  };
+}
+
+type Hint = { kind: "task" | "locker" | "inLocker" | "open"; text: string } | null;
+type SkillResult = "ok" | "fail" | null;
 
 export function GameCanvas({ assets, onEvent }: Props) {
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -49,68 +75,25 @@ export function GameCanvas({ assets, onEvent }: Props) {
   onEventRef.current = onEvent;
   const keys = useRef(new Set<string>());
   const touchVec = useRef<{ x: number; y: number } | null>(null);
-  const lastSent = useRef({ x: 0, y: 0 });
+  const inputVec = useRef({ x: 0, y: 0 }); // 지금 서버에 알린 방향(내 예측 이동에도 씀)
   const acting = useRef(false);
-  // 스킬 체크: 시작 시각, 성공 구간(도), 다음 체크 예정 시각
+  // 스킬 체크: 시작 시각, 성공 구간 시작 각도
   const skill = useRef<{ start: number; zone: number } | null>(null);
   const nextSkillAt = useRef(0);
-  const [skillOpen, setSkillOpen] = useState(false);
+
+  // 겹쳐 그리는 HTML — 바뀔 때만 React 상태를 바꿈(매 프레임 다시 그리지 않게)
+  const [hint, setHint] = useState<Hint>(null);
+  const hintKey = useRef("");
+  const [taskName, setTaskName] = useState<string | null>(null);
+  const [skillOn, setSkillOn] = useState<{ zone: number } | null>(null);
+  const [skillResult, setSkillResult] = useState<SkillResult>(null);
+  const resultTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const barRef = useRef<HTMLDivElement>(null);
+  const pctRef = useRef<HTMLSpanElement>(null);
+  const needleRef = useRef<SVGGElement>(null);
 
   // ── 입력 ─────────────────────────────────────────────
-  useEffect(() => {
-    const MOVE = new Set(["KeyW", "KeyA", "KeyS", "KeyD", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"]);
-    const down = (e: KeyboardEvent) => {
-      if ((e.target as HTMLElement)?.closest("input, textarea, select")) return;
-      if (MOVE.has(e.code)) {
-        keys.current.add(e.code);
-        e.preventDefault();
-      } else if (e.code === "KeyE" && !e.repeat) setAct(true);
-      else if ((e.code === "KeyQ" || e.code === "KeyF") && !e.repeat) send({ t: "locker" });
-      else if (e.code === "Space") {
-        e.preventDefault();
-        if (!e.repeat) pressSkill();
-      }
-    };
-    const up = (e: KeyboardEvent) => {
-      keys.current.delete(e.code);
-      if (e.code === "KeyE") setAct(false);
-    };
-    const blur = () => {
-      keys.current.clear();
-      setAct(false);
-    };
-    window.addEventListener("keydown", down);
-    window.addEventListener("keyup", up);
-    window.addEventListener("blur", blur);
-    return () => {
-      window.removeEventListener("keydown", down);
-      window.removeEventListener("keyup", up);
-      window.removeEventListener("blur", blur);
-    };
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
-
-  function setAct(on: boolean) {
-    if (acting.current === on) return;
-    acting.current = on;
-    send({ t: "act", on });
-  }
-
-  function pressSkill() {
-    const s = skill.current;
-    if (!s) return;
-    const ang = ((performance.now() - s.start) / SKILL_MS) * 360;
-    const ok = ang >= s.zone && ang <= s.zone + SKILL_ZONE;
-    finishSkill(ok);
-  }
-  function finishSkill(ok: boolean) {
-    skill.current = null;
-    setSkillOpen(false);
-    send({ t: "skill", ok });
-    nextSkillAt.current = performance.now() + 1200 + Math.random() * 1600;
-    if (!ok) onEventRef.current({ e: "fail", i: wolfState().you ?? -1 });
-  }
-
-  // 방향 입력을 모아서 바뀌었을 때만 서버에 보냄
+  // 방향 입력을 모아서 바뀌었을 때 바로 서버에 보냄(키를 누른 그 순간)
   function pushInput() {
     let x = 0;
     let y = 0;
@@ -123,11 +106,71 @@ export function GameCanvas({ assets, onEvent }: Props) {
     // 조이스틱 미세 떨림으로 너무 자주 안 보내게 0.25 단위로 맞춤
     x = Math.round(x * 4) / 4;
     y = Math.round(y * 4) / 4;
-    if (x !== lastSent.current.x || y !== lastSent.current.y) {
-      lastSent.current = { x, y };
+    if (x !== inputVec.current.x || y !== inputVec.current.y) {
+      inputVec.current = { x, y };
       send({ t: "in", x, y });
     }
   }
+
+  function setAct(on: boolean) {
+    if (acting.current === on) return;
+    acting.current = on;
+    send({ t: "act", on });
+  }
+
+  function flashResult(r: SkillResult) {
+    setSkillResult(r);
+    if (resultTimer.current) clearTimeout(resultTimer.current);
+    resultTimer.current = setTimeout(() => setSkillResult(null), 700);
+  }
+  function finishSkill(ok: boolean) {
+    skill.current = null;
+    setSkillOn(null);
+    send({ t: "skill", ok });
+    flashResult(ok ? "ok" : "fail");
+    nextSkillAt.current = performance.now() + 1300 + Math.random() * 1500;
+  }
+  function pressSkill() {
+    const s = skill.current;
+    if (!s) return;
+    const ang = (((performance.now() - s.start) / SKILL_MS) * 360) % 360;
+    finishSkill(ang >= s.zone && ang <= s.zone + SKILL_ZONE);
+  }
+
+  useEffect(() => {
+    const MOVE = new Set(["KeyW", "KeyA", "KeyS", "KeyD", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"]);
+    const down = (e: KeyboardEvent) => {
+      if ((e.target as HTMLElement)?.closest("input, textarea, select")) return;
+      if (MOVE.has(e.code)) {
+        keys.current.add(e.code);
+        e.preventDefault();
+        pushInput();
+      } else if (e.code === "KeyE" && !e.repeat) setAct(true);
+      else if ((e.code === "KeyQ" || e.code === "KeyF") && !e.repeat) send({ t: "locker" });
+      else if (e.code === "Space") {
+        e.preventDefault();
+        if (!e.repeat) pressSkill();
+      }
+    };
+    const up = (e: KeyboardEvent) => {
+      keys.current.delete(e.code);
+      if (MOVE.has(e.code)) pushInput();
+      if (e.code === "KeyE") setAct(false);
+    };
+    const blur = () => {
+      keys.current.clear();
+      pushInput();
+      setAct(false);
+    };
+    window.addEventListener("keydown", down);
+    window.addEventListener("keyup", up);
+    window.addEventListener("blur", blur);
+    return () => {
+      window.removeEventListener("keydown", down);
+      window.removeEventListener("keyup", up);
+      window.removeEventListener("blur", blur);
+    };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── 그리기 ───────────────────────────────────────────
   useEffect(() => {
@@ -153,12 +196,33 @@ export function GameCanvas({ assets, onEvent }: Props) {
     ro.observe(wrap);
 
     const info = assets.info;
+    const move = makeMover(info);
+    const pred = { x: 0, y: 0, dir: 3, init: false };
+    let last = performance.now();
+    let shownProg = 0;
+
+    const setHintOnce = (h: Hint) => {
+      const key = h ? h.kind + h.text : "";
+      if (key === hintKey.current) return;
+      hintKey.current = key;
+      setHint(h);
+    };
+    let shownTask: string | null = null;
+    const setTaskOnce = (name: string | null) => {
+      if (name === shownTask) return;
+      shownTask = name;
+      setTaskName(name);
+    };
+
     const draw = (now: number) => {
       raf = requestAnimationFrame(draw);
+      const dt = Math.min(0.05, (now - last) / 1000);
+      last = now;
       pushInput();
       const st = wolfState();
+      const rules = st.rules as Rules | null;
       for (const e of live.events.splice(0)) onEventRef.current(e);
-      const tickMs = 1000 / (st.rules?.tickHz ?? 15);
+      const tickMs = 1000 / (rules?.tickHz ?? 15);
       const frame = interpolate(now, tickMs);
       const t = now / 1000;
       g.setTransform(1, 0, 0, 1, 0, 0);
@@ -166,12 +230,64 @@ export function GameCanvas({ assets, onEvent }: Props) {
       g.fillRect(0, 0, canvas.width, canvas.height);
       if (!frame) return;
       const { snap, pos } = frame;
-      const me = st.you != null ? pos.get(st.you) : undefined;
+      const rage = snap.ph === "play" && snap.tl <= (rules?.rageSec ?? 60);
+
+      // 내 캐릭터 — 서버가 보낸 최신 위치를 기준으로, 화면에선 입력대로 먼저 움직임
+      const meRow = st.you != null ? snap.p.find((r) => r[0] === st.you) : undefined;
+      let me: Pos | undefined;
+      if (meRow) {
+        const sx = meRow[1] / 100;
+        const sy = meRow[2] / 100;
+        const flags = meRow[4];
+        const wolf = (flags & F.wolf) !== 0;
+        const ghost = (flags & F.ghost) !== 0;
+        const frozen = (flags & F.locker) !== 0 || (wolf && snap.ph === "release");
+        const iv = inputVec.current;
+        let mx = iv.x;
+        let my = iv.y;
+        const len = Math.hypot(mx, my);
+        if (len > 1) {
+          mx /= len;
+          my /= len;
+        }
+        const movingIn = !frozen && (mx !== 0 || my !== 0);
+        if (!pred.init || frozen || !rules) {
+          pred.x = sx;
+          pred.y = sy;
+          pred.init = true;
+        } else {
+          if (movingIn) {
+            const speed = wolf ? (rage ? rules.wolfRageSpeed : rules.wolfSpeed) : ghost ? rules.ghostSpeed : rules.sheepSpeed;
+            move(pred, mx * speed * dt, my * speed * dt, rules.radius, ghost);
+            pred.dir = Math.abs(mx) >= Math.abs(my) ? (mx > 0 ? 0 : 2) : my < 0 ? 1 : 3;
+          }
+          // 서버 위치와 차이 맞추기 — 많이 어긋나면 바로, 멈춰 있으면 부드럽게, 움직이는 중엔 크게 어긋날 때만
+          const err = Math.hypot(sx - pred.x, sy - pred.y);
+          if (err > 2.2) {
+            pred.x = sx;
+            pred.y = sy;
+          } else {
+            const k = movingIn ? (err > 0.8 ? dt * 3 : 0) : Math.min(1, dt * 10);
+            pred.x += (sx - pred.x) * k;
+            pred.y += (sy - pred.y) * k;
+          }
+        }
+        me = {
+          idx: meRow[0],
+          x: pred.x,
+          y: pred.y,
+          dir: movingIn ? pred.dir : meRow[3],
+          flags: movingIn ? flags | F.moving : flags & ~F.moving,
+          prog: meRow[5],
+        };
+        pos.set(me.idx, me);
+      }
+
       const watch = st.watch || !me;
       const iAmWolf = !!me && (me.flags & F.wolf) !== 0;
       const iAmGhost = !!me && (me.flags & F.ghost) !== 0;
-      const rage = snap.ph === "play" && snap.tl <= (st.rules?.rageSec ?? 60);
       const byIdx = new Map(st.players.map((p) => [p.i, p]));
+      const done = new Set(st.done);
 
       // 카메라 — 내 캐릭터 중심. 관전이면 맵 전체가 보이게
       let zoom: number;
@@ -194,31 +310,60 @@ export function GameCanvas({ assets, onEvent }: Props) {
       g.setTransform(s, 0, 0, s, ox, oy);
       g.drawImage(assets.map, 0, 0);
 
-      // 임무 지점 — 아직 안 끝낸 곳이 은은하게 빛남(네루·유령·관전)
+      // 가까운 임무·사물함
+      let nearTask = -1;
+      let nearLocker = -1;
+      if (me && rules && snap.ph === "play") {
+        let bd = rules.taskDist;
+        info.tasks.forEach((tk, i) => {
+          if (done.has(i)) return;
+          const d = Math.hypot(tk.x + 0.5 - me!.x, tk.y + 0.5 - me!.y);
+          if (d <= bd) {
+            bd = d;
+            nearTask = i;
+          }
+        });
+        let bl = rules.lockerDist;
+        info.lockers.forEach((l, i) => {
+          const d = Math.hypot(l.x + 0.5 - me!.x, l.y + 0.5 - me!.y);
+          if (d <= bl) {
+            bl = d;
+            nearLocker = i;
+          }
+        });
+      }
+
+      // 임무 지점 — 바닥에 번지는 빛 + 위에 떠 있는 마름모 표시(네루·유령·관전)
       if (!iAmWolf) {
-        const done = new Set(st.done);
         info.tasks.forEach((tk, i) => {
           if (!watch && done.has(i)) return;
           const px = (tk.x + 0.5) * TILE;
           const py = (tk.y + 0.5) * TILE;
-          const pulse = 0.55 + 0.25 * Math.sin(t * 3 + i);
-          const grd = g.createRadialGradient(px, py, 2, px, py, TILE * 0.9);
-          grd.addColorStop(0, `rgba(255,214,120,${0.55 * pulse})`);
-          grd.addColorStop(1, "rgba(255,214,120,0)");
+          const near = i === nearTask;
+          const pulse = 0.5 + 0.5 * Math.sin(t * 2.4 + i * 1.7);
+          const R = TILE * (near ? 1.25 : 0.95);
+          const grd = g.createRadialGradient(px, py + 4, 1, px, py + 4, R);
+          grd.addColorStop(0, `rgba(255,206,110,${near ? 0.5 : 0.22 + 0.12 * pulse})`);
+          grd.addColorStop(1, "rgba(255,206,110,0)");
           g.fillStyle = grd;
-          g.fillRect(px - TILE, py - TILE, TILE * 2, TILE * 2);
-          // 네 귀퉁이 표시
-          g.strokeStyle = `rgba(255,226,160,${0.5 + 0.4 * pulse})`;
-          g.lineWidth = 1.5;
-          const r = TILE * 0.42;
-          const l = TILE * 0.16;
-          for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
-            g.beginPath();
-            g.moveTo(px + sx * r, py + sy * (r - l));
-            g.lineTo(px + sx * r, py + sy * r);
-            g.lineTo(px + sx * (r - l), py + sy * r);
-            g.stroke();
-          }
+          g.beginPath();
+          g.ellipse(px, py + 4, R, R * 0.6, 0, 0, Math.PI * 2);
+          g.fill();
+          // 위에 떠 있는 마름모
+          const my = py - TILE * 0.95 + Math.sin(t * 2.2 + i) * 2.2;
+          const d = near ? 5.5 : 4.5;
+          g.save();
+          g.shadowColor = "rgba(255,214,130,0.9)";
+          g.shadowBlur = near ? 10 : 6;
+          g.fillStyle = near ? "#fff1c9" : `rgba(255,222,150,${0.75 + 0.25 * pulse})`;
+          g.beginPath();
+          g.moveTo(px, my - d * 1.3);
+          g.lineTo(px + d, my);
+          g.lineTo(px, my + d * 1.3);
+          g.lineTo(px - d, my);
+          g.closePath();
+          g.fill();
+          g.restore();
         });
       }
 
@@ -233,7 +378,6 @@ export function GameCanvas({ assets, onEvent }: Props) {
         const sheet = characterSheet(assets, rp.look);
         const fr = frameRect(p.dir, (p.flags & F.moving) !== 0, t + p.idx * 0.13);
         g.globalAlpha = ghost ? 0.4 : 1;
-        // 발밑 그림자
         g.fillStyle = "rgba(0,0,0,0.28)";
         g.beginPath();
         g.ellipse(p.x * TILE, p.y * TILE + 4, 9, 4, 0, 0, Math.PI * 2);
@@ -266,7 +410,7 @@ export function GameCanvas({ assets, onEvent }: Props) {
       g.drawImage(dark, 0, 0);
 
       // 이름표 — 보이는 범위 안의 사람만(관전은 전부)
-      g.font = `600 ${Math.round(11 * dpr)}px Pretendard Variable, sans-serif`;
+      g.font = `600 ${Math.round(11 * dpr)}px Pretendard Variable, Pretendard, sans-serif`;
       g.textAlign = "center";
       g.textBaseline = "middle";
       for (const p of list) {
@@ -279,19 +423,17 @@ export function GameCanvas({ assets, onEvent }: Props) {
         const [sx, sy] = toScreen(p.x, p.y - 1.95);
         const wolf = (p.flags & F.wolf) !== 0;
         nameTag(g, rp.n, sx, sy, dpr, wolf ? "wolf" : ghost ? "ghost" : p.idx === st.you ? "me" : "sheep");
-        // 임무 진행 막대
-        if (p.flags & F.task) {
-          const w = 34 * dpr;
-          const [bx, by] = toScreen(p.x, p.y - 2.35);
-          g.fillStyle = "rgba(10,12,20,0.8)";
-          g.fillRect(bx - w / 2, by - 3 * dpr, w, 6 * dpr);
+        // 남이 임무 중이면 이름표 아래 얇은 진행선
+        if (p.flags & F.task && p.idx !== st.you) {
+          const w = 30 * dpr;
+          g.fillStyle = "rgba(10,12,20,0.7)";
+          g.fillRect(sx - w / 2, sy + 11 * dpr, w, 3 * dpr);
           g.fillStyle = "#ffd27a";
-          g.fillRect(bx - w / 2 + dpr, by - 2 * dpr, (w - 2 * dpr) * (p.prog / 100), 4 * dpr);
+          g.fillRect(sx - w / 2, sy + 11 * dpr, w * (p.prog / 100), 3 * dpr);
         }
       }
 
-      // 늑대 화면: 스킬 체크에 실패한 네루 위치가 어둠 너머로 보임
-      // 네루 화면: 마지막 1분엔 늑대 위치가 보임
+      // 늑대 화면: 스킬 체크에 실패한 네루 위치가 어둠 너머로 보임 / 네루 화면: 마지막 1분엔 늑대 위치가 보임
       for (const p of list) {
         const show = (iAmWolf && p.flags & F.ping) || (!iAmWolf && !watch && rage && p.flags & F.wolf && p.idx !== st.you);
         if (!show) continue;
@@ -308,7 +450,7 @@ export function GameCanvas({ assets, onEvent }: Props) {
         g.fill();
       }
 
-      // 위험 신호 — 살아있는 네루에게 늑대가 가까우면 화면 가장자리가 붉게 뛰는 느낌
+      // 위험 신호 — 살아있는 네루에게 늑대가 가까우면 화면 가장자리가 붉게 뜀
       if (me && !iAmWolf && !iAmGhost && snap.ph === "play") {
         const wolf = list.find((p) => p.flags & F.wolf);
         if (wolf) {
@@ -326,19 +468,41 @@ export function GameCanvas({ assets, onEvent }: Props) {
         }
       }
 
-      // 스킬 체크 — 임무 중이면 가끔 뜸
+      // ── 겹쳐 그리는 안내 ──
       const myTask = !!me && (me.flags & F.task) !== 0;
+      const inLocker = !!meRow && (meRow[4] & F.locker) !== 0;
+      if (!me && !inLocker) setHintOnce(null);
+      else if (inLocker) setHintOnce({ kind: "inLocker", text: "사물함에 숨어 있어요" });
+      else if (iAmWolf) setHintOnce(nearLocker >= 0 ? { kind: "open", text: "사물함 열어보기" } : null);
+      else if (myTask) setHintOnce(null);
+      else if (nearTask >= 0) setHintOnce({ kind: "task", text: info.tasks[nearTask].name });
+      else if (nearLocker >= 0 && !iAmGhost && st.lockersLeft > 0) setHintOnce({ kind: "locker", text: `사물함에 숨기 · 남은 ${st.lockersLeft}번` });
+      else setHintOnce(null);
+
+      // 임무 진행 — 서버 값을 따라가되 사이를 부드럽게
+      if (myTask) {
+        setTaskOnce(nearTask >= 0 ? info.tasks[nearTask].name : "임무");
+        shownProg += (me!.prog - shownProg) * Math.min(1, dt * 12);
+        if (barRef.current) barRef.current.style.transform = `scaleX(${shownProg / 100})`;
+        if (pctRef.current) pctRef.current.textContent = `${Math.round(shownProg)}%`;
+      } else {
+        setTaskOnce(null);
+        shownProg = 0;
+      }
+
+      // 스킬 체크 — 임무 중이면 가끔 뜸
       if (myTask && !skill.current && now >= nextSkillAt.current) {
         if (nextSkillAt.current === 0) nextSkillAt.current = now + 900 + Math.random() * 900;
         else {
-          skill.current = { start: now, zone: 110 + Math.random() * 170 };
-          setSkillOpen(true);
+          const zone = 120 + Math.random() * 170;
+          skill.current = { start: now, zone };
+          setSkillOn({ zone });
         }
       }
       if (!myTask) {
         if (skill.current) {
           skill.current = null;
-          setSkillOpen(false);
+          setSkillOn(null);
         }
         nextSkillAt.current = 0;
       }
@@ -346,7 +510,7 @@ export function GameCanvas({ assets, onEvent }: Props) {
       if (sk) {
         const el = (now - sk.start) / SKILL_MS;
         if (el >= 1) finishSkill(false);
-        else drawSkill(g, canvas.width / 2, canvas.height * 0.62, 46 * dpr, sk.zone, el * 360, dpr);
+        else needleRef.current?.setAttribute("transform", `rotate(${el * 360} 60 60)`);
       }
     };
     raf = requestAnimationFrame(draw);
@@ -370,6 +534,7 @@ export function GameCanvas({ assets, onEvent }: Props) {
       stickId.current = null;
       touchVec.current = null;
       setKnob(null);
+      pushInput();
       return;
     }
     const r = stickRef.current!.getBoundingClientRect();
@@ -382,11 +547,54 @@ export function GameCanvas({ assets, onEvent }: Props) {
     }
     touchVec.current = len < 0.2 ? { x: 0, y: 0 } : { x, y };
     setKnob({ x, y });
+    pushInput();
   };
 
   return (
     <div ref={wrapRef} className={styles.stage}>
       <canvas ref={canvasRef} className={styles.canvas} />
+
+      {/* 가까운 임무·사물함 안내 */}
+      {hint && !taskName && (
+        <div className={`${styles.hint} ${hint.kind === "open" ? styles.hintWolf : ""}`} key={hint.kind + hint.text}>
+          <kbd className={styles.key}>{TOUCH ? (hint.kind === "task" ? "임무" : "숨기") : hint.kind === "task" ? "E" : "Q"}</kbd>
+          <div className={styles.hintText}>
+            {hint.kind === "task" && <small>길게 눌러 임무 시작</small>}
+            {hint.kind === "inLocker" && <small>{TOUCH ? "숨기를 누르면 나가요" : "Q를 누르면 나가요"}</small>}
+            {hint.kind === "open" && <small>안에 네루가 있으면 잡혀요</small>}
+            <strong>{hint.text}</strong>
+          </div>
+        </div>
+      )}
+
+      {/* 임무 진행 */}
+      {taskName && (
+        <div className={`${styles.task} ${skillResult === "fail" ? styles.taskFail : ""}`}>
+          <div className={styles.taskHead}>
+            <strong>{taskName}</strong>
+            <span ref={pctRef} className="num">
+              0%
+            </span>
+          </div>
+          <div className={styles.taskTrack}>
+            <div ref={barRef} className={styles.taskBar} />
+          </div>
+          <small className={styles.taskSub}>
+            {skillResult === "fail"
+              ? "실패 — 진행이 줄고 늑대에게 위치가 보였어요"
+              : skillResult === "ok"
+                ? "좋아요!"
+                : TOUCH
+                  ? "임무 버튼을 계속 누르고 있어요"
+                  : "E를 계속 누르고 있어요 · 움직이면 끊겨요"}
+          </small>
+        </div>
+      )}
+
+      {/* 스킬 체크 — 바늘이 빛나는 구간에 올 때 누르기 */}
+      {skillOn && <SkillRing zone={skillOn.zone} needleRef={needleRef} />}
+      {skillResult && !skillOn && <div className={`${styles.skillFlash} ${skillResult === "ok" ? styles.flashOk : styles.flashFail}`} />}
+
       <div className={styles.touch} aria-hidden="true">
         <div
           ref={stickRef}
@@ -414,45 +622,50 @@ export function GameCanvas({ assets, onEvent }: Props) {
           </button>
         </div>
       </div>
-      {skillOpen && (
-        <button type="button" className={styles.skillTap} onPointerDown={pressSkill} aria-label="스킬 체크 누르기" />
-      )}
+      {skillOn && <button type="button" className={styles.skillTap} onPointerDown={pressSkill} aria-label="스킬 체크 누르기" />}
     </div>
   );
 }
 
-const TOUCH = typeof matchMedia !== "undefined" && matchMedia("(pointer: coarse)").matches;
-const SKILL_MS = 1100;
-const SKILL_ZONE = 42; // 성공 구간 크기(도)
-
-function drawSkill(g: CanvasRenderingContext2D, x: number, y: number, r: number, zone: number, ang: number, dpr: number) {
-  const rad = (d: number) => ((d - 90) * Math.PI) / 180;
-  g.save();
-  g.fillStyle = "rgba(8,10,20,0.72)";
-  g.beginPath();
-  g.arc(x, y, r + 14 * dpr, 0, Math.PI * 2);
-  g.fill();
-  g.lineWidth = 6 * dpr;
-  g.strokeStyle = "rgba(255,255,255,0.16)";
-  g.beginPath();
-  g.arc(x, y, r, 0, Math.PI * 2);
-  g.stroke();
-  g.strokeStyle = "#ffd27a";
-  g.beginPath();
-  g.arc(x, y, r, rad(zone), rad(zone + SKILL_ZONE));
-  g.stroke();
-  g.strokeStyle = "#ff4d5a";
-  g.lineWidth = 3 * dpr;
-  g.beginPath();
-  g.moveTo(x, y);
-  g.lineTo(x + Math.cos(rad(ang)) * (r + 8 * dpr), y + Math.sin(rad(ang)) * (r + 8 * dpr));
-  g.stroke();
-  g.fillStyle = "#f1f4f6";
-  g.font = `600 ${Math.round(12 * dpr)}px Pretendard Variable, sans-serif`;
-  g.textAlign = "center";
-  g.textBaseline = "middle";
-  g.fillText(TOUCH ? "누르기" : "스페이스", x, y);
-  g.restore();
+// 스킬 체크 원 — 눈금 + 빛나는 성공 구간 + 도는 바늘. 바늘 각도는 그리기 루프가 직접 바꿈
+function SkillRing({ zone, needleRef }: { zone: number; needleRef: React.RefObject<SVGGElement | null> }) {
+  const R = 46;
+  const C = 2 * Math.PI * R;
+  const ticks = Array.from({ length: 36 }, (_, i) => i * 10);
+  return (
+    <div className={styles.skill}>
+      <svg viewBox="0 0 120 120" width="148" height="148" aria-hidden="true">
+        <circle cx="60" cy="60" r="56" className={styles.skillBg} />
+        {ticks.map((a) => (
+          <line
+            key={a}
+            x1="60"
+            y1={a % 30 === 0 ? 8 : 9.5}
+            x2="60"
+            y2="12"
+            transform={`rotate(${a} 60 60)`}
+            className={styles.skillTick}
+          />
+        ))}
+        <circle cx="60" cy="60" r={R} className={styles.skillTrack} />
+        {/* 성공 구간(12시 방향에서 시계방향으로 zone도부터) */}
+        <circle
+          cx="60"
+          cy="60"
+          r={R}
+          className={styles.skillZone}
+          strokeDasharray={`${(SKILL_ZONE / 360) * C} ${C}`}
+          transform={`rotate(${zone - 90} 60 60)`}
+        />
+        <g ref={needleRef} transform="rotate(0 60 60)">
+          <line x1="60" y1="60" x2="60" y2="8" className={styles.skillNeedle} />
+          <circle cx="60" cy="10" r="3.2" className={styles.skillNeedleTip} />
+        </g>
+        <circle cx="60" cy="60" r="22" className={styles.skillHub} />
+      </svg>
+      <span className={styles.skillKey}>{TOUCH ? "탭" : "Space"}</span>
+    </div>
+  );
 }
 
 function nameTag(g: CanvasRenderingContext2D, text: string, x: number, y: number, dpr: number, kind: "wolf" | "sheep" | "ghost" | "me") {

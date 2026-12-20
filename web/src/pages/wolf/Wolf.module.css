@@ -355,6 +355,243 @@
   bottom: 14px;
 }
 
+/* ── 임무·사물함 안내(화면 아래 가운데) ── */
+.hint,
+.task {
+  position: absolute;
+  left: 50%;
+  bottom: 28px;
+  transform: translateX(-50%);
+  border: 1px solid rgba(255, 222, 160, 0.22);
+  background: linear-gradient(180deg, rgba(22, 20, 30, 0.86), rgba(10, 10, 18, 0.9));
+  box-shadow:
+    0 10px 30px -10px rgba(0, 0, 0, 0.7),
+    0 0 0 1px rgba(0, 0, 0, 0.4),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  backdrop-filter: blur(8px);
+  pointer-events: none;
+}
+.hint {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 18px 10px 10px;
+  border-radius: 16px;
+  animation: rise 0.2s var(--ease-out);
+}
+.hintWolf {
+  border-color: rgba(255, 90, 100, 0.35);
+}
+.key {
+  display: grid;
+  place-items: center;
+  min-width: 40px;
+  height: 40px;
+  padding: 0 8px;
+  border: 1px solid rgba(255, 230, 180, 0.5);
+  border-bottom-width: 3px;
+  border-radius: 10px;
+  background: linear-gradient(180deg, #fff6df, #ffd98a);
+  color: #3a2a06;
+  font: 800 17px/1 var(--font-sans);
+  box-shadow: 0 0 18px rgba(255, 206, 110, 0.45);
+  animation: keyPulse 1.6s ease-in-out infinite;
+}
+.hintWolf .key {
+  border-color: rgba(255, 170, 175, 0.6);
+  background: linear-gradient(180deg, #ffe1e3, #ff8f98);
+  color: #4a0a10;
+  box-shadow: 0 0 18px rgba(255, 77, 90, 0.45);
+}
+.hintText {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
+}
+.hintText small {
+  color: rgba(241, 244, 246, 0.55);
+  font-size: 12px;
+}
+.hintText strong {
+  font-size: 15px;
+}
+
+.task {
+  width: min(360px, calc(100% - 40px));
+  padding: 12px 16px 11px;
+  border-radius: 16px;
+  animation: rise 0.2s var(--ease-out);
+}
+.taskHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+.taskHead strong {
+  font-size: 15px;
+}
+.taskHead span {
+  color: #ffd98a;
+  font-size: 15px;
+  font-weight: 700;
+}
+.taskTrack {
+  position: relative;
+  height: 10px;
+  overflow: hidden;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.08);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.5);
+}
+.taskBar {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #ffb84d, #ffe08f);
+  box-shadow: 0 0 12px rgba(255, 200, 100, 0.7);
+  transform: scaleX(0);
+  transform-origin: left center;
+}
+/* 진행 막대 위를 지나가는 빛 */
+.taskBar::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.55) 50%, transparent 100%);
+  background-size: 40% 100%;
+  background-repeat: no-repeat;
+  animation: sweep 1.3s linear infinite;
+}
+.taskSub {
+  display: block;
+  margin-top: 7px;
+  color: rgba(241, 244, 246, 0.55);
+  font-size: 12px;
+}
+.taskFail {
+  border-color: rgba(255, 77, 90, 0.6);
+  animation: shake 0.35s;
+}
+.taskFail .taskSub {
+  color: #ff8a8a;
+}
+
+/* ── 스킬 체크 ── */
+.skill {
+  position: absolute;
+  left: 50%;
+  bottom: 128px;
+  display: grid;
+  place-items: center;
+  transform: translateX(-50%);
+  pointer-events: none;
+  animation: pop 0.18s var(--ease-spring);
+}
+.skill svg {
+  filter: drop-shadow(0 8px 20px rgba(0, 0, 0, 0.6));
+}
+.skillBg {
+  fill: rgba(10, 10, 18, 0.82);
+  stroke: rgba(255, 255, 255, 0.08);
+}
+.skillTick {
+  stroke: rgba(255, 255, 255, 0.28);
+  stroke-width: 1.2;
+  stroke-linecap: round;
+}
+.skillTrack {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.1);
+  stroke-width: 7;
+}
+.skillZone {
+  fill: none;
+  stroke: #ffd98a;
+  stroke-width: 9;
+  filter: drop-shadow(0 0 5px rgba(255, 200, 100, 0.95));
+}
+.skillNeedle {
+  stroke: #ff5a66;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  filter: drop-shadow(0 0 4px rgba(255, 60, 80, 0.9));
+}
+.skillNeedleTip {
+  fill: #fff;
+}
+.skillHub {
+  fill: rgba(16, 16, 26, 0.95);
+  stroke: rgba(255, 255, 255, 0.12);
+}
+.skillKey {
+  position: absolute;
+  color: #f1f4f6;
+  font: 800 13px var(--font-sans);
+  letter-spacing: 0.02em;
+}
+/* 결과 번쩍임 — 성공은 금빛, 실패는 붉게 화면 가장자리 */
+.skillFlash {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  animation: flash 0.6s ease-out forwards;
+}
+.flashOk {
+  box-shadow: inset 0 0 120px rgba(255, 210, 120, 0.35);
+}
+.flashFail {
+  box-shadow: inset 0 0 160px rgba(255, 40, 60, 0.6);
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 8px);
+  }
+}
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: translateX(-50%) scale(0.85);
+  }
+}
+@keyframes keyPulse {
+  50% {
+    box-shadow: 0 0 26px rgba(255, 206, 110, 0.75);
+  }
+}
+@keyframes sweep {
+  from {
+    background-position: -60% 0;
+  }
+  to {
+    background-position: 160% 0;
+  }
+}
+@keyframes shake {
+  25% {
+    transform: translate(calc(-50% - 6px), 0);
+  }
+  50% {
+    transform: translate(calc(-50% + 5px), 0);
+  }
+  75% {
+    transform: translate(calc(-50% - 3px), 0);
+  }
+}
+@keyframes flash {
+  to {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .key,
+  .taskBar::after {
+    animation: none;
+  }
+}
+
 /* 폰 조작 — 손가락으로 쓰는 기기에서만 보임 */
 .touch {
   display: none;
@@ -375,6 +612,13 @@
   }
   .keys {
     display: none;
+  }
+  .hint,
+  .task {
+    bottom: 170px;
+  }
+  .skill {
+    bottom: 250px;
   }
 }
 /* 좁은 화면 — 시간은 맨 위 가운데, 내 정보는 그 아래 왼쪽, 알림은 그 아래 오른쪽 */
