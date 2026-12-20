@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react"
 import { Volume2, VolumeX } from "lucide-react";
 import { useAuth } from "../../lib/auth";
 import { LoginNeeded, PageHead } from "../../components/ui";
+import { useSkelAlign } from "../../components/Skeleton";
 import {
   connect,
   disconnect,
@@ -65,9 +66,14 @@ export default function Wolf() {
     <>
       {loadErr && <p className={styles.banner}>{loadErr} 잠시 뒤 새로고침해 주세요.</p>}
       {st.error && <p className={styles.banner}>{ERROR_TEXT[st.error] ?? "문제가 생겼어요: " + st.error}</p>}
-      {st.status === "connecting" && <p className={styles.status}>게임 서버에 연결하는 중…</p>}
       {st.status === "closed" && !st.error && <p className={styles.status}>연결이 끊겼어요. 다시 연결하는 중…</p>}
-      {showGame ? <GameView assets={assets!} /> : st.status === "open" && <Lobby assets={assets} />}
+      {showGame ? (
+        <GameView assets={assets!} />
+      ) : st.status === "open" && assets ? (
+        <Lobby assets={assets} />
+      ) : (
+        !loadErr && st.status !== "error" && <LobbySkeleton />
+      )}
     </>
   );
 }
@@ -159,6 +165,40 @@ function Lobby({ assets }: { assets: Assets | null }) {
         <div className={styles.sideCol}>
           <HowTo />
           {st.admin && <AdminBar />}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// 불러오는 동안 대기실 모양 그대로 자리표시(무대 + 참가자 칸 + 옆 카드)
+function LobbySkeleton() {
+  const ref = useSkelAlign<HTMLDivElement>();
+  return (
+    <div className={styles.lobby} ref={ref} aria-busy="true" aria-label="게임 서버에 연결하는 중">
+      <div className={styles.heroSkel}>
+        <div className={styles.heroSkelMain}>
+          <span className="skeleton" style={{ width: 96, height: 24, borderRadius: 99 }} />
+          <span className="skeleton" style={{ width: 280, height: 52 }} />
+          <span className="skeleton" style={{ width: "min(420px, 90%)", height: 18 }} />
+          <span className="skeleton" style={{ width: 240, height: 32, borderRadius: 99 }} />
+          <span className="skeleton" style={{ width: 168, height: 48, borderRadius: 14, marginTop: 8 }} />
+        </div>
+        <span className={`skeleton ${styles.heroSkelChar}`} />
+        <p className={styles.heroSkelText}>게임 서버에 연결하는 중…</p>
+      </div>
+      <div className={styles.lobbyGrid}>
+        <div className={`card ${styles.rosterCard}`}>
+          <span className="skeleton" style={{ width: 80, height: 20, marginBottom: 12 }} />
+          <div className={styles.lineup}>
+            {Array.from({ length: 5 }, (_, i) => (
+              <span key={i} className="skeleton" style={{ height: 160, borderRadius: 12 }} />
+            ))}
+          </div>
+        </div>
+        <div className={styles.sideCol}>
+          <span className="skeleton" style={{ height: 260, borderRadius: 16 }} />
+          <span className="skeleton" style={{ height: 150, borderRadius: 16 }} />
         </div>
       </div>
     </div>

@@ -144,7 +144,7 @@ put("class", 14, 1, 1, 2, 37, 28)  # 지구본
 put("class", 0, 6, 2, 1, 8.5, 12.6, 0)
 
 # 숨는 사물함 = 복도 사물함 + 교무실 캐비닛 (발 놓는 칸 기준)
-LOCKERS = [{"x": lx, "y": 14} for lx in LOCKER_XS] + [{"x": 43, "y": 22}]
+LOCKERS = [{"x": lx, "y": 14, "obj": [(lx, 13)]} for lx in LOCKER_XS] + [{"x": 43, "y": 22, "obj": [(43, 21)]}]
 
 # 임무 지점(사람이 서는 바닥 칸) + 빛나게 할 물건(가구 목록에서 그 자리에 놓인 것, 여러 개면 합쳐서)
 TASKS = [
@@ -191,20 +191,23 @@ CAP = (52, 48, 70, 255)
 CAP_EDGE = (28, 26, 38, 255)
 
 
-# 가로벽의 아래쪽 앞면 칸 — 바로 아래가 바닥, 위도 벽, 옆으로 이어진 벽(세로벽 끝은 제외).
-# 이 칸은 지나갈 수 있게 열어 둠: 캐릭터가 벽 "뒤"로 반 칸쯤 들어가고, 벽이 캐릭터 위에 그려짐(반투명으로 비침).
-# 그래서 두 칸짜리 벽 그림이 실제로는 한 칸만 막힘.
-def _face_candidate(x, y):
-    return 0 <= x < W and 0 < y < H - 1 and is_wall(x, y) and floor_at(x, y + 1) is not None and is_wall(x, y - 1)
+# 두 칸 두께 가로벽(위쪽 방 바닥 / 벽 윗칸 / 벽 아랫칸 / 아래쪽 방 바닥)의 "윗칸"은 지나갈 수 있게 열어 둠.
+# 위쪽 방에서 내려오면 캐릭터가 벽 뒤로 한 칸 들어가고, 벽 앞면이 캐릭터 위에 그려짐(반투명으로 비침).
+# 아래쪽 방에서는 벽 앞면(아랫칸) 앞에서 멈춤 — 벽 앞을 뚫고 들어가지 않음.
+def _back_candidate(x, y):
+    return (
+        0 <= x < W and 0 < y < H - 2 and is_wall(x, y) and is_wall(x, y + 1)
+        and floor_at(x, y - 1) is not None and floor_at(x, y + 2) is not None
+    )
 
 
-def lower_face(x, y):
-    return _face_candidate(x, y) and (_face_candidate(x - 1, y) or _face_candidate(x + 1, y))
+def wall_back(x, y):
+    return _back_candidate(x, y) and (_back_candidate(x - 1, y) or _back_candidate(x + 1, y))
 
 
 def build_map():
     out = Image.new("RGBA", (W * T, H * T), (0, 0, 0, 255))
-    solid = [["#" if is_wall(x, y) and not lower_face(x, y) else "." for x in range(W)] for y in range(H)]
+    solid = [["#" if is_wall(x, y) and not wall_back(x, y) else "." for x in range(W)] for y in range(H)]
     for y in range(H):
         for x in range(W):
             f = floor_at(x, y)
@@ -258,18 +261,18 @@ def build_front():
     for y in range(H):
         x = 0
         while x < W:
-            if not lower_face(x, y):
+            if not wall_back(x, y):
                 x += 1
                 continue
             x0 = x
-            while x < W and lower_face(x, y):
+            while x < W and wall_back(x, y):
                 x += 1
-            # 앞면 두 줄(위·아래)을 맵 그림에서 그대로 옮겨 옴
+            # 앞면 두 줄(윗칸·아랫칸)을 맵 그림과 똑같이 그림 — 기준선은 아래쪽 방 바닥
             for xx in range(x0, x):
-                for yy in (y - 1, y):
-                    below = floor_at(xx, y + 1)
-                    out.paste(wall_face(below, 1 if yy == y else 0), (xx * T, yy * T))
-            pieces.append({"x": x0 * T, "y": (y - 1) * T, "w": (x - x0) * T, "h": 2 * T, "base": y + 1})
+                below = floor_at(xx, y + 2)
+                out.paste(wall_face(below, 0), (xx * T, y * T))
+                out.paste(wall_face(below, 1), (xx * T, (y + 1) * T))
+            pieces.append({"x": x0 * T, "y": y * T, "w": (x - x0) * T, "h": 2 * T, "base": y + 2})
     for sheet, sx, sy, w, h, x, y, _ in FURN:
         piece = SHEETS[sheet].crop((sx * T, sy * T, (sx + w) * T, (sy + h) * T))
         px, py = round(x * T), round(y * T)
@@ -279,12 +282,12 @@ def build_front():
     return pieces
 
 
-# 임무 물건만 따로 잘라 한 장에 가로로 이어 붙임(화면이 이 그림에 빛 테두리를 그림)
+# 임무 물건·사물함만 따로 잘라 한 장에 가로로 이어 붙임(화면이 이 그림에 빛 테두리를 그림)
 def build_task_objects():
     pieces = []
-    for t in TASKS:
+    for t in TASKS + LOCKERS:
         furn = [f for f in FURN if any(abs(f[5] - ox) < 1e-6 and abs(f[6] - oy) < 1e-6 for ox, oy in t["obj"])]
-        assert len(furn) == len(t["obj"]), f"임무 물건을 못 찾음: {t['name']}"
+        assert len(furn) == len(t["obj"]), f"물건을 못 찾음: {t}"
         x0 = min(round(f[5] * T) for f in furn)
         y0 = min(round(f[6] * T) for f in furn)
         x1 = max(round(f[5] * T) + f[3] * T for f in furn)
@@ -344,6 +347,7 @@ def main():
     objs = build_task_objects()
     front = build_front()
     tasks = [{"x": t["x"], "y": t["y"], "name": t["name"], "obj": o} for t, o in zip(TASKS, objs)]
+    lockers = [{"x": l["x"], "y": l["y"], "obj": o} for l, o in zip(LOCKERS, objs[len(TASKS):])]
     data = {
         "id": "school",
         "name": "밤의 학교",
@@ -353,7 +357,7 @@ def main():
         "sheepSpawns": SHEEP_SPAWNS,
         "wolfSpawn": WOLF_SPAWN,
         "tasks": tasks,
-        "lockers": LOCKERS,
+        "lockers": lockers,
         "front": front,
     }
     # 팬보드(다른 주소)에서 맵 정보를 fetch로 읽을 수 있게 — Cloudflare 정적 파일 머리말 설정

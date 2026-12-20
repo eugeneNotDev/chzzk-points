@@ -389,6 +389,32 @@ export function GameCanvas({ assets, onEvent }: Props) {
           });
         });
       }
+      // 사물함 — 쓸 수 있을 때 하얗고 푸른 빛으로 은은하게(네루: 숨을 수 있을 때, 늑대: 열어볼 수 있을 때)
+      const lockerOn =
+        snap.ph === "play" && !!me && !iAmGhost && (iAmWolf || (st.lockersLeft > 0 && !myTaskNow && (me.flags & F.locker) === 0));
+      if (lockerOn) {
+        info.lockers.forEach((l, i) => {
+          const o = l.obj;
+          if (!o) return;
+          const near = i === nearLocker;
+          items.push({
+            key: (o.y + o.h) / TILE + 0.001,
+            draw: () => {
+              const pulse = 0.5 + 0.5 * Math.sin(t * 1.8 + i * 0.9);
+              const rgb = iAmWolf ? "255,120,130" : "170,210,255";
+              g.save();
+              g.shadowColor = `rgba(${rgb},${near ? 1 : 0.45 + 0.35 * pulse})`;
+              g.shadowBlur = (near ? 18 : 6 + 6 * pulse) * dpr;
+              g.drawImage(assets.objects, o.sx, 0, o.w, o.h, o.x, o.y, o.w, o.h);
+              g.shadowBlur = 0;
+              g.globalCompositeOperation = "lighter";
+              g.globalAlpha = near ? 0.28 : 0.05 + 0.08 * pulse;
+              g.drawImage(assets.objects, o.sx, 0, o.w, o.h, o.x, o.y, o.w, o.h);
+              g.restore();
+            },
+          });
+        });
+      }
       const list = [...pos.values()].sort((a, b) => a.y - b.y);
       const shown: { p: Pos; draw: (alpha: number) => void }[] = [];
       for (const p of list) {
