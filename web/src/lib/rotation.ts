@@ -4,7 +4,7 @@ export const ROTATION = [
   { id: "roulette", label: "룰렛", pay: "최대 x10" },
   { id: "rps", label: "가위바위보", pay: "x1.9" },
   { id: "odd-even", label: "홀짝", pay: "x1.9" },
-  { id: "rocket", label: "양 로켓", pay: "내린 배수만큼" },
+  { id: "ladder", label: "사다리", pay: "최대 x3" },
 ] as const;
 export type GameId = (typeof ROTATION)[number]["id"];
 

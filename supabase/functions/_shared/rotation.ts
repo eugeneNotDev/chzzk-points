@@ -4,7 +4,7 @@
 import { OWNER_CHANNEL_ID } from "./config.ts";
 import { json } from "./http.ts";
 
-export const ROTATION = ["roulette", "rps", "odd-even", "rocket"] as const;
+export const ROTATION = ["roulette", "rps", "odd-even", "ladder"] as const;
 export type GameId = (typeof ROTATION)[number];
 
 const DAY_MS = 86_400_000;

@@ -62,7 +62,7 @@ const POINTS_LOG_WINDOW_HOURS = 24;
 
 // 미니게임(룰렛·가위바위보·홀짝·양 로켓) 기록 — 사유 앞부분으로 구분. 판마다 한 줄씩 쌓여서 다른 기록이 묻히니
 // 포인트 로그에서 따로 보거나 빼고 볼 수 있게 함. (투표 "홀짝 결과 맞추기"는 "투표 …"로 시작해서 안 걸림)
-const MINIGAME_PREFIXES = ["룰렛 ", "가위바위보 ", "홀짝 ", "양 로켓 "];
+const MINIGAME_PREFIXES = ["룰렛 ", "가위바위보 ", "홀짝 ", "사다리 ", "양 로켓 "];
 export type PointsLogKind = "all" | "minigame" | "other";
 
 export async function listPointsLog(

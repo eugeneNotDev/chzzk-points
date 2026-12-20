@@ -32,7 +32,7 @@
 //     아닌 행은 애초에 대상이 아니라서 "not_undoable"로 거절함 — 프론트에서 버튼 자체를 admin_action
 //     행에만 보여주지만(admin.html), 여기서도 한 번 더 확인함.)
 // POST { action: "list-points-log", q?: string, page?: number, kind?: "all" | "minigame" | "other" }
-//   (kind: minigame = 룰렛·가위바위보·홀짝·양 로켓 기록만, other = 그것만 빼고, 없으면 전체)
+//   (kind: minigame = 룰렛·가위바위보·홀짝·사다리·양 로켓 기록만, other = 그것만 빼고, 없으면 전체)
 //   → { entries: [{ id, channelId, channelName, amount, reason, processed, adminAction, undone, createdAt }], page, pageSize, totalCount, totalPages }
 //     (points_ledger 최근 기록(지급/차감/상점 사용/출석체크 등 전부), 페이지당 10개. q 있으면 그
 //     이름을 가진 유저 기록만, 없으면 전체 유저 통틀어 최신순 — 오버레이 놓쳤을 때 누가 언제 뭘

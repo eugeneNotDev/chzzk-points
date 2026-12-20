@@ -1,5 +1,5 @@
 // 오늘의 미니게임 — 하루에 한 게임만(한국 시간 자정마다 바뀜). 위에 오늘·다음 게임 일정, 아래에 오늘 게임 화면.
-// 자정이 지나도 하던 게임(나는 중인 로켓 등)이 끊기지 않게 화면은 그대로 두고, 위에 "새 게임으로" 버튼만 띄움.
+// 자정이 지나도 하던 게임이 끊기지 않게 화면은 그대로 두고, 위에 "새 게임으로" 버튼만 띄움.
 // 주인 계정은 테스트용으로 아무 게임이나 골라볼 수 있음.
 import { lazy, Suspense, useEffect, useState, type ComponentType, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -13,7 +13,7 @@ const GAMES: Record<GameId, GamePage> = {
   roulette: lazy(() => import("./Roulette")),
   rps: lazy(() => import("./Rps")),
   "odd-even": lazy(() => import("./OddEven")),
-  rocket: lazy(() => import("./Rocket")),
+  ladder: lazy(() => import("./Ladder")),
 };
 
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -31,21 +31,18 @@ export default function Today() {
     return () => clearInterval(t);
   }, []);
 
-  // 양 로켓 상태(양 로켓 화면과 같은 캐시) — 자정을 넘겨 날고 있는 로켓이 있으면 그 화면을 계속 보여주고,
-  // 서버 시각도 같이 받아서 기기 시계가 틀려도 오늘 게임을 서버 기준으로 맞춤
-  const rocket = useQuery({
-    queryKey: ["minigame", API.rocket, channelId],
+  // 서버 시각 — 사다리 상태(사다리 화면과 같은 캐시)에 같이 오는 값으로, 기기 시계가 틀려도 오늘 게임을 서버 기준으로 맞춤
+  const clock = useQuery({
+    queryKey: ["minigame", API.ladder, channelId],
     enabled: isLoggedIn,
     staleTime: 0,
-    queryFn: () => apiFetch<{ active: { status: string } | null; serverNow: string }>(API.rocket),
+    queryFn: () => apiFetch<{ serverNow: string }>(API.ladder),
   });
   const [offset, setOffset] = useState(0);
-  const [holdRocket, setHoldRocket] = useState<boolean | null>(null);
   useEffect(() => {
-    if (!rocket.data || rocket.isFetching) return;
-    if (rocket.data.serverNow) setOffset(Date.parse(rocket.data.serverNow) - rocket.dataUpdatedAt);
-    setHoldRocket((h) => (h === null ? rocket.data.active?.status === "flying" : h));
-  }, [rocket.data, rocket.isFetching]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (!clock.data || clock.isFetching) return;
+    if (clock.data.serverNow) setOffset(Date.parse(clock.data.serverNow) - clock.dataUpdatedAt);
+  }, [clock.data, clock.isFetching]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const now = tick + offset;
   const today = todayGame(now).id;
@@ -59,15 +56,12 @@ export default function Today() {
       setShownDay(todayGame(Date.now() + offset).id);
     }
   }, [offset, synced]);
-  const base = holdRocket ? "rocket" : shownDay;
+  const base = shownDay;
   const id = (isAdmin && pick) || base;
   const Game = GAMES[id];
   const stale = !pick && base !== today;
-  const refresh = () => {
-    setHoldRocket(false);
-    setShownDay(today);
-  };
-  const top = <RotationBar now={now} today={today} selected={id} onPick={isAdmin ? setPick : undefined} stale={stale} held={!!holdRocket && !pick} onRefresh={refresh} />;
+  const refresh = () => setShownDay(today);
+  const top = <RotationBar now={now} today={today} selected={id} onPick={isAdmin ? setPick : undefined} stale={stale} onRefresh={refresh} />;
 
   return (
     <Suspense
@@ -83,7 +77,7 @@ export default function Today() {
   );
 }
 
-function RotationBar({ now, today, selected, onPick, stale, held, onRefresh }: { now: number; today: GameId; selected: GameId; onPick?: (id: GameId) => void; stale: boolean; held: boolean; onRefresh: () => void }) {
+function RotationBar({ now, today, selected, onPick, stale, onRefresh }: { now: number; today: GameId; selected: GameId; onPick?: (id: GameId) => void; stale: boolean; onRefresh: () => void }) {
   const days = upcoming(4, now);
   return (
     <div className={styles.rotation}>
@@ -104,7 +98,7 @@ function RotationBar({ now, today, selected, onPick, stale, held, onRefresh }: {
       </ol>
       {stale && (
         <div className={styles.rotStale} role="status">
-          <span>{held ? `날고 있던 양 로켓을 이어서 보여주는 중이에요. 오늘의 게임은 ${gameLabel(today)}예요.` : `오늘의 게임이 ${gameLabel(today)}(으)로 바뀌었어요.`}</span>
+          <span>{`오늘의 게임이 ${gameLabel(today)}(으)로 바뀌었어요.`}</span>
           <button type="button" className="btn btn-sm btn-primary" onClick={onRefresh}>
             새 게임으로
           </button>

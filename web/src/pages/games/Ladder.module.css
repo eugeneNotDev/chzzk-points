@@ -1,0 +1,227 @@
+/* 사다리 — 무대(출발 버튼 · 사다리 · 아래 칸)와 결과. 바깥 틀은 다른 미니게임과 같은 모양. */
+.layout {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px;
+  align-items: flex-start;
+}
+.stageCard {
+  flex: 3 1 460px;
+  min-width: 0;
+  border-radius: var(--r-2xl);
+  background: var(--c-surface);
+  border: 1px solid var(--c-border);
+  overflow: hidden;
+}
+.side {
+  flex: 2 1 300px;
+  min-width: 0;
+}
+
+.stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 22px 16px 16px;
+  background: var(--c-surface-2);
+  border-bottom: 1px solid var(--c-border);
+}
+.board {
+  width: min(560px, 100%);
+}
+
+/* 출발 버튼 — 6칸 격자라 사다리 세로줄과 자리가 맞음 */
+.starts,
+.slots {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+.starts {
+  justify-items: center;
+  margin-bottom: 8px;
+}
+.start {
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  border: 2px solid var(--c-border-strong);
+  background: var(--c-surface);
+  color: var(--c-text);
+  font: inherit;
+  font-size: 19px;
+  font-weight: 800;
+  cursor: pointer;
+  transition:
+    background-color var(--dur) var(--ease-out),
+    border-color var(--dur) var(--ease-out),
+    color var(--dur) var(--ease-out),
+    opacity var(--dur) var(--ease-out),
+    transform var(--dur-fast) var(--ease-out);
+}
+.start:hover:not(:disabled) {
+  border-color: var(--c-accent);
+  color: var(--c-accent);
+}
+.start:active:not(:disabled) {
+  transform: scale(0.94);
+}
+.start:disabled {
+  cursor: default;
+}
+.start:disabled:not(.startOn) {
+  opacity: 0.45;
+}
+.startOn {
+  background: var(--c-accent);
+  border-color: var(--c-accent);
+  color: var(--c-accent-ink);
+}
+
+/* 사다리 */
+.ladder {
+  position: relative;
+  aspect-ratio: 600 / 360;
+}
+.ladder svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.rail {
+  stroke: var(--c-border-strong);
+  stroke-width: 5;
+  stroke-linecap: round;
+}
+.trail {
+  fill: none;
+  stroke: var(--c-accent);
+  stroke-width: 9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.token {
+  fill: var(--c-accent);
+  stroke: var(--c-accent-soft);
+  stroke-width: 12;
+  paint-order: stroke;
+}
+.cover {
+  position: absolute;
+  inset: 4% 3%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border-radius: var(--r-xl);
+  border: 1px solid var(--c-border);
+  background: repeating-linear-gradient(-45deg, var(--c-surface-3) 0 14px, var(--c-surface) 14px 28px);
+}
+.cover span {
+  font-size: 48px;
+  font-weight: 800;
+  line-height: 1;
+  color: var(--c-text-3);
+}
+.cover small {
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: var(--c-surface);
+  color: var(--c-text-2);
+  font-size: 13px;
+  font-weight: 700;
+}
+.coverBusy span {
+  animation: pulse 0.7s var(--ease-out) infinite alternate;
+}
+@keyframes pulse {
+  to {
+    opacity: 0.35;
+    transform: scale(0.9);
+  }
+}
+
+/* 아래 칸 */
+.slots {
+  gap: 6px;
+  margin-top: 8px;
+}
+.slot {
+  --sc: var(--c-text-3);
+  height: 52px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--r-lg);
+  border: 2px solid var(--c-border);
+  background: var(--c-surface);
+  color: var(--sc);
+  font-size: 19px;
+  font-weight: 800;
+  transition:
+    opacity var(--dur) var(--ease-out),
+    transform var(--dur) var(--ease-spring),
+    box-shadow var(--dur) var(--ease-out);
+}
+.bust {
+  --sc: var(--c-red-text);
+}
+.even {
+  --sc: var(--c-text-2);
+}
+.win {
+  --sc: var(--c-accent);
+}
+.big {
+  --sc: var(--c-gold);
+}
+.hit {
+  border-color: var(--sc);
+  background: color-mix(in srgb, var(--sc) 14%, var(--c-surface));
+  box-shadow: 0 0 20px color-mix(in srgb, var(--sc) 35%, transparent);
+  transform: scale(1.08);
+}
+.dim {
+  opacity: 0.5;
+}
+
+.rule {
+  margin: 0;
+  color: var(--c-text-3);
+  font-size: 13px;
+  text-align: center;
+}
+.howto {
+  margin: 0;
+  color: var(--c-text-3);
+  font-size: 13px;
+}
+
+@media (max-width: 599px) {
+  .stage {
+    padding: 18px 10px 14px;
+  }
+  .start {
+    width: 40px;
+    height: 40px;
+    font-size: 17px;
+  }
+  .slots {
+    gap: 4px;
+  }
+  .slot {
+    height: 44px;
+    font-size: 15px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .coverBusy span {
+    animation: none;
+  }
+  .hit {
+    transform: none;
+  }
+}
