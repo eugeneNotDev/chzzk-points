@@ -148,6 +148,9 @@ function AdminBar() {
           판 중단
         </button>
       </div>
+      <button type="button" className="btn btn-ghost btn-sm" disabled={running} onClick={() => send({ t: "admin", cmd: "practice" })}>
+        혼자 연습 (늑대 없이 전원 네루로)
+      </button>
       <button type="button" className="link-btn" onClick={() => navigator.clipboard?.writeText(watchUrl)}>
         방송용 관전 화면 주소 복사
       </button>

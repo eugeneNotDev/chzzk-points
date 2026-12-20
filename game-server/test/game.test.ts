@@ -42,4 +42,11 @@ assert(g.start() === null, "다시 시작");
 run(g, RULES.releaseSec + 0.1); g.timeLeft = 0.05; run(g, 0.2);
 assert(g.result?.winner === "sheep", "시간 끝나면 네루 승리");
 const s = g.snapshot(); assert(Array.isArray(s.p) && s.p.length === 3, "상태 전송 형식");
+// 혼자 연습: 늑대 없이 주인도 네루로, 혼자서도 시작됨
+run(g, RULES.endShowSec + 0.5);
+const g2 = new Game(map as MapData, "OWNER");
+g2.join("OWNER", "유진"); g2.setJoined("OWNER", true);
+assert(g2.start() === "not_enough" && g2.start(true) === null, "혼자 연습은 혼자서도 시작");
+assert(g2.players.get("OWNER")!.role === "sheep", "연습판에선 주인도 네루");
+run(g2, RULES.releaseSec + 5); assert(g2.phase === "play", "늑대 없어도 판이 끝나지 않음");
 console.log("모든 판정 테스트 통과");

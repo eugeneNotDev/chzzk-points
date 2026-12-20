@@ -208,11 +208,16 @@ export class Game {
     return false;
   }
 
-  start(): string | null {
+  // practice: 늑대 없이 참가자 전원이 네루로 — 혼자서 임무·사물함·스킬 체크를 시험해 볼 때(시간이 다 가면 끝)
+  start(practice = false): string | null {
     if (this.phase !== "lobby") return "already";
     const joined = [...this.players.values()].filter((p) => p.joined && p.connected);
-    if (!this.wolfId || !joined.some((p) => p.id === this.wolfId)) return "no_wolf";
-    if (joined.length < 2) return "not_enough";
+    if (practice) {
+      if (joined.length < 1) return "not_enough";
+    } else {
+      if (!this.wolfId || !joined.some((p) => p.id === this.wolfId)) return "no_wolf";
+      if (joined.length < 2) return "not_enough";
+    }
     // 참가 안 한 사람은 관전자로 남음
     const spawns = [...this.map.sheepSpawns].sort(() => Math.random() - 0.5);
     let si = 0;
@@ -223,7 +228,7 @@ export class Game {
       });
       p.doneTasks = new Set();
       if (!p.joined) continue;
-      if (p.id === this.wolfId) {
+      if (!practice && p.id === this.wolfId) {
         p.role = "wolf";
         [p.x, p.y] = [this.map.wolfSpawn[0] + 0.5, this.map.wolfSpawn[1] + 0.5];
       } else {
