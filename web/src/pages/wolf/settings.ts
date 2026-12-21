@@ -1,7 +1,7 @@
 // 늑대와 양떼 — 기기마다 저장하는 설정(효과음 크기, 단축키).
 import { useSyncExternalStore } from "react";
 
-export type Action = "up" | "down" | "left" | "right" | "act" | "locker" | "skill" | "sprint";
+export type Action = "up" | "down" | "left" | "right" | "act" | "locker" | "skill" | "sprint" | "item";
 export type Settings = {
   sfx: number; // 효과음 크기 0~1
   heartbeat: number; // 심장 박동 크기 0~1(효과음 크기에 한 번 더 곱함)
@@ -17,12 +17,13 @@ export const ACTIONS: { id: Action; label: string }[] = [
   { id: "locker", label: "사물함 숨기 · 열기" },
   { id: "skill", label: "스킬 체크" },
   { id: "sprint", label: "질주 (네루)" },
+  { id: "item", label: "아이템 쓰기 (네루)" },
 ];
 
 export const DEFAULT_SETTINGS: Settings = {
   sfx: 0.8,
   heartbeat: 0.8,
-  keys: { up: "KeyW", down: "KeyS", left: "KeyA", right: "KeyD", act: "KeyE", locker: "KeyQ", skill: "Space", sprint: "ShiftLeft" },
+  keys: { up: "KeyW", down: "KeyS", left: "KeyA", right: "KeyD", act: "KeyE", locker: "KeyQ", skill: "Space", sprint: "ShiftLeft", item: "KeyF" },
 };
 // 방향키는 바꾼 이동키와 상관없이 항상 같이 됨
 export const ARROWS: Partial<Record<Action, string>> = { up: "ArrowUp", down: "ArrowDown", left: "ArrowLeft", right: "ArrowRight" };

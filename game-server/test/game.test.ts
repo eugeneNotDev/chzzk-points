@@ -210,4 +210,74 @@ run(g2, RULES.releaseSec + 5); assert(g2.phase === "play", "늑대 없어도 판
   g9.act("s", true); // 다시 닫음 — 늑대는 밀려나기만 하고 안 멈춤
   assert(g9.boards[k2] === 1 && w.stunUntil <= g9.t, "부딪힌 뒤 10초 동안은 다시 안 멈춤");
 }
+// 아이템
+{
+  const g = new Game(school as unknown as MapData, "OWNER");
+  g.join("OWNER", "유진"); g.join("s", "양"); g.join("s2", "양2");
+  g.setJoined("OWNER", true); g.setJoined("s", true); g.setJoined("s2", true); g.start();
+  run(g, RULES.releaseSec + 0.1);
+  const w = g.players.get("OWNER")!, sh = g.players.get("s")!, s2 = g.players.get("s2")!;
+  const park = () => { w.x = 4.5; w.y = 30.5; w.dx = w.dy = 0; };
+  sh.x = 30; sh.y = 16; s2.x = 10; s2.y = 16; park();
+  // 아이템 뽑기 — 부적은 한 판에 한 번만
+  for (let i = 0; i < 200; i++) { s2.item = null; g.giveItem(s2); }
+  const charms = g.events.filter((e) => (e as { e: string; k?: string }).e === "got" && (e as { k: string }).k === "charm").length;
+  assert(charms <= 1, "부적은 한 판에 한 번만 나옴");
+  g.events.length = 0;
+  s2.item = null;
+  // 소화기: 바라보는 방향(오른쪽)의 늑대가 맞으면 느려짐, 뒤쪽은 안 맞음
+  g.giveItem(sh, "ext");
+  w.x = sh.x + 2; w.y = sh.y;
+  g.useItem("s", 0);
+  assert(sh.item === null && w.slowUntil > g.t, "소화기 맞으면 늑대가 느려짐");
+  w.slowUntil = 0;
+  g.giveItem(sh, "ext");
+  g.useItem("s", 2);
+  assert(w.slowUntil === 0, "등 뒤로는 안 맞음");
+  // 느려진 늑대는 덜 움직임
+  w.slowUntil = g.t + 5; w.x = 30; w.y = 17; sh.x = 20;
+  const x0 = w.x; w.dx = 1; w.wantAt = -99; run(g, 1); w.dx = 0;
+  assert(w.x - x0 < RULES.wolfSpeed * RULES.extSlowMul * 1.05 && w.x - x0 > 0.5, "느려진 만큼만 움직임");
+  w.slowUntil = 0; park();
+  // 에너지 음료: 질주 쿨타임 초기화
+  g.sprint("s");
+  assert(sh.sprintReadyAt > g.t, "질주 씀");
+  g.giveItem(sh, "drink"); g.useItem("s");
+  assert(sh.sprintReadyAt <= g.t, "에너지 음료로 질주 바로 다시");
+  // 사물함 열쇠: 남은 횟수 +1
+  g.giveItem(sh, "key"); g.useItem("s");
+  assert((g.privateState("s") as { lockers: number }).lockers === RULES.lockerUses + 1, "열쇠로 사물함 횟수 +1");
+  // 투시 안경
+  g.giveItem(sh, "xray"); g.useItem("s");
+  assert((g.privateState("s") as { xrayIn: number }).xrayIn > 4, "투시 안경 시간");
+  // 바나나: 늑대가 밟으면 미끄러짐, 껍질 없어짐
+  sh.x = 30; sh.y = 16;
+  g.giveItem(sh, "banana"); g.useItem("s");
+  assert(g.bananas.length === 1, "바나나 놓음");
+  sh.x = 10;
+  w.x = 30; w.y = 16; run(g, 0.1);
+  assert(w.stunUntil > g.t && g.bananas.length === 0, "늑대가 바나나 밟으면 미끄러짐");
+  run(g, RULES.bananaSlipSec); park();
+  // 알람시계: 정해진 시간 뒤 울리고, 다 울리면 없어짐
+  g.giveItem(sh, "alarm"); g.useItem("s");
+  g.events.length = 0;
+  run(g, RULES.alarmDelay + 0.1);
+  assert(g.events.some((e) => (e as { e: string }).e === "alarm") || g.snapshot().al.length === 3, "알람이 울림");
+  run(g, RULES.alarmRingSec);
+  assert(g.alarms.length === 0, "다 울리면 없어짐");
+  // 부적: 한 번 잡혀도 버티고 늑대가 튕김
+  g.giveItem(sh, "charm");
+  g.useItem("s");
+  assert(sh.item === "charm", "부적은 눌러도 안 없어짐");
+  sh.x = 20; sh.y = 16; w.x = 20.3; w.y = 16; w.catchReadyAt = 0; w.stunUntil = 0;
+  run(g, 0.1);
+  assert(!sh.ghost && sh.item === null && w.stunUntil > g.t, "부적이 대신 깨지고 늑대가 튕김");
+  run(g, RULES.charmStunSec + RULES.catchCooldownSec + 0.2);
+  assert(sh.ghost, "부적이 없으면 잡힘");
+  // 유령은 아이템을 못 씀
+  g.giveItem(sh, "drink");
+  const before = sh.item;
+  g.useItem("s");
+  assert(sh.item === before, "유령은 아이템을 못 씀");
+}
 console.log("모든 판정 테스트 통과");

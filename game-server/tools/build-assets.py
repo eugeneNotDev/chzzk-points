@@ -462,10 +462,11 @@ def main():
     objs = build_task_objects()
     front = build_front()
     tasks = [{"x": t["x"], "y": t["y"], "name": t["name"], "obj": o} for t, o in zip(TASKS, objs)]
-    # 문 그림(움직이는 문 시트 그대로) — 가로 출입구는 한 칸짜리 문 두 짝(32×64, 5프레임: 닫힘→열림),
-    # 세로 출입구는 옆에서 본 문(64×96, 0 닫힘 → 4 활짝 열림)
-    img(os.path.join(DOORS, "animated_door_1_32x32.png")).save(os.path.join(OUT_ASSETS, "maps", "school-door-h.png"))
-    img(os.path.join(DOORS, "animated_door_vertical_left_1_32x32.png")).crop((0, 0, 5 * 64, 96)).save(os.path.join(OUT_ASSETS, "maps", "school-door-v.png"))
+    # 문 그림 — 유리 미닫이문. 가로 출입구는 시트 그대로(64×64, 0 닫힘 → 7 열림, 문짝이 양쪽 벽으로 밀려 들어감),
+    # 세로 출입구는 위에서 문 옆면만 보이니까 문틀 왼쪽 띠(4px)를 두 칸 높이로 늘린 그림 한 장
+    glass = img(os.path.join(DOORS, "animated_door_glass_sliding_32x32.png"))
+    glass.crop((0, 0, 8 * 64, 64)).save(os.path.join(OUT_ASSETS, "maps", "school-door-h.png"))
+    glass.crop((0, 4, 4, 62)).resize((4, 2 * T), Image.NEAREST).save(os.path.join(OUT_ASSETS, "maps", "school-door-v.png"))
     lockers = [{"x": l["x"], "y": l["y"], "obj": o} for l, o in zip(LOCKERS, objs[len(TASKS):])]
     data = {
         "id": "school",

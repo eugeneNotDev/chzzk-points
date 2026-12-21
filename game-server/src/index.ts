@@ -179,6 +179,9 @@ export class Room extends DurableObject<Env> {
       case "sprint":
         this.game.sprint(id);
         break;
+      case "item":
+        this.game.useItem(id, typeof m.d === "number" ? m.d : undefined);
+        break;
       case "join":
         this.game.setJoined(id, m.on === true);
         this.rosterDirty = true;
@@ -200,6 +203,7 @@ export class Room extends DurableObject<Env> {
           if (err) this.send(conn.ws, JSON.stringify({ t: "err", error: err }));
         } else if (m.cmd === "abort") this.game.abort();
         else if (m.cmd === "wolf" && typeof m.id === "string") this.game.setWolf(m.id);
+        else if (m.cmd === "give" && typeof m.k === "string") this.game.giveTest(id, m.k);
         this.rosterDirty = true;
         break;
       }

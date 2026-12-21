@@ -31,19 +31,35 @@ export type Rules = {
   tickHz: number; gameSec: number; releaseSec: number; rageSec: number; taskSec: number; lockerUses: number; catchDist: number;
   sprintMul?: number; sprintSec?: number; sprintCooldown?: number;
   boardDist?: number; boardBreakSec?: number; boardStunSec?: number; doorCooldown?: number;
+  itemChance?: number; extRange?: number; extAngle?: number; extSec?: number; extSlowMul?: number; bananaSlipSec?: number;
+  alarmDelay?: number; alarmRingSec?: number; xraySec?: number; charmStunSec?: number;
   lockerMaxSec: number; taskCutSec: number; ghostTaskCutSec: number; ghostCutMaxSec: number; rageRevealEvery: number;
   sheepSpeed: number; wolfSpeed: number; wolfRageSpeed: number; ghostSpeed: number; radius: number; taskDist: number; lockerDist: number;
 };
-// 상태 한 줄: [번호, x×100, y×100, 방향, 상태비트, 임무진행 0~100]
-export type Row = [number, number, number, number, number, number];
-export const F = { moving: 1, ghost: 2, locker: 4, wolf: 8, ping: 16, task: 32, stun: 64 } as const;
-// b: 문 상태(번호 순서대로 한 글자씩 — 0 열림 · 1 닫힘 · 2 부서짐)
-export type Snap = { at: number; ph: Phase; tl: number; pu: number; p: Row[]; b?: string };
+// 상태 한 줄: [번호, x×100, y×100, 방향, 상태비트, 임무진행 0~100, 든 아이템(0 없음, 1~ ITEMS 순서)]
+export type Row = [number, number, number, number, number, number, number?];
+export const F = { moving: 1, ghost: 2, locker: 4, wolf: 8, ping: 16, task: 32, stun: 64, ext: 128 } as const;
+// 임무 보상 아이템 — 순서는 서버(game-server/src/game.ts의 ITEMS)와 같아야 함
+export const ITEMS = ["ext", "drink", "banana", "alarm", "key", "xray", "charm"] as const;
+export type ItemKind = (typeof ITEMS)[number];
+export const ITEM_INFO: Record<ItemKind, { icon: string; name: string; desc: string }> = {
+  ext: { icon: "🧯", name: "소화기", desc: "바라보는 쪽으로 뿌려요 — 맞은 늑대는 앞이 안 보이고 느려져요" },
+  drink: { icon: "🥤", name: "에너지 음료", desc: "질주를 바로 다시 쓸 수 있어요" },
+  banana: { icon: "🍌", name: "바나나 껍질", desc: "발밑에 놓아요 — 밟은 늑대가 미끄러져요" },
+  alarm: { icon: "⏰", name: "알람시계", desc: "발밑에 놓아요 — 잠시 뒤 울려서 늑대를 불러요" },
+  key: { icon: "🔑", name: "사물함 열쇠", desc: "사물함에 한 번 더 숨을 수 있어요" },
+  xray: { icon: "🥽", name: "투시 안경", desc: "잠깐 동안 늑대 위치가 보여요" },
+  charm: { icon: "🧿", name: "부적", desc: "들고만 있으면 한 번 잡혀도 버텨요" },
+};
+// b: 문 상태(번호 순서대로 한 글자씩 — 0 열림 · 1 닫힘 · 2 부서짐) · ba: 바나나 껍질 [x, y, …] · al: 알람시계 [x, y, 울리는중, …] (×100)
+export type Snap = { at: number; ph: Phase; tl: number; pu: number; p: Row[]; b?: string; ba?: number[]; al?: number[] };
 export type GameEvent =
   | { e: "start" } | { e: "hunt" } | { e: "catch"; i: number } | { e: "task"; i: number; k: number; cut: number }
   | { e: "fail"; i: number } | { e: "empty"; l: number } | { e: "end"; winner: "sheep" | "wolf" }
   | { e: "hide"; i: number; l: number } | { e: "out"; i: number; l: number; forced: boolean } | { e: "reveal" }
-  | { e: "sprint"; i: number } | { e: "board"; k: number; s: 0 | 1 | 2 } | { e: "breaking"; i: number; k: number } | { e: "stun"; i: number };
+  | { e: "sprint"; i: number } | { e: "board"; k: number; s: 0 | 1 | 2 } | { e: "breaking"; i: number; k: number } | { e: "stun"; i: number }
+  | { e: "got"; i: number; k: ItemKind } | { e: "item"; i: number; k: ItemKind; d: number } | { e: "exthit"; i: number }
+  | { e: "slip"; i: number; x: number; y: number } | { e: "alarm"; x: number; y: number } | { e: "charm"; i: number; w: number };
 
 export type MapInfo = {
   id: string; name: string; w: number; h: number; solid: string[];
@@ -71,13 +87,16 @@ type State = {
   lockersLeft: number;
   sprintIn: number; // 질주 다시 쓰기까지 남은 초(서버가 알려 줌)
   sprintAt: number; // 위 값을 받은 시각(performance.now)
+  item: ItemKind | null; // 들고 있는 아이템
+  practice: boolean; // 지금 판이 연습 판인지
+  xrayIn: number; // 투시 안경 남은 초(sprintAt 기준)
   watchKey: string | null; // 방송용 관전 주소 열쇠(주인에게만 옴)
   followId: string | null; // 방송 화면이 따라갈 사람(주인)
 };
 
 const initial: State = {
   status: "idle", error: null, you: null, myId: null, admin: false, watch: false, phase: "lobby", wolf: null, players: [],
-  result: null, rules: null, done: [], lockersLeft: 0, sprintIn: 0, sprintAt: 0, watchKey: null, followId: null,
+  result: null, rules: null, done: [], lockersLeft: 0, sprintIn: 0, sprintAt: 0, item: null, xrayIn: 0, practice: false, watchKey: null, followId: null,
 };
 
 let state: State = initial;
@@ -167,11 +186,12 @@ function onMessage(data: string) {
       if (m.you != null) send({ t: "look", look: savedLook() });
       break;
     case "roster":
-      set({ phase: m.ph as Phase, wolf: m.wolf as string | null, players: m.players as RosterPlayer[], result: (m.result as Result) ?? null });
+      set({ phase: m.ph as Phase, wolf: m.wolf as string | null, players: m.players as RosterPlayer[], result: (m.result as Result) ?? null, practice: m.practice === true });
       if (m.ph === "lobby") live.snaps = [];
       break;
     case "s": {
-      const snap: Snap = { at: performance.now(), ph: m.ph as Phase, tl: m.tl as number, pu: m.pu as number, p: m.p as Row[], b: typeof m.b === "string" ? m.b : "" };
+      const snap: Snap = { at: performance.now(), ph: m.ph as Phase, tl: m.tl as number, pu: m.pu as number, p: m.p as Row[], b: typeof m.b === "string" ? m.b : "",
+        ba: Array.isArray(m.ba) ? (m.ba as number[]) : [], al: Array.isArray(m.al) ? (m.al as number[]) : [] };
       live.snaps.push(snap);
       if (live.snaps.length > 6) live.snaps.shift();
       for (const e of m.ev as GameEvent[]) live.events.push(e);
@@ -179,7 +199,8 @@ function onMessage(data: string) {
       break;
     }
     case "me":
-      set({ done: m.done as number[], lockersLeft: m.lockers as number, sprintIn: typeof m.sprintIn === "number" ? m.sprintIn : 0, sprintAt: performance.now() });
+      set({ done: m.done as number[], lockersLeft: m.lockers as number, sprintIn: typeof m.sprintIn === "number" ? m.sprintIn : 0, sprintAt: performance.now(),
+        item: (m.item as ItemKind | null) ?? null, xrayIn: typeof m.xrayIn === "number" ? m.xrayIn : 0 });
       break;
     case "err": {
       const error = m.error as string;

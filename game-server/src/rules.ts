@@ -19,6 +19,19 @@ export const RULES = {
   boardStunSec: 2, // 문을 닫을 때 늑대가 문 자리에 있으면 부딪혀서 못 움직이는 시간
   boardStunImmuneSec: 10, // 늑대가 문에 한 번 부딪힌 뒤 이 시간 동안은 다시 부딪혀도 안 멈춤(여닫기 반복으로 묶어 두기 방지)
   doorCooldown: 0.8, // 한 문을 다시 여닫기까지(초) — 연타 방지
+  // 임무 보상 아이템 — 살아있는 네루가 임무를 끝내면 손이 비어 있을 때 이 확률로 하나 받음(한 번에 하나만 들 수 있음)
+  itemChance: 0.5,
+  itemWeights: { ext: 20, drink: 18, banana: 18, alarm: 16, key: 14, xray: 12, charm: 3 }, // 뽑힐 비율. 부적은 한 판에 한 번만 나옴
+  extRange: 3.2, // 소화기가 닿는 거리(칸)
+  extAngle: 40, // 소화기 퍼지는 각도(바라보는 방향 기준 양쪽 도)
+  extSec: 2.5, // 소화기 맞은 늑대: 이 시간 동안 시야가 거의 가려지고 느려짐
+  extSlowMul: 0.6,
+  bananaDist: 0.55, // 늑대가 바나나 껍질에서 이 거리 안에 오면 미끄러짐
+  bananaSlipSec: 1.2, // 미끄러져 못 움직이는 시간
+  alarmDelay: 3, // 알람시계를 놓고 울리기까지(초)
+  alarmRingSec: 4, // 울리는 시간 — 그동안 늑대 화면에 위치가 표시됨
+  xraySec: 5, // 투시 안경: 늑대 위치가 보이는 시간
+  charmStunSec: 1.5, // 부적: 잡힐 때 대신 깨지고 늑대가 이 시간 동안 튕겨서 못 움직임
   ghostSpeed: 3.6,
   radius: 0.3, // 캐릭터 충돌 반지름(칸)
   catchDist: 0.75, // 늑대가 이 거리 안이면 잡음

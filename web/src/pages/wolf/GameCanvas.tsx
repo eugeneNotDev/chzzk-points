@@ -4,7 +4,7 @@
 // 그리는 순서: 맵 → 임무 지점 빛 → 캐릭터(아래쪽이 앞) → 어둠(내 주변만 밝음) → 이름표·경고 표시.
 // 임무 안내·진행 막대·스킬 체크는 캔버스 위에 겹친 HTML(TaskOverlay).
 import { useEffect, useRef, useState, type PointerEvent as RPointerEvent } from "react";
-import { F, live, send, wolfState, type GameEvent, type MapInfo, type Row, type Rules, type Snap } from "../../lib/wolf";
+import { F, ITEM_INFO, ITEMS, live, send, wolfState, type GameEvent, type ItemKind, type MapInfo, type Row, type Rules, type Snap } from "../../lib/wolf";
 import { characterSheet, frameRect, FRAME_H, FRAME_W, TILE, type Assets } from "./sprites";
 import { playSfx, unlockSfx } from "./sfx";
 import { actionOf, getSettings, keyLabel } from "./settings";
@@ -105,6 +105,9 @@ export function GameCanvas({ assets, onEvent }: Props) {
   const touchVec = useRef<{ x: number; y: number } | null>(null);
   const sprint = useRef({ until: 0, readyAt: 0, sentAt: 0 });
   const [sprintUi, setSprintUi] = useState<{ left: number; active: boolean } | null>(null);
+  const [itemUi, setItemUi] = useState<ItemKind | null>(null);
+  const xrayUntil = useRef(0); // 투시 안경이 끝나는 시각(performance.now)
+  const myDir = useRef(3); // 내가 바라보는 방향(소화기 뿌리는 쪽)
   const inputVec = useRef({ x: 0, y: 0 }); // 지금 서버에 알린 방향(내 예측 이동에도 씀)
   // 스킬 체크: 시작 시각, 성공 구간 시작 각도
   const skill = useRef<{ start: number; zone: number } | null>(null);
@@ -186,6 +189,13 @@ export function GameCanvas({ assets, onEvent }: Props) {
     playSfx("sprint", 0.7);
   }
 
+  // 아이템 쓰기 — 서버가 판정하고, 결과(소리·그림)는 서버 알림으로 받음
+  function fireItem() {
+    const st = wolfState();
+    if (st.phase !== "play" || !st.item) return;
+    send({ t: "item", d: myDir.current });
+  }
+
   useEffect(() => {
     const MOVE = new Set(["up", "down", "left", "right"]);
     const down = (e: KeyboardEvent) => {
@@ -204,6 +214,7 @@ export function GameCanvas({ assets, onEvent }: Props) {
       else if (a === "locker") send({ t: "locker" });
       else if (a === "skill") pressSkill();
       else if (a === "sprint") trySprint();
+      else if (a === "item") fireItem();
     };
     const up = (e: KeyboardEvent) => {
       const had = keys.current.delete(e.code);
@@ -283,6 +294,11 @@ export function GameCanvas({ assets, onEvent }: Props) {
 
     let lastSprintAt = 0;
     let breakingUntil = 0;
+    let itemKey = "";
+    // 소화기 뿌린 자국(바라보는 쪽으로 퍼지는 하얀 연기) — 0.8초
+    const sprays: { x: number; y: number; ang: number; at: number }[] = [];
+    // 부적이 깨질 때 번쩍이는 빛
+    const flashes: { x: number; y: number; at: number; color: string }[] = [];
     let sprintKey = "";
     const draw = (now: number) => {
       raf = requestAnimationFrame(draw);
@@ -310,7 +326,48 @@ export function GameCanvas({ assets, onEvent }: Props) {
           setSprintUi(ui);
         }
       }
+      if (st.xrayIn > 0) xrayUntil.current = Math.max(xrayUntil.current, st.sprintAt + st.xrayIn * 1000);
+      {
+        const row = live.snaps[live.snaps.length - 1]?.p.find((x) => x[0] === st.you);
+        const it = row && !(row[4] & (F.wolf | F.ghost)) && st.phase === "play" ? st.item : null;
+        if ((it ?? "") !== itemKey) {
+          itemKey = it ?? "";
+          setItemUi(it);
+        }
+      }
       for (const e of live.events.splice(0)) {
+        const lastRows = live.snaps[live.snaps.length - 1]?.p;
+        const rowOf = (i: number) => lastRows?.find((r) => r[0] === i);
+        const myRow = st.you != null ? rowOf(st.you) : undefined;
+        // 내 위치에서 멀수록 작게(최소 0.2)
+        const volAt = (x: number, y: number, base = 1) =>
+          myRow ? base * Math.max(0.2, 1 - Math.hypot(x - myRow[1] / 100, y - myRow[2] / 100) / 22) : base * 0.6;
+        if (e.e === "got" && e.i === st.you) playSfx("item-get", 0.9);
+        else if (e.e === "item") {
+          const r = rowOf(e.i);
+          if (r) {
+            const x = r[1] / 100, y = r[2] / 100;
+            if (e.k === "ext") {
+              sprays.push({ x, y, ang: [0, -Math.PI / 2, Math.PI, Math.PI / 2][e.d] ?? 0, at: now });
+              playSfx("spray", volAt(x, y));
+            } else if (e.i === st.you) playSfx("item-use", 0.8);
+          }
+          if (e.i === st.you && e.k === "xray") xrayUntil.current = now + (rules?.xraySec ?? 5) * 1000;
+          if (e.i === st.you && e.k === "drink") sprint.current.readyAt = now;
+        } else if (e.e === "exthit" && e.i === st.you) {
+          shakeUntil = now + 400;
+        } else if (e.e === "slip") {
+          bursts.push({ x: e.x / 100, y: e.y / 100 + 0.3, at: now });
+          playSfx("slip", volAt(e.x / 100, e.y / 100));
+          if (e.i === st.you) shakeUntil = now + 450;
+        } else if (e.e === "alarm") {
+          playSfx("alarm", volAt(e.x / 100, e.y / 100, 1));
+        } else if (e.e === "charm") {
+          const r = rowOf(e.i);
+          if (r) flashes.push({ x: r[1] / 100, y: r[2] / 100 - 0.5, at: now, color: "160,220,255" });
+          playSfx("charm", r ? volAt(r[1] / 100, r[2] / 100) : 0.8);
+          if (e.w === st.you || e.i === st.you) shakeUntil = now + 450;
+        }
         if (e.e === "hide" && e.i === st.you) {
           playSfx("locker-in", 0.9);
           lockerAt = now;
@@ -397,10 +454,12 @@ export function GameCanvas({ assets, onEvent }: Props) {
         } else {
           if (movingIn) {
             const sprinting = !wolf && !ghost && now < sprint.current.until;
-            const speed = wolf ? (rage ? rules.wolfRageSpeed : rules.wolfSpeed) : ghost ? rules.ghostSpeed : rules.sheepSpeed * (sprinting ? (rules.sprintMul ?? 1) : 1);
+            const slow = wolf && flags & F.ext ? (rules.extSlowMul ?? 1) : 1;
+            const speed = wolf ? (rage ? rules.wolfRageSpeed : rules.wolfSpeed) * slow : ghost ? rules.ghostSpeed : rules.sheepSpeed * (sprinting ? (rules.sprintMul ?? 1) : 1);
             // 닫힌 문 칸은 유령 빼고 다 막힘(서버와 같게)
             move(pred, mx * speed * dt, my * speed * dt, rules.radius, ghost, ghost ? undefined : (x, y) => boardTile.get(y * info.w + x) !== undefined && (snap.b ?? "")[boardTile.get(y * info.w + x)!] === "1");
             pred.dir = Math.abs(mx) >= Math.abs(my) ? (mx > 0 ? 0 : 2) : my < 0 ? 1 : 3;
+            myDir.current = pred.dir;
           }
           // 서버 위치와 차이 맞추기 — 많이 어긋나면 바로. 서버 쪽도 멈춘 뒤에만 부드럽게 맞춤
           // (서버가 보낸 위치는 왕복 시간만큼 늦어서, 움직이는 동안 맞추면 뒤로 끌려가 보임)
@@ -520,8 +579,9 @@ export function GameCanvas({ assets, onEvent }: Props) {
         if (f.base < viewT || f.y / TILE > viewB || (f.x + f.w) / TILE < viewL || f.x / TILE > viewR) continue;
         items.push({ key: f.base, draw: () => g.drawImage(assets.front, f.x, f.y, f.w, f.h, f.x, f.y, f.w, f.h) });
       }
-      // 문 — 가로 출입구는 문 두 짝(벽 앞면에 붙음), 세로 출입구는 옆에서 본 문. 여닫힐 때 0.18초 동안 프레임을 넘김.
-      // 네루가 가까우면 초록 빛, 늑대가 닫힌 문에 가까우면 붉은 빛. 부서진 문은 안 그림(그냥 뚫린 출입구)
+      // 문 — 유리 미닫이문. 가로 출입구는 문 두 짝이 양쪽 벽으로 밀려 들어가고(시트 0 닫힘 → 7 열림),
+      // 세로 출입구는 위에서 문 옆면(얇은 문틀)만 보이고 열리면 위쪽 벽 속으로 들어감. 여닫힐 때 0.25초 동안 움직임.
+      // 네루가 가까우면 초록 빛, 늑대가 닫힌 문에 가까우면 붉은 빛. 깨진 문은 문틀만 남음(열린 모습, 흐리게)
       if (info.boards && (assets.doorH || assets.doorV)) {
         info.boards.forEach((b, k) => {
           const st0 = (snap.b ?? "")[k] ?? "0";
@@ -530,36 +590,55 @@ export function GameCanvas({ assets, onEvent }: Props) {
             an.at = an.st === "2" || st0 === "2" ? 0 : now;
             an.st = st0;
           }
-          if (st0 === "2") return;
-          const p = an.at ? Math.min(1, (now - an.at) / 180) : 1;
-          // 0 닫힘 ~ 4 활짝 열림
-          const frame = Math.round(st0 === "1" ? 4 * (1 - p) : 4 * p);
-          const [[x0, y0], [x1, y1]] = b.tiles;
+          const p = an.at ? Math.min(1, (now - an.at) / 250) : 1;
+          // 0 닫힘 ~ 1 활짝 열림
+          const open = st0 === "1" ? 1 - p : st0 === "0" ? p : 1;
+          const [[x0, y0], [, y1]] = b.tiles;
           const horiz = y0 === y1;
           const near = k === nearBoard;
+          if (!horiz && open >= 1) return;
           items.push({
             key: Math.max(y0, y1) + 1,
             draw: () => {
               g.save();
+              if (st0 === "2") g.globalAlpha = 0.55;
               if (near && me) {
                 g.shadowColor = iAmWolf ? "rgba(255,110,120,1)" : "rgba(110,255,200,1)";
                 g.shadowBlur = 14 * dpr;
               }
               if (horiz && assets.doorH) {
-                const img = assets.doorH;
-                const by = (y0 + 1) * TILE - TILE * 2;
-                g.drawImage(img, frame * TILE, 0, TILE, TILE * 2, x0 * TILE, by, TILE, TILE * 2);
-                // 오른쪽 짝은 좌우를 뒤집어서(손잡이가 가운데로)
-                g.translate((x1 + 1) * TILE, 0);
-                g.scale(-1, 1);
-                g.drawImage(img, frame * TILE, 0, TILE, TILE * 2, 0, by, TILE, TILE * 2);
+                const frame = Math.round(open * 7);
+                g.drawImage(assets.doorH, frame * TILE * 2, 0, TILE * 2, TILE * 2, x0 * TILE, (y0 + 1) * TILE - TILE * 2, TILE * 2, TILE * 2);
               } else if (!horiz && assets.doorV) {
-                g.drawImage(assets.doorV, frame * TILE * 2, 0, TILE * 2, TILE * 3, x0 * TILE + TILE / 2 - 42, (Math.max(y0, y1) + 1) * TILE - TILE * 3, TILE * 2, TILE * 3);
+                // 열릴수록 위로 짧아짐(벽 속으로 밀려 들어가는 느낌)
+                const h = TILE * 2 * (1 - open);
+                const top = Math.min(y0, y1) * TILE;
+                g.drawImage(assets.doorV, 0, 0, 4, TILE * 2 * (1 - open), x0 * TILE + TILE / 2 - 2, top, 4, h);
               }
               g.restore();
             },
           });
         });
+      }
+      // 바닥에 놓인 바나나 껍질·알람시계 — 그림 대신 이모지(작게). 알람시계는 늑대 화면엔 안 보임(울리기 전까지 미끼)
+      {
+        const ba = snap.ba ?? [];
+        for (let i = 0; i + 1 < ba.length; i += 2) {
+          const bx = ba[i] / 100, by = ba[i + 1] / 100;
+          items.push({ key: by, draw: () => drawEmoji(g, "🍌", bx * TILE, by * TILE + 4, 18) });
+        }
+        const al = snap.al ?? [];
+        for (let i = 0; i + 2 < al.length; i += 3) {
+          const ax = al[i] / 100, ay = al[i + 1] / 100, ringing = al[i + 2] === 1;
+          if (iAmWolf && !ringing) continue;
+          items.push({
+            key: ay,
+            draw: () => {
+              const jig = ringing ? Math.sin(t * 60) * 1.5 : 0;
+              drawEmoji(g, "⏰", ax * TILE + jig, ay * TILE + 2, 18);
+            },
+          });
+        }
       }
       // 임무 물건 — 물건 테두리가 금빛으로 은은하게 숨 쉬듯 빛남(가까이 가면 더 밝게)
       if (!iAmWolf) {
@@ -677,6 +756,52 @@ export function GameCanvas({ assets, onEvent }: Props) {
         g.restore();
       }
 
+      // 소화기 연기 — 바라보는 쪽으로 부채꼴로 퍼지며 사라짐
+      for (let i = sprays.length - 1; i >= 0; i--) {
+        const sp = sprays[i];
+        const k = (now - sp.at) / 800;
+        if (k >= 1) {
+          sprays.splice(i, 1);
+          continue;
+        }
+        const range = (rules?.extRange ?? 3.2) * TILE;
+        const spread = ((rules?.extAngle ?? 40) * Math.PI) / 180;
+        g.save();
+        for (let j = 0; j < 22; j++) {
+          const f = ((j * 0.618) % 1) * 2 - 1; // -1~1 고르게
+          const reach = (0.25 + 0.75 * ((j * 0.37) % 1)) * Math.min(1, k * 2.2);
+          const a = sp.ang + f * spread * 0.9;
+          const d = reach * range;
+          const r = (5 + 9 * reach) * (0.6 + k);
+          g.globalAlpha = (1 - k) * 0.55;
+          g.fillStyle = "#eef3fa";
+          g.beginPath();
+          g.arc(sp.x * TILE + Math.cos(a) * d, (sp.y - 0.4) * TILE + Math.sin(a) * d, r, 0, Math.PI * 2);
+          g.fill();
+        }
+        g.restore();
+      }
+      // 부적이 깨지는 빛 — 하늘색으로 번쩍 퍼짐
+      for (let i = flashes.length - 1; i >= 0; i--) {
+        const fl = flashes[i];
+        const k = (now - fl.at) / 700;
+        if (k >= 1) {
+          flashes.splice(i, 1);
+          continue;
+        }
+        g.save();
+        const R = (0.6 + 2.2 * k) * TILE;
+        const grd = g.createRadialGradient(fl.x * TILE, fl.y * TILE, 0, fl.x * TILE, fl.y * TILE, R);
+        grd.addColorStop(0, `rgba(${fl.color},${0.9 * (1 - k)})`);
+        grd.addColorStop(0.5, `rgba(${fl.color},${0.35 * (1 - k)})`);
+        grd.addColorStop(1, `rgba(${fl.color},0)`);
+        g.fillStyle = grd;
+        g.beginPath();
+        g.arc(fl.x * TILE, fl.y * TILE, R, 0, Math.PI * 2);
+        g.fill();
+        g.restore();
+      }
+
       // 어둠 — 내 주변만 밝음. 늑대는 풀려나기 전엔 앞이 안 보임
       g.setTransform(1, 0, 0, 1, 0, 0);
       dg.setTransform(1, 0, 0, 1, 0, 0);
@@ -687,6 +812,8 @@ export function GameCanvas({ assets, onEvent }: Props) {
       let radius = 0;
       if (me && !(iAmWolf && snap.ph === "release")) {
         radius = iAmWolf ? VIEW.wolf : iAmGhost ? VIEW.ghost : VIEW.sheep;
+        // 소화기 맞은 늑대는 바로 앞만 보임
+        if (iAmWolf && me.flags & F.ext) radius = 1.6;
         const [mx, my] = toScreen(me.x, me.y - 0.4);
         const R = radius * TILE * s;
         dg.globalCompositeOperation = "destination-out";
@@ -699,6 +826,24 @@ export function GameCanvas({ assets, onEvent }: Props) {
         dg.fill();
       }
       g.drawImage(dark, 0, 0);
+
+      // 울리는 알람시계 — 어둠 너머로도 노란 물결로 보임(늑대를 부르는 미끼)
+      {
+        const al = snap.al ?? [];
+        for (let i = 0; i + 2 < al.length; i += 3) {
+          if (al[i + 2] !== 1) continue;
+          const [sx, sy] = toScreen(al[i] / 100, al[i + 1] / 100 - 0.3);
+          for (let j = 0; j < 2; j++) {
+            const k = (t * 1.3 + j * 0.5) % 1;
+            g.strokeStyle = `rgba(255,214,90,${0.9 * (1 - k)})`;
+            g.lineWidth = 2.5 * dpr;
+            g.beginPath();
+            g.arc(sx, sy, (8 + 30 * k) * dpr, 0, Math.PI * 2);
+            g.stroke();
+          }
+          drawEmoji(g, "⏰", sx, sy, 16 * dpr);
+        }
+      }
 
       // 임무 표시 — 물건 위에 떠 있는 금색 느낌표. 어둠 위에 그려서 시야 밖에서도 흐릿하게 보임(길 찾기용)
       if (!iAmWolf && mine) {
@@ -729,6 +874,11 @@ export function GameCanvas({ assets, onEvent }: Props) {
         const [sx, sy] = toScreen(p.x, p.y - 1.95);
         const wolf = (p.flags & F.wolf) !== 0;
         nameTag(g, rp.n, sx, sy, dpr, wolf ? "wolf" : ghost ? "ghost" : p.idx === st.you ? "me" : "sheep");
+        // 방송 관전 화면: 들고 있는 아이템을 이름표 위에 작게
+        if (watch && !ghost) {
+          const code = snap.p.find((r) => r[0] === p.idx)?.[6] ?? 0;
+          if (code > 0) drawEmoji(g, ITEM_INFO[ITEMS[code - 1]].icon, sx, sy - 17 * dpr, 14 * dpr);
+        }
         // 남이 임무 중이면 이름표 아래 얇은 진행선
         if (p.flags & F.task && p.idx !== st.you) {
           const w = 30 * dpr;
@@ -741,7 +891,8 @@ export function GameCanvas({ assets, onEvent }: Props) {
 
       // 늑대 화면: 스킬 체크에 실패한 네루 위치가 어둠 너머로 보임 / 네루 화면: 마지막 1분엔 늑대 위치가 보임
       for (const p of list) {
-        const show = (iAmWolf && p.flags & F.ping) || (!iAmWolf && !watch && rage && p.flags & F.wolf && p.idx !== st.you);
+        const xray = now < xrayUntil.current;
+        const show = (iAmWolf && p.flags & F.ping) || (!iAmWolf && !watch && (rage || xray) && p.flags & F.wolf && p.idx !== st.you);
         if (!show) continue;
         const [sx, sy] = toScreen(p.x, p.y - 0.5);
         const k = (t * 1.6) % 1;
@@ -947,8 +1098,27 @@ export function GameCanvas({ assets, onEvent }: Props) {
               {sprintUi.left > 0 ? sprintUi.left : "질주"}
             </button>
           )}
+          {itemUi && itemUi !== "charm" && (
+            <button type="button" className={styles.touchBtn} onPointerDown={fireItem}>
+              {ITEM_INFO[itemUi].icon}
+            </button>
+          )}
         </div>
       </div>
+      {itemUi && (
+        <div className={styles.itemSlot} key={itemUi} aria-live="polite">
+          <span className={styles.itemIcon} aria-hidden>
+            {ITEM_INFO[itemUi].icon}
+          </span>
+          <span className={styles.itemText}>
+            <strong>
+              {itemUi !== "charm" && !TOUCH && <kbd>{keyLabel(getSettings().keys.item)}</kbd>}
+              {ITEM_INFO[itemUi].name}
+            </strong>
+            <small>{ITEM_INFO[itemUi].desc}</small>
+          </span>
+        </div>
+      )}
       {sprintUi && (
         <div className={`${styles.sprint} ${sprintUi.active ? styles.sprintOn : sprintUi.left === 0 ? styles.sprintReady : ""}`} aria-live="polite">
           <kbd>{TOUCH ? "질주" : keyLabel(getSettings().keys.sprint)}</kbd>
@@ -1037,6 +1207,16 @@ function drawMarker(g: CanvasRenderingContext2D, x: number, y: number, dpr: numb
   g.textAlign = "center";
   g.textBaseline = "middle";
   g.fillText("!", x, y + 0.5 * dpr);
+  g.restore();
+}
+
+// 이모지 하나를 (x, y) 가운데에 그림 — 아이템 표시용
+function drawEmoji(g: CanvasRenderingContext2D, ch: string, x: number, y: number, size: number) {
+  g.save();
+  g.font = `${Math.round(size)}px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif`;
+  g.textAlign = "center";
+  g.textBaseline = "middle";
+  g.fillText(ch, x, y);
   g.restore();
 }
 

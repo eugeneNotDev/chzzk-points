@@ -91,8 +91,14 @@ export type Player = {
   stunImmuneUntil: number; // 늑대: 이 시각까지는 문에 부딪혀도 안 멈춤
   breakBoard: number; // 늑대: 부수는 중인 문 번호(-1 없음)
   breakUntil: number;
+  item: ItemKind | null; // 들고 있는 아이템(네루)
+  slowUntil: number; // 늑대: 소화기 맞아서 느리고 앞이 안 보이는 시각까지
+  xrayUntil: number; // 네루: 투시 안경으로 늑대가 보이는 시각까지
   connected: boolean;
 };
+
+export const ITEMS = ["ext", "drink", "banana", "alarm", "key", "xray", "charm"] as const;
+export type ItemKind = (typeof ITEMS)[number];
 
 export type Result = {
   winner: "sheep" | "wolf";
@@ -118,6 +124,9 @@ export class Game {
   private boardAt = new Map<number, number>(); // 칸(y*w+x) → 문 번호
   events: unknown[] = []; // 이번 틱에 일어난 일(잡힘, 임무 완료 등) — 상태와 같이 보내고 비움
   private nextIdx = 1;
+  bananas: { x: number; y: number }[] = []; // 바닥에 놓인 바나나 껍질
+  alarms: { x: number; y: number; ringAt: number }[] = []; // 놓인 알람시계(ringAt부터 울림)
+  private charmGiven = false; // 이번 판에 부적이 나왔는지
 
   constructor(map: MapData, readonly ownerId: string) {
     this.map = map;
@@ -233,7 +242,7 @@ export class Game {
       idx: this.nextIdx++, id, name, look: { body: 0, eyes: 0, outfit: 0, hair: 0, acc: -1 }, joined: false, role: null,
       x: 0, y: 0, dir: 3, dx: 0, dy: 0, ghost: false, locker: -1, lockerSince: 0, lockerUses: 0, lockerReadyAt: 0,
       acting: false, taskIdx: -1, taskProg: 0, partial: new Map(), doneTasks: new Set(), want: null, wantAt: -99, budget: 0, taskCount: 0, caughtAt: null, catchReadyAt: 0,
-      pingUntil: 0, sprintUntil: 0, sprintReadyAt: 0, stunUntil: 0, stunImmuneUntil: 0, breakBoard: -1, breakUntil: 0, connected: true,
+      pingUntil: 0, sprintUntil: 0, sprintReadyAt: 0, stunUntil: 0, stunImmuneUntil: 0, breakBoard: -1, breakUntil: 0, item: null, slowUntil: 0, xrayUntil: 0, connected: true,
     };
     this.players.set(id, p);
     return p;
@@ -374,7 +383,7 @@ export class Game {
       const hidden = [...this.players.values()].find((s) => s.locker === li);
       p.catchReadyAt = this.t + RULES.catchCooldownSec;
       if (hidden) {
-        this.leaveLocker(hidden, false);
+        this.leaveLocker(hidden, hidden.item === "charm");
         this.catchSheep(p, hidden);
       } else this.events.push({ e: "empty", l: li });
     }
@@ -442,7 +451,7 @@ export class Game {
     for (const p of this.players.values()) {
       Object.assign(p, {
         role: null, ghost: false, locker: -1, lockerUses: 0, lockerReadyAt: 0, acting: false, taskIdx: -1, taskProg: 0,
-        taskCount: 0, caughtAt: null, catchReadyAt: 0, pingUntil: 0, sprintUntil: 0, sprintReadyAt: 0, stunUntil: 0, stunImmuneUntil: 0, breakBoard: -1, breakUntil: 0, dx: 0, dy: 0, dir: 3,
+        taskCount: 0, caughtAt: null, catchReadyAt: 0, pingUntil: 0, sprintUntil: 0, sprintReadyAt: 0, stunUntil: 0, stunImmuneUntil: 0, breakBoard: -1, breakUntil: 0, item: null, slowUntil: 0, xrayUntil: 0, dx: 0, dy: 0, dir: 3,
       });
       p.doneTasks = new Set();
       p.partial = new Map();
@@ -461,6 +470,9 @@ export class Game {
     this.practice = practice;
     this.boards = (this.map.boards ?? []).map(() => 0);
     this.doorReadyAt = this.boards.map(() => 0);
+    this.bananas = [];
+    this.alarms = [];
+    this.charmGiven = false;
     this.boardAt.clear();
     (this.map.boards ?? []).forEach((b, k) => b.tiles.forEach(([x, y]) => this.boardAt.set(y * this.map.w + x, k)));
     this.t = 0;
@@ -534,7 +546,9 @@ export class Game {
       }
       const sprinting = p.role === "sheep" && !p.ghost && this.t < p.sprintUntil;
       const speed =
-        p.role === "wolf" ? (rage ? RULES.wolfRageSpeed : RULES.wolfSpeed) : p.ghost ? RULES.ghostSpeed : RULES.sheepSpeed * (sprinting ? RULES.sprintMul : 1);
+        p.role === "wolf"
+          ? (rage ? RULES.wolfRageSpeed : RULES.wolfSpeed) * (this.t < p.slowUntil ? RULES.extSlowMul : 1)
+          : p.ghost ? RULES.ghostSpeed : RULES.sheepSpeed * (sprinting ? RULES.sprintMul : 1);
       const moving = p.dx !== 0 || p.dy !== 0;
       if (moving && p.taskIdx >= 0) this.stopTask(p); // 임무 중에 움직이면 임무가 멈춤(진행도는 기억)
       // 이동 허용량: 속도의 1.3배까지 쌓임(전송이 몰려 와도 받아들이게), 최대 0.6초어치
@@ -554,6 +568,22 @@ export class Game {
     }
 
     if (this.phase === "play") {
+      // 바나나 껍질 — 늑대가 밟으면 미끄러져 잠깐 못 움직임(껍질은 없어짐)
+      const w0 = [...this.players.values()].find((p) => p.role === "wolf");
+      if (w0 && this.t >= w0.stunUntil && w0.breakBoard < 0) {
+        const bi = this.bananas.findIndex((b) => Math.hypot(b.x - w0.x, b.y - w0.y) <= RULES.bananaDist);
+        if (bi >= 0) {
+          const b = this.bananas.splice(bi, 1)[0];
+          w0.stunUntil = this.t + RULES.bananaSlipSec;
+          w0.want = null;
+          this.events.push({ e: "slip", i: w0.idx, x: Math.round(b.x * 100), y: Math.round(b.y * 100) });
+        }
+      }
+      // 알람시계 — 울리기 시작할 때 한 번 알리고, 다 울리면 없어짐
+      for (const a of this.alarms) {
+        if (this.t >= a.ringAt && this.t - dt < a.ringAt) this.events.push({ e: "alarm", x: Math.round(a.x * 100), y: Math.round(a.y * 100) });
+      }
+      this.alarms = this.alarms.filter((a) => this.t < a.ringAt + RULES.alarmRingSec);
       // 잡기 — 늑대 근처의 살아있는 네루(사물함 밖)
       const wolf = [...this.players.values()].find((p) => p.role === "wolf");
       if (wolf && this.t >= wolf.catchReadyAt && this.t >= wolf.stunUntil && wolf.breakBoard < 0) {
@@ -572,6 +602,16 @@ export class Game {
   }
 
   private catchSheep(wolf: Player, s: Player) {
+    // 부적이 있으면 대신 깨지고 늑대가 튕겨서 잠깐 못 움직임
+    if (s.item === "charm") {
+      s.item = null;
+      wolf.stunUntil = this.t + RULES.charmStunSec;
+      wolf.want = null;
+      wolf.catchReadyAt = this.t + RULES.charmStunSec + RULES.catchCooldownSec;
+      this.events.push({ e: "charm", i: s.idx, w: wolf.idx });
+      return;
+    }
+    s.item = null;
     s.ghost = true;
     s.caughtAt = this.t;
     this.stopTask(s);
@@ -592,6 +632,7 @@ export class Game {
       if (p.ghost) this.ghostCut += cut;
       this.timeLeft = Math.max(0, this.timeLeft - cut);
       this.events.push({ e: "task", i: p.idx, k: p.taskIdx, cut });
+      if (!p.ghost && !p.item && Math.random() < RULES.itemChance) this.giveItem(p);
       p.taskIdx = -1;
       p.taskProg = 0;
       p.acting = false;
@@ -665,20 +706,91 @@ export class Game {
     this.events.push({ e: "end", winner });
   }
 
+  giveItem(p: Player, kind?: ItemKind) {
+    if (!kind) {
+      const pool = ITEMS.filter((k) => k !== "charm" || !this.charmGiven);
+      const total = pool.reduce((a, k) => a + RULES.itemWeights[k], 0);
+      let r = Math.random() * total;
+      kind = pool.find((k) => (r -= RULES.itemWeights[k]) < 0) ?? pool[0];
+    }
+    if (kind === "charm") this.charmGiven = true;
+    p.item = kind;
+    this.events.push({ e: "got", i: p.idx, k: kind });
+  }
+
+  // 연습 판에서 주인이 시험해 보려고 아이템을 바로 받음(살아있는 네루일 때만)
+  giveTest(id: string, k: string) {
+    const p = this.players.get(id);
+    if (!this.practice || this.phase !== "play" || !p || p.role !== "sheep" || p.ghost) return;
+    if ((ITEMS as readonly string[]).includes(k)) this.giveItem(p, k as ItemKind);
+  }
+
+  // 아이템 쓰기(F) — 부적은 들고만 있으면 저절로 발동하니까 눌러도 아무 일 없음
+  useItem(id: string, dir?: number) {
+    const p = this.players.get(id);
+    if (!p || p.role !== "sheep" || p.ghost || p.locker >= 0 || !p.item || this.phase !== "play") return;
+    const k = p.item;
+    if (k === "charm") return;
+    if (dir !== undefined && dir >= 0 && dir <= 3) p.dir = dir;
+    p.item = null;
+    if (k === "ext") {
+      // 바라보는 방향으로 부채꼴. 벽·닫힌 문 너머는 안 닿음
+      const ang = [0, -Math.PI / 2, Math.PI, Math.PI / 2][p.dir];
+      for (const w of this.players.values()) {
+        if (w.role !== "wolf") continue;
+        const dx = w.x - p.x, dy = w.y - p.y;
+        const d = Math.hypot(dx, dy);
+        let diff = Math.abs(Math.atan2(dy, dx) - ang);
+        if (diff > Math.PI) diff = 2 * Math.PI - diff;
+        if (d <= RULES.extRange && (d < 0.6 || diff <= (RULES.extAngle * Math.PI) / 180) && this.lineClear(p.x, p.y, w.x, w.y)) {
+          w.slowUntil = this.t + RULES.extSec;
+          this.events.push({ e: "exthit", i: w.idx });
+        }
+      }
+    } else if (k === "drink") {
+      p.sprintReadyAt = this.t;
+    } else if (k === "banana") {
+      this.bananas.push({ x: p.x, y: p.y });
+    } else if (k === "alarm") {
+      this.alarms.push({ x: p.x, y: p.y, ringAt: this.t + RULES.alarmDelay });
+    } else if (k === "key") {
+      p.lockerUses--; // 남은 횟수 +1(기본 횟수를 넘어도 됨)
+    } else if (k === "xray") {
+      p.xrayUntil = this.t + RULES.xraySec;
+    }
+    this.events.push({ e: "item", i: p.idx, k, d: p.dir });
+  }
+
+  // 두 점 사이에 벽이나 닫힌 문이 없는지
+  private lineClear(ax: number, ay: number, bx: number, by: number) {
+    const n = Math.ceil(Math.hypot(bx - ax, by - ay) / 0.1) + 1;
+    for (let i = 0; i <= n; i++) {
+      const f = i / n;
+      const tx = Math.floor(ax + (bx - ax) * f), ty = Math.floor(ay + (by - ay) * f);
+      if (this.solid(tx, ty) || this.doorClosedAt(tx, ty)) return false;
+    }
+    return true;
+  }
+
   // 화면으로 보내는 상태. 위치는 소수 둘째 자리까지(×100 정수)로 줄여서 보냄.
-  // 각 줄: [번호, x, y, 방향, 상태비트, 임무진행(0~100)]
-  //   상태비트: 1 움직이는 중, 2 유령, 4 사물함 안, 8 늑대, 16 위치 드러남(스킬 실패), 32 임무 중, 64 못 움직임(판자에 깔림·부수는 중)
-  //   b: 판자 상태(번호 순서대로 한 글자씩, 0 서 있음 · 1 내려짐 · 2 부서짐)
+  // 각 줄: [번호, x, y, 방향, 상태비트, 임무진행(0~100), 든 아이템(0 없음, 1~ ITEMS 순서)]
+  //   상태비트: 1 움직이는 중, 2 유령, 4 사물함 안, 8 늑대, 16 위치 드러남(스킬 실패), 32 임무 중, 64 못 움직임(문에 부딪힘·부수는 중·미끄러짐·부적에 튕김),
+  //             128 소화기 맞음(늑대: 앞이 거의 안 보이고 느림)
+  //   b: 문 상태(번호 순서대로 한 글자씩, 0 열림 · 1 닫힘 · 2 부서짐)
+  //   ba: 바나나 껍질 [x, y, x, y, …](×100) · al: 알람시계 [x, y, 울리는중(0/1), …](×100)
   snapshot() {
     const rows: number[][] = [];
     for (const p of this.players.values()) {
       if (!p.role) continue;
       const flags =
         (p.dx || p.dy ? 1 : 0) | (p.ghost ? 2 : 0) | (p.locker >= 0 ? 4 : 0) | (p.role === "wolf" ? 8 : 0) |
-        (this.t < p.pingUntil ? 16 : 0) | (p.taskIdx >= 0 ? 32 : 0) | (this.t < p.stunUntil || p.breakBoard >= 0 ? 64 : 0);
-      rows.push([p.idx, Math.round(p.x * 100), Math.round(p.y * 100), p.dir, flags, Math.round(p.taskProg * 100)]);
+        (this.t < p.pingUntil ? 16 : 0) | (p.taskIdx >= 0 ? 32 : 0) | (this.t < p.stunUntil || p.breakBoard >= 0 ? 64 : 0) | (this.t < p.slowUntil ? 128 : 0);
+      rows.push([p.idx, Math.round(p.x * 100), Math.round(p.y * 100), p.dir, flags, Math.round(p.taskProg * 100), p.item ? ITEMS.indexOf(p.item) + 1 : 0]);
     }
-    return { t: "s", ph: this.phase, tl: Math.max(0, Math.round(this.timeLeft * 10) / 10), pu: Math.round((this.phaseUntil - this.t) * 10) / 10, p: rows, b: this.boards.join(""), ev: this.events.splice(0) };
+    return { t: "s", ph: this.phase, tl: Math.max(0, Math.round(this.timeLeft * 10) / 10), pu: Math.round((this.phaseUntil - this.t) * 10) / 10, p: rows, b: this.boards.join(""),
+      ba: this.bananas.flatMap((b) => [Math.round(b.x * 100), Math.round(b.y * 100)]),
+      al: this.alarms.flatMap((a) => [Math.round(a.x * 100), Math.round(a.y * 100), this.t >= a.ringAt ? 1 : 0]),
+      ev: this.events.splice(0) };
   }
 
   // 대기실·명단 정보(사람이 들어오고 나갈 때나 외형이 바뀔 때만 보냄)
@@ -688,6 +800,7 @@ export class Game {
       ph: this.phase,
       map: this.map.id,
       wolf: this.wolfId,
+      practice: this.practice,
       players: [...this.players.values()].map((p) => ({ i: p.idx, id: p.id, n: p.name, look: p.look, j: p.joined, r: p.role, c: p.connected })),
       result: this.result,
     };
@@ -702,6 +815,8 @@ export class Game {
       done: [...p.doneTasks],
       lockers: RULES.lockerUses - p.lockerUses,
       sprintIn: Math.max(0, Math.round((p.sprintReadyAt - this.t) * 10) / 10), // 질주 다시 쓰기까지 남은 초
+      item: p.item, // 들고 있는 아이템
+      xrayIn: Math.max(0, Math.round((p.xrayUntil - this.t) * 10) / 10), // 투시 안경 남은 초
     };
   }
 }

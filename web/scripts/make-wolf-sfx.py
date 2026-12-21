@@ -39,7 +39,7 @@ def noise(sec, lp=0.0):
 
 
 def mix(*parts):
-    n = max(len(p) for _, p in parts)
+    n = max(int(off * SR) + len(p) for off, p in parts)
     y = np.zeros(n)
     for off, p in parts:
         i = int(off * SR)
@@ -101,19 +101,52 @@ def sprint(sec=2.0):
     steps = [(0.1 + i * 0.14, step() * (1 if i < 11 else 0.6)) for i in range(int((sec - 0.2) / 0.14))]
     return mix((0, wind * bed * 0.8 + sweep), *steps)
 save("sprint", sprint())
-# 문 닫기 — 나무 문이 "쾅" 닫히고 걸쇠가 "딸깍"
+# 유리 미닫이문 — 바퀴가 레일을 "드르륵" 구르는 소리(거친 저음 잡음 + 잘게 떨리는 진폭)
 wood = lambda f, d: tone(f, 0.35, ((1, 1), (1.7, 0.6), (2.9, 0.35)), a=0.001, d=d, curve=5)
-latch = lambda: mix((0, noise(0.02) * env(int(SR * 0.02), 0.0005, 0.005, 5) * 0.5), (0, tone(2100, 0.05, ((1, 1), (2.4, 0.4)), a=0.0005, d=0.012)))
-save("board-drop", mix((0, noise(0.15, lp=0.3) * env(int(SR * 0.15), 0.001, 0.04, 5) * 0.8), (0, wood(110, 0.14)), (0.003, wood(210, 0.07) * 0.6), (0.07, latch() * 0.8)))
-# 문 열기 — 걸쇠 "딸깍" + 짧게 삐걱
-def creak(sec=0.32):
+def roll(sec):
     x = t(sec)
-    f = 520 + 160 * np.sin(2 * np.pi * 3 * x)
-    tick = (np.sin(2 * np.pi * np.cumsum(38 + 10 * x) / SR) > 0.85).astype(float)
-    y = np.sin(2 * np.pi * np.cumsum(f) / SR) * (0.4 + 0.6 * tick)
-    return y * np.sin(np.pi * np.clip(x / sec, 0, 1)) ** 1.5 * 0.35
-save("door-open", mix((0, latch()), (0.05, creak())))
-# 문 부서짐 — 나무가 "우지끈" 갈라지는 소리(짧은 딱딱 소리 여러 번 + 무너지는 소리)
-crack = lambda: noise(0.04) * env(int(SR * 0.04), 0.0005, 0.01, 5)
-save("board-break", mix((0, crack()), (0.05, crack() * 0.8), (0.09, crack() * 0.9), (0.13, wood(120, 0.15) * 0.9), (0.14, noise(0.3, lp=0.25) * env(int(SR * 0.3), 0.002, 0.09, 5) * 0.7)))
+    rumble = noise(sec, lp=0.05) * (0.6 + 0.4 * (np.sin(2 * np.pi * 38 * x) > 0))
+    return rumble * np.sin(np.pi * np.clip(x / sec, 0, 1)) ** 0.7
+clack = lambda f=1800: mix((0, noise(0.03) * env(int(SR * 0.03), 0.0005, 0.008, 5) * 0.6), (0, tone(f, 0.08, ((1, 1), (2.6, 0.5)), a=0.0005, d=0.02)), (0, tone(160, 0.15, ((1, 1),), a=0.001, d=0.04) * 0.7))
+# 닫기 — 드르륵 미끄러지다 "탁" 하고 맞물림
+save("board-drop", mix((0, roll(0.26) * 0.8), (0.24, clack())))
+# 열기 — 걸쇠 "딸깍" 뒤 드르륵
+save("door-open", mix((0, clack(2300) * 0.5), (0.04, roll(0.28) * 0.7)))
+# 깨짐 — 유리가 "와장창"(높은 깨지는 소리 + 흩어지는 유리 조각 딸랑딸랑)
+def shatter():
+    hi = noise(0.5) * env(int(SR * 0.5), 0.001, 0.12, 4)
+    hi = hi - noise(0.5, lp=0.3) * env(int(SR * 0.5), 0.001, 0.12, 4) * 0.8  # 저음 빼서 날카롭게
+    rng = np.random.default_rng(3)
+    bits = [(0.05 + rng.random() * 0.5, tone(2500 + rng.random() * 3500, 0.12, ((1, 1), (2.7, 0.4)), a=0.0005, d=0.03) * (0.25 + rng.random() * 0.3)) for _ in range(14)]
+    return mix((0, hi), (0, tone(110, 0.3, ((1, 1),), a=0.001, d=0.08) * 0.6), *bits)
+save("board-break", shatter())
+
+# 아이템 받음 — 반짝이는 짧은 세 음
+save("item-get", mix(*[(i * 0.06, tone(f, 0.5, bell, d=0.2) * (0.9 - i * 0.15)) for i, f in enumerate([1319, 1568, 2093])]))
+# 아이템 씀 — 짧은 "뿅"
+def pop():
+    x = t(0.16)
+    return np.sin(2 * np.pi * np.cumsum(500 + 900 * x / 0.16) / SR) * env(len(x), 0.002, 0.06, 4)
+save("item-use", pop())
+# 소화기 — "치이익" 뿜는 소리
+def spray(sec=0.8):
+    x = t(sec)
+    n = noise(sec) - noise(sec, lp=0.2) * 0.9
+    return n * np.clip(x / 0.03, 0, 1) * np.clip((sec - x) / 0.35, 0, 1) * 0.8
+save("spray", spray())
+# 바나나 미끄러짐 — "쭈욱" 내려가는 소리 + "쿵"
+def slide_down(sec=0.35):
+    x = t(sec)
+    return np.sin(2 * np.pi * np.cumsum(900 - 650 * x / sec) / SR) * np.sin(np.pi * np.clip(x / sec, 0, 1)) * 0.5
+save("slip", mix((0, slide_down()), (0.3, tone(80, 0.4, ((1, 1), (1.5, 0.4)), a=0.002, d=0.12)), (0.3, noise(0.1, lp=0.3) * env(int(SR * 0.1), 0.001, 0.03, 5) * 0.6)))
+# 알람시계 — "따르르릉" 4초(울리는 동안 계속)
+def ring(sec=3.8):
+    x = t(sec)
+    bellish = sum(a * np.sin(2 * np.pi * f * x) for f, a in ((2100, 1), (2650, 0.5), (4200, 0.25)))
+    trill = (np.sin(2 * np.pi * 24 * x) > 0).astype(float)
+    gate = ((x % 0.9) < 0.6).astype(float)  # 울렸다 잠깐 쉬었다
+    return bellish * trill * gate * 0.5 * np.clip((sec - x) / 0.2, 0, 1)
+save("alarm", ring())
+# 부적 깨짐 — 맑은 "챙" + 흩어지는 반짝임
+save("charm", mix((0, tone(1760, 1.0, bell, d=0.5)), (0, tone(2637, 0.8, bell, d=0.35) * 0.6), (0.05, noise(0.3) * env(int(SR * 0.3), 0.001, 0.08, 5) * 0.3), (0.12, tone(3520, 0.5, bell, d=0.2) * 0.4)))
 print("만듦:", sorted(os.listdir(OUT)))

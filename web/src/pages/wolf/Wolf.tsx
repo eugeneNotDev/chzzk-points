@@ -10,6 +10,8 @@ import {
   connect,
   disconnect,
   ERROR_TEXT,
+  ITEM_INFO,
+  ITEMS,
   live,
   saveLook,
   savedLook,
@@ -291,6 +293,9 @@ function HowTo() {
           </li>
           <li>
             <kbd>{keyLabel(k.sprint)}</kbd> 질주 — 잠깐 빨라져요 (네루만)
+          </li>
+          <li>
+            <kbd>{keyLabel(k.item)}</kbd> 아이템 쓰기 — 임무를 끝내면 가끔 받아요 (🧯🥤🍌⏰🔑🥽🧿)
           </li>
         </ul>
         <p className={styles.roleNote}>
@@ -678,6 +683,16 @@ function GameView({ assets }: { assets: Assets }) {
           판 중단
         </button>
       )}
+      {st.admin && !st.watch && st.practice && st.phase === "play" && (
+        <div className={styles.testItems} aria-label="연습용 아이템 받기">
+          <small>연습용</small>
+          {ITEMS.map((k) => (
+            <button key={k} type="button" title={ITEM_INFO[k].name} onClick={() => send({ t: "admin", cmd: "give", k })}>
+              {ITEM_INFO[k].icon}
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
@@ -984,6 +999,12 @@ function WatchLobby() {
                   <kbd>{keyLabel(DEFAULT_SETTINGS.keys.sprint)}</kbd>
                   <p>
                     질주 — {rules?.sprintSec ?? 2}초 동안 빨라져요 ({rules?.sprintCooldown ?? 20}초마다)
+                  </p>
+                </li>
+                <li>
+                  <kbd>{keyLabel(DEFAULT_SETTINGS.keys.item)}</kbd>
+                  <p>
+                    아이템 — 임무를 끝내면 가끔 받아요 · 소화기, 바나나 껍질, 알람시계, 부적 등
                   </p>
                 </li>
                 <li>
