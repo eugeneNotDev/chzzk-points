@@ -143,35 +143,62 @@ run(g2, RULES.releaseSec + 5); assert(g2.phase === "play", "늑대 없어도 판
   assert(s8.sprintUntil === until, "쿨타임 중엔 다시 못 씀");
   assert((g8.privateState("s") as { sprintIn: number }).sprintIn > 0, "남은 쿨타임을 알려줌");
 }
-// 판자: 네루가 내리면 늑대만 막힘, 늑대가 부수면 다시 지나감, 늑대가 판자 칸에 있으면 깔려서 잠깐 못 움직임
+// 문: 네루가 닫으면 모두 막힘(유령 빼고), 네루는 다시 열 수 있음, 늑대는 부숴야 지나감, 문 너머로는 못 잡음, 닫힐 때 늑대가 끼면 잠깐 못 움직임
 {
   const g9 = new Game(school as unknown as MapData, "OWNER");
   g9.join("OWNER", "유진"); g9.join("s", "양"); g9.setJoined("OWNER", true); g9.setJoined("s", true); g9.start();
   run(g9, RULES.releaseSec + 0.1);
   const w = g9.players.get("OWNER")!, sh = g9.players.get("s")!;
-  const k = 0; // 첫 판자(교실 A 출입구, 13줄 x 6~7)
+  const k = 0; // 첫 문(교실 A 출입구, 13줄 x 6~7)
   const c = g9.boardCenter(k);
+  const [tx, ty] = school.boards[k].tiles[0];
   sh.x = c.x; sh.y = c.y + 1.2; w.x = 30; w.y = 16;
   g9.act("s", true);
-  assert(g9.boards[k] === 1, "네루가 판자를 내림");
-  const [tx, ty] = school.boards[k].tiles[0];
-  assert(g9.solidFor(w, tx, ty) && !g9.solidFor(sh, tx, ty), "내려진 판자는 늑대만 막음");
+  assert(g9.boards[k] === 1, "네루가 문을 닫음");
+  assert(g9.solidFor(w, tx, ty) && g9.solidFor(sh, tx, ty), "닫힌 문은 늑대도 네루도 막음");
   g9.act("s", true);
-  assert(g9.boards[k] === 1, "내려진 판자는 다시 못 내림");
-  w.x = c.x; w.y = c.y + 1.2;
+  assert(g9.boards[k] === 1, "바로 다시 누르면 무시(연타 방지)");
+  run(g9, RULES.doorCooldown + 0.05);
+  g9.act("s", true);
+  assert(g9.boards[k] === 0 && !g9.solidFor(sh, tx, ty), "네루가 문을 다시 엶");
+  run(g9, RULES.doorCooldown + 0.05);
+  g9.act("s", true);
+  assert(g9.boards[k] === 1, "다시 닫음");
+  // 문 너머로는 못 잡음 — 늑대를 문 바로 위쪽, 네루를 바로 아래쪽에 둠(잡는 거리 안)
+  w.x = c.x; w.y = ty - RULES.radius - 0.02; sh.x = c.x; sh.y = ty + 1 + RULES.radius + 0.02;
+  assert(Math.hypot(w.x - sh.x, w.y - sh.y) > 0 && !sh.ghost, "준비");
+  const close = Math.hypot(w.x - sh.x, w.y - sh.y) <= RULES.catchDist;
+  run(g9, 0.2);
+  assert(!sh.ghost || !close, "닫힌 문 너머로는 못 잡음");
+  // 늑대가 부숨
+  sh.x = 4; sh.y = 16; // 늑대 근처에서 떨어뜨려 둠
+  w.x = c.x; w.y = c.y - 1.2;
   g9.act("OWNER", true);
-  assert(w.breakBoard === k, "늑대가 판자 부수기 시작");
-  const wx = w.x;
-  sh.x = 4; sh.y = 16; // 늑대 근처에서 떨어뜨려 둠(부수고 나서 바로 잡히지 않게)
-  w.dx = 1; run(g9, 0.5);
-  assert(w.x === wx, "부수는 동안 못 움직임");
+  assert(w.breakBoard === k, "늑대가 문 부수기 시작");
+  const wy = w.y;
+  w.dy = 1; run(g9, 0.5);
+  assert(w.y === wy, "부수는 동안 못 움직임");
   run(g9, RULES.boardBreakSec);
-  assert(g9.boards[k] === 2 && !g9.solidFor(w, tx, ty) && w.breakBoard === -1, "부서진 판자는 늑대도 지나감");
-  // 깔림
+  assert(g9.boards[k] === 2 && !g9.solidFor(w, tx, ty) && w.breakBoard === -1, "부서진 문은 다 지나감");
+  sh.x = c.x; sh.y = c.y + 1.2;
+  g9.act("s", true);
+  assert(g9.boards[k] === 2, "부서진 문은 못 닫음");
+  // 부수는 중에 네루가 열면 바로 풀려남
+  const k3 = 2;
+  const c3 = g9.boardCenter(k3);
+  sh.x = c3.x; sh.y = c3.y + 1.2; w.dy = 0; w.x = c3.x; w.y = c3.y - 1.2;
+  g9.act("s", true);
+  g9.act("OWNER", true);
+  assert(w.breakBoard === k3, "부수기 시작");
+  run(g9, RULES.doorCooldown + 0.05);
+  g9.act("s", true);
+  run(g9, 0.1);
+  assert(g9.boards[k3] === 0 && w.breakBoard === -1, "문이 열리면 부수기가 풀림");
+  // 끼임
   const k2 = 1;
   const c2 = g9.boardCenter(k2);
-  w.dx = 0; w.x = c2.x; w.y = c2.y; sh.x = c2.x; sh.y = c2.y + 1.2;
+  w.x = c2.x; w.y = c2.y; sh.x = c2.x; sh.y = c2.y + 1.2;
   g9.act("s", true);
-  assert(g9.boards[k2] === 1 && w.stunUntil > g9.t && !g9.solidFor(w, Math.floor(w.x), Math.floor(w.y)), "판자에 깔리면 못 움직이고 판자 밖으로 밀려남");
+  assert(g9.boards[k2] === 1 && w.stunUntil > g9.t && !g9.solidFor(w, Math.floor(w.x), Math.floor(w.y)), "닫히는 문에 끼면 못 움직이고 문 밖으로 밀려남");
 }
 console.log("모든 판정 테스트 통과");

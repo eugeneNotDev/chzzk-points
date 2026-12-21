@@ -25,6 +25,7 @@ OUT_MAP_JSON = os.path.join(ROOT, "src", "maps", "school.json")
 INTERIORS = os.path.join(SRC, "1_Interiors", "32x32")
 BUILDER = os.path.join(INTERIORS, "Room_Bulder_subfiles_32x32")
 THEMES = os.path.join(INTERIORS, "Theme_Sorter_32x32")
+DOORS = os.path.join(SRC, "3_Animated_objects", "32x32", "spritesheets")
 CHARS = os.path.join(SRC, "2_Characters", "Character_Generator")
 
 
@@ -195,7 +196,7 @@ TASKS = [
 ]
 SHEEP_SPAWNS = [[x, y] for y in (15, 16, 17) for x in (4, 8, 14, 20, 26, 32, 44, 50, 58)]
 
-# 판자 — 출입구(두 칸)마다 하나. 네루가 내리면 늑대는 부숴야 지나감(한 번 쓰면 끝). 막는 칸 두 개.
+# 문 — 출입구(두 칸)마다 하나. 네루가 여닫고, 닫히면 아무도 못 지나감(유령 빼고). 늑대는 부숴야 지나감. 막는 칸 두 개.
 BOARDS = (
     [[[x, 13], [x + 1, 13]] for x in (6, 20, 37, 53)]  # 위쪽 교실들 ↔ 복도
     + [[[x, 20], [x + 1, 20]] for x in (10, 30, 41, 55)]  # 복도 ↔ 아래쪽 방들
@@ -461,8 +462,10 @@ def main():
     objs = build_task_objects()
     front = build_front()
     tasks = [{"x": t["x"], "y": t["y"], "name": t["name"], "obj": o} for t, o in zip(TASKS, objs)]
-    # 판자 그림(지하실 테마의 나무 팔레트 한 칸) — 화면이 서 있는 판자·내려진 판자를 이 그림으로 그림
-    SHEETS["basement"].crop((1 * T, 9 * T, 2 * T, 10 * T)).save(os.path.join(OUT_ASSETS, "maps", "school-board.png"))
+    # 문 그림(움직이는 문 시트 그대로) — 가로 출입구는 한 칸짜리 문 두 짝(32×64, 5프레임: 닫힘→열림),
+    # 세로 출입구는 옆에서 본 문(64×96, 0 닫힘 → 4 활짝 열림)
+    img(os.path.join(DOORS, "animated_door_1_32x32.png")).save(os.path.join(OUT_ASSETS, "maps", "school-door-h.png"))
+    img(os.path.join(DOORS, "animated_door_vertical_left_1_32x32.png")).crop((0, 0, 5 * 64, 96)).save(os.path.join(OUT_ASSETS, "maps", "school-door-v.png"))
     lockers = [{"x": l["x"], "y": l["y"], "obj": o} for l, o in zip(LOCKERS, objs[len(TASKS):])]
     data = {
         "id": "school",

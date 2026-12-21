@@ -91,18 +91,29 @@ clank = lambda f: tone(f, 0.25, ((1, 1), (2.3, 0.5), (3.9, 0.3)), a=0.001, d=0.0
 save("locker-in", mix((0, noise(0.05) * env(int(SR * 0.05), 0.001, 0.015, 5) * 0.7), (0, clank(380)), (0.01, tone(95, 0.3, ((1, 1),), a=0.002, d=0.08) * 0.8)))
 # 사물함에서 튕겨 나오기 — 문이 확 열리며 "쿵"
 save("locker-out", mix((0, boom * 1.0), (0, noise(0.3, lp=0.3) * env(int(SR * 0.3), 0.001, 0.07, 5) * 0.9), (0.005, clank(310) * 0.9)))
-# 질주 — 바람 가르는 "휙"(부드럽게 커졌다 사라지는 바람 소리 + 올라가는 짧은 음)
-def whoosh(sec=0.42):
+# 질주 — 질주가 이어지는 2초 내내 들리는 소리: 처음 "휙" 하고 치고 나간 뒤 바람 소리와 빠른 발소리가 이어지다 끝에서 잦아듦
+def sprint(sec=2.0):
     x = t(sec)
-    n = noise(sec, lp=0.12)
-    shape = np.sin(np.pi * np.clip(x / sec, 0, 1)) ** 1.6
-    sweep = np.sin(2 * np.pi * np.cumsum(420 + 700 * (x / sec)) / SR) * shape * 0.25
-    return n * shape + sweep
-save("sprint", whoosh())
-# 판자 내리기 — 나무판이 바닥에 "쾅" 떨어지는 소리
+    wind = noise(sec, lp=0.08)
+    bed = np.clip(x / 0.12, 0, 1) * (0.55 + 0.45 * np.exp(-x / 0.35)) * np.clip((sec - x) / 0.45, 0, 1)
+    sweep = np.sin(2 * np.pi * np.cumsum(380 + 600 * np.clip(x / 0.35, 0, 1)) / SR) * np.exp(-x / 0.25) * 0.3
+    step = lambda: mix((0, noise(0.05) * env(int(SR * 0.05), 0.001, 0.015, 5) * 0.5), (0, tone(120, 0.08, ((1, 1),), a=0.001, d=0.03) * 0.6))
+    steps = [(0.1 + i * 0.14, step() * (1 if i < 11 else 0.6)) for i in range(int((sec - 0.2) / 0.14))]
+    return mix((0, wind * bed * 0.8 + sweep), *steps)
+save("sprint", sprint())
+# 문 닫기 — 나무 문이 "쾅" 닫히고 걸쇠가 "딸깍"
 wood = lambda f, d: tone(f, 0.35, ((1, 1), (1.7, 0.6), (2.9, 0.35)), a=0.001, d=d, curve=5)
-save("board-drop", mix((0, noise(0.18) * env(int(SR * 0.18), 0.001, 0.05, 5) * 0.8), (0, wood(140, 0.12)), (0.004, wood(260, 0.07) * 0.7), (0.09, wood(180, 0.06) * 0.45)))
-# 판자 부서짐 — 나무가 "우지끈" 갈라지는 소리(짧은 딱딱 소리 여러 번 + 무너지는 소리)
+latch = lambda: mix((0, noise(0.02) * env(int(SR * 0.02), 0.0005, 0.005, 5) * 0.5), (0, tone(2100, 0.05, ((1, 1), (2.4, 0.4)), a=0.0005, d=0.012)))
+save("board-drop", mix((0, noise(0.15, lp=0.3) * env(int(SR * 0.15), 0.001, 0.04, 5) * 0.8), (0, wood(110, 0.14)), (0.003, wood(210, 0.07) * 0.6), (0.07, latch() * 0.8)))
+# 문 열기 — 걸쇠 "딸깍" + 짧게 삐걱
+def creak(sec=0.32):
+    x = t(sec)
+    f = 520 + 160 * np.sin(2 * np.pi * 3 * x)
+    tick = (np.sin(2 * np.pi * np.cumsum(38 + 10 * x) / SR) > 0.85).astype(float)
+    y = np.sin(2 * np.pi * np.cumsum(f) / SR) * (0.4 + 0.6 * tick)
+    return y * np.sin(np.pi * np.clip(x / sec, 0, 1)) ** 1.5 * 0.35
+save("door-open", mix((0, latch()), (0.05, creak())))
+# 문 부서짐 — 나무가 "우지끈" 갈라지는 소리(짧은 딱딱 소리 여러 번 + 무너지는 소리)
 crack = lambda: noise(0.04) * env(int(SR * 0.04), 0.0005, 0.01, 5)
 save("board-break", mix((0, crack()), (0.05, crack() * 0.8), (0.09, crack() * 0.9), (0.13, wood(120, 0.15) * 0.9), (0.14, noise(0.3, lp=0.25) * env(int(SR * 0.3), 0.002, 0.09, 5) * 0.7)))
 print("만듦:", sorted(os.listdir(OUT)))

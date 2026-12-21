@@ -14,9 +14,10 @@ export const RULES = {
   sprintMul: 1.6, // 질주(네루만) 속도 배수
   sprintSec: 2, // 질주 시간
   sprintCooldown: 20, // 질주를 다시 쓰기까지(초, 쓴 순간부터)
-  boardDist: 1.6, // 판자 가운데에서 이 거리 안이면 내리기·부수기 가능(칸)
-  boardBreakSec: 2.5, // 늑대가 내려진 판자를 부수는 시간(그동안 못 움직임)
-  boardStunSec: 2, // 판자를 내릴 때 늑대가 그 자리에 있으면 깔려서 못 움직이는 시간
+  boardDist: 1.6, // 문 가운데에서 이 거리 안이면 닫기·열기·부수기 가능(칸)
+  boardBreakSec: 2.5, // 늑대가 닫힌 문을 부수는 시간(그동안 못 움직임). 부서진 문은 계속 열려 있음
+  boardStunSec: 2, // 문을 닫을 때 늑대가 문 자리에 있으면 부딪혀서 못 움직이는 시간
+  doorCooldown: 0.8, // 한 문을 다시 여닫기까지(초) — 연타 방지
   ghostSpeed: 3.6,
   radius: 0.3, // 캐릭터 충돌 반지름(칸)
   catchDist: 0.75, // 늑대가 이 거리 안이면 잡음

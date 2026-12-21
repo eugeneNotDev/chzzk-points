@@ -12,7 +12,7 @@ export type MapData = {
   wolfSpawn: [number, number];
   tasks: { x: number; y: number; name: string }[];
   lockers: { x: number; y: number }[];
-  boards?: { tiles: [number, number][] }[]; // 판자(출입구 두 칸) — 내려지면 늑대만 못 지나감
+  boards?: { tiles: [number, number][] }[]; // 문(출입구 두 칸) — 닫히면 아무도 못 지나감(유령 빼고)
 };
 
 export type Look = { body: number; eyes: number; outfit: number; hair: number; acc: number }; // acc -1 = 없음
@@ -87,8 +87,8 @@ export type Player = {
   pingUntil: number; // 스킬 체크 실패로 위치가 드러나는 시각
   sprintUntil: number; // 질주가 끝나는 시각(판 시간 t 기준)
   sprintReadyAt: number; // 질주를 다시 쓸 수 있는 시각
-  stunUntil: number; // 늑대: 판자에 깔려 못 움직이는 시각까지
-  breakBoard: number; // 늑대: 부수는 중인 판자 번호(-1 없음)
+  stunUntil: number; // 늑대: 닫히는 문에 부딪혀 못 움직이는 시각까지
+  breakBoard: number; // 늑대: 부수는 중인 문 번호(-1 없음)
   breakUntil: number;
   connected: boolean;
 };
@@ -112,8 +112,9 @@ export class Game {
   wolfId: string | null = null; // 늑대로 정해진 사람(기본은 주인)
   result: Result | null = null;
   practice = false;
-  boards: number[] = []; // 판자 상태: 0 서 있음, 1 내려짐(늑대 막힘), 2 부서짐
-  private boardAt = new Map<number, number>(); // 칸(y*w+x) → 판자 번호
+  boards: number[] = []; // 문 상태: 0 열림, 1 닫힘(유령 빼고 다 막힘), 2 부서짐(계속 열림)
+  private doorReadyAt: number[] = []; // 문마다 다시 여닫을 수 있는 시각
+  private boardAt = new Map<number, number>(); // 칸(y*w+x) → 문 번호
   events: unknown[] = []; // 이번 틱에 일어난 일(잡힘, 임무 완료 등) — 상태와 같이 보내고 비움
   private nextIdx = 1;
 
@@ -127,12 +128,26 @@ export class Game {
     return this.map.solid[ty][tx] === "#";
   }
 
-  // 그 사람에게 막힌 칸인지 — 늑대는 내려진 판자도 막힘
+  // 그 사람에게 막힌 칸인지 — 닫힌 문은 유령 빼고 다 막힘
   solidFor(p: Player, tx: number, ty: number) {
     if (this.solid(tx, ty)) return true;
-    if (p.role !== "wolf") return false;
+    if (p.ghost) return false;
+    return this.doorClosedAt(tx, ty);
+  }
+
+  doorClosedAt(tx: number, ty: number) {
     const b = this.boardAt.get(ty * this.map.w + tx);
     return b !== undefined && this.boards[b] === 1;
+  }
+
+  // 두 점 사이에 닫힌 문이 있는지 — 문 너머로는 못 잡음
+  private doorBetween(ax: number, ay: number, bx: number, by: number) {
+    const n = Math.ceil(Math.hypot(bx - ax, by - ay) / 0.1) + 1;
+    for (let i = 0; i <= n; i++) {
+      const f = i / n;
+      if (this.doorClosedAt(Math.floor(ax + (bx - ax) * f), Math.floor(ay + (by - ay) * f))) return true;
+    }
+    return false;
   }
 
   boardCenter(k: number) {
@@ -140,11 +155,11 @@ export class Game {
     return { x: t.reduce((a, c) => a + c[0] + 0.5, 0) / t.length, y: t.reduce((a, c) => a + c[1] + 0.5, 0) / t.length };
   }
 
-  private nearBoard(p: Player, state: number) {
+  private nearBoard(p: Player, states: number[]) {
     let best = -1;
     let bd: number = RULES.boardDist;
     this.boards.forEach((st, k) => {
-      if (st !== state) return;
+      if (!states.includes(st)) return;
       const c = this.boardCenter(k);
       const d = Math.hypot(c.x - p.x, c.y - p.y);
       if (d <= bd) {
@@ -155,26 +170,35 @@ export class Game {
     return best;
   }
 
-  // 판자 — 네루: 서 있는 판자를 내림(늑대가 그 칸에 있으면 깔려서 잠깐 못 움직임). 늑대: 내려진 판자를 부숨(그동안 제자리)
-  // 부서진 판자는 다시 못 씀. 임무보다 먼저 봄(판자는 출입구에만 있어서 임무 자리와 안 겹침)
+  // 문 — 네루: 열린 문을 닫고 닫힌 문을 엶(닫을 때 문 자리에 늑대가 있으면 부딪혀서 잠깐 못 움직이고, 사람은 가까운 쪽으로 밀려남).
+  // 늑대: 닫힌 문을 부숨(그동안 제자리). 부서진 문은 계속 열려 있음. 임무보다 먼저 봄(문은 출입구에만 있어서 임무 자리와 안 겹침)
   private boardAct(p: Player) {
     if (this.phase !== "play" || p.ghost || p.locker >= 0) return false;
     if (p.role === "sheep") {
-      const k = this.nearBoard(p, 0);
+      const k = this.nearBoard(p, [0, 1]);
       if (k < 0) return false;
+      if (this.t < (this.doorReadyAt[k] ?? 0)) return true;
+      this.doorReadyAt[k] = this.t + RULES.doorCooldown;
+      if (this.boards[k] === 1) {
+        this.boards[k] = 0;
+        this.events.push({ e: "board", k, s: 0 });
+        return true;
+      }
       this.boards[k] = 1;
       const r = RULES.radius;
+      const tiles = this.map.boards![k].tiles;
+      const horiz = tiles[0][1] === tiles[1][1];
+      const [tx, ty] = tiles[0];
       for (const w of this.players.values()) {
-        if (w.role !== "wolf") continue;
-        const on = this.map.boards![k].tiles.some(([tx, ty]) => w.x + r > tx && w.x - r < tx + 1 && w.y + r > ty && w.y - r < ty + 1);
-        if (on) {
+        if (w.ghost) continue;
+        const on = tiles.some(([x, y]) => w.x + r > x && w.x - r < x + 1 && w.y + r > y && w.y - r < y + 1);
+        if (!on) continue;
+        // 문 칸 밖(가까운 쪽)으로 밀어냄 — 안 그러면 막힌 칸 속에 갇힘
+        if (horiz) w.y = w.y < ty + 0.5 ? ty - r - 0.01 : ty + 1 + r + 0.01;
+        else w.x = w.x < tx + 0.5 ? tx - r - 0.01 : tx + 1 + r + 0.01;
+        w.want = null;
+        if (w.role === "wolf") {
           w.stunUntil = this.t + RULES.boardStunSec;
-          // 판자 칸 밖(가까운 쪽)으로 밀어냄 — 안 그러면 막힌 칸 속에 갇힘
-          const [tx, ty] = this.map.boards![k].tiles[0];
-          const horiz = this.map.boards![k].tiles[0][1] === this.map.boards![k].tiles[1][1];
-          if (horiz) w.y = w.y < ty + 0.5 ? ty - r - 0.01 : ty + 1 + r + 0.01;
-          else w.x = w.x < tx + 0.5 ? tx - r - 0.01 : tx + 1 + r + 0.01;
-          w.want = null;
           this.events.push({ e: "stun", i: w.idx });
         }
       }
@@ -183,7 +207,7 @@ export class Game {
     }
     if (p.role === "wolf") {
       if (this.t < p.stunUntil || p.breakBoard >= 0) return true;
-      const k = this.nearBoard(p, 1);
+      const k = this.nearBoard(p, [1]);
       if (k < 0) return false;
       p.breakBoard = k;
       p.breakUntil = this.t + RULES.boardBreakSec;
@@ -432,6 +456,7 @@ export class Game {
     }
     this.practice = practice;
     this.boards = (this.map.boards ?? []).map(() => 0);
+    this.doorReadyAt = this.boards.map(() => 0);
     this.boardAt.clear();
     (this.map.boards ?? []).forEach((b, k) => b.tiles.forEach(([x, y]) => this.boardAt.set(y * this.map.w + x, k)));
     this.t = 0;
@@ -490,16 +515,18 @@ export class Game {
         p.want = null;
         continue;
       }
-      // 판자에 깔렸거나 부수는 중이면 제자리
+      // 문에 부딪혔거나 부수는 중이면 제자리
       if (p.role === "wolf" && (this.t < p.stunUntil || p.breakBoard >= 0)) {
         p.want = null;
         p.budget = 0;
-        if (p.breakBoard >= 0 && this.t >= p.breakUntil) {
+        // 부수는 사이 네루가 문을 열었으면 부술 게 없음 — 바로 풀려남
+        if (p.breakBoard >= 0 && this.boards[p.breakBoard] !== 1) p.breakBoard = -1;
+        else if (p.breakBoard >= 0 && this.t >= p.breakUntil) {
           this.boards[p.breakBoard] = 2;
           this.events.push({ e: "board", k: p.breakBoard, s: 2 });
           p.breakBoard = -1;
         }
-        continue;
+        if (this.t < p.stunUntil || p.breakBoard >= 0) continue;
       }
       const sprinting = p.role === "sheep" && !p.ghost && this.t < p.sprintUntil;
       const speed =
@@ -528,7 +555,7 @@ export class Game {
       if (wolf && this.t >= wolf.catchReadyAt && this.t >= wolf.stunUntil && wolf.breakBoard < 0) {
         for (const s of this.players.values()) {
           if (s.role !== "sheep" || s.ghost || s.locker >= 0) continue;
-          if (Math.hypot(s.x - wolf.x, s.y - wolf.y) <= RULES.catchDist) {
+          if (Math.hypot(s.x - wolf.x, s.y - wolf.y) <= RULES.catchDist && !this.doorBetween(wolf.x, wolf.y, s.x, s.y)) {
             this.catchSheep(wolf, s);
             break;
           }

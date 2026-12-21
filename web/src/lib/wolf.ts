@@ -30,20 +30,20 @@ export type Result = {
 export type Rules = {
   tickHz: number; gameSec: number; releaseSec: number; rageSec: number; taskSec: number; lockerUses: number; catchDist: number;
   sprintMul?: number; sprintSec?: number; sprintCooldown?: number;
-  boardDist?: number; boardBreakSec?: number; boardStunSec?: number;
+  boardDist?: number; boardBreakSec?: number; boardStunSec?: number; doorCooldown?: number;
   lockerMaxSec: number; taskCutSec: number; ghostTaskCutSec: number; ghostCutMaxSec: number; rageRevealEvery: number;
   sheepSpeed: number; wolfSpeed: number; wolfRageSpeed: number; ghostSpeed: number; radius: number; taskDist: number; lockerDist: number;
 };
 // 상태 한 줄: [번호, x×100, y×100, 방향, 상태비트, 임무진행 0~100]
 export type Row = [number, number, number, number, number, number];
 export const F = { moving: 1, ghost: 2, locker: 4, wolf: 8, ping: 16, task: 32, stun: 64 } as const;
-// b: 판자 상태(번호 순서대로 한 글자씩 — 0 서 있음 · 1 내려짐 · 2 부서짐)
+// b: 문 상태(번호 순서대로 한 글자씩 — 0 열림 · 1 닫힘 · 2 부서짐)
 export type Snap = { at: number; ph: Phase; tl: number; pu: number; p: Row[]; b?: string };
 export type GameEvent =
   | { e: "start" } | { e: "hunt" } | { e: "catch"; i: number } | { e: "task"; i: number; k: number; cut: number }
   | { e: "fail"; i: number } | { e: "empty"; l: number } | { e: "end"; winner: "sheep" | "wolf" }
   | { e: "hide"; i: number; l: number } | { e: "out"; i: number; l: number; forced: boolean } | { e: "reveal" }
-  | { e: "sprint"; i: number } | { e: "board"; k: number; s: 1 | 2 } | { e: "breaking"; i: number; k: number } | { e: "stun"; i: number };
+  | { e: "sprint"; i: number } | { e: "board"; k: number; s: 0 | 1 | 2 } | { e: "breaking"; i: number; k: number } | { e: "stun"; i: number };
 
 export type MapInfo = {
   id: string; name: string; w: number; h: number; solid: string[];
@@ -52,7 +52,7 @@ export type MapInfo = {
   lockers: { x: number; y: number; obj?: { x: number; y: number; w: number; h: number; sx: number } }[];
   // 캐릭터를 가릴 수 있는 벽 앞면·가구 조각(맵 픽셀) — base: 바닥 기준선(칸). 이보다 위에 선 캐릭터는 뒤에 가려짐
   front?: { x: number; y: number; w: number; h: number; base: number }[];
-  boards?: { tiles: [number, number][] }[]; // 판자(출입구 두 칸)
+  boards?: { tiles: [number, number][] }[]; // 문(출입구 두 칸)
 };
 
 type State = {

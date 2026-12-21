@@ -281,7 +281,7 @@ function HowTo() {
             <kbd>{keyLabel(k.act)}</kbd> 빛나는 물건 앞에서 임무 시작
           </li>
           <li>
-            <kbd>{keyLabel(k.act)}</kbd> 출입구 판자 내리기 — 늑대는 부숴야 지나가요 (한 번 쓰면 끝)
+            <kbd>{keyLabel(k.act)}</kbd> 출입구 문 닫기·열기 — 닫힌 문은 아무도 못 지나가고, 늑대는 부숴야 해요
           </li>
           <li>
             <kbd>{keyLabel(k.skill)}</kbd> 원이 뜨면 바늘이 금색 칸에 올 때
@@ -967,7 +967,7 @@ function WatchLobby() {
                 <li>
                   <kbd>{keyLabel(DEFAULT_SETTINGS.keys.act)}</kbd>
                   <p>
-                    빛나는 물건에서 임무 — 끝낼 때마다 남은 시간 <b>{rules?.taskCutSec ?? 4}초</b> 줄어요 · 출입구에선 <b>판자</b>를 내려 늑대를 막아요
+                    빛나는 물건에서 임무 — 끝낼 때마다 남은 시간 <b>{rules?.taskCutSec ?? 4}초</b> 줄어요 · 출입구 <b>문</b>을 닫아 늑대를 막아요
                   </p>
                 </li>
                 <li>

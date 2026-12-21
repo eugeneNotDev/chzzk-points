@@ -27,7 +27,8 @@ export type Assets = {
   map: HTMLImageElement;
   objects: HTMLImageElement; // 임무 물건·사물함만 따로 모은 그림(빛 테두리용)
   front: HTMLImageElement; // 캐릭터 앞에 그려질 벽 앞면·가구만 모은 투명 그림
-  board: HTMLImageElement | null; // 판자 한 칸 그림(없는 맵이면 null)
+  doorH: HTMLImageElement | null; // 가로 출입구 문 한 짝(32×64, 5프레임 닫힘→열림). 없는 맵이면 null
+  doorV: HTMLImageElement | null; // 세로 출입구 문(64×96, 5프레임 닫힘→열림)
   info: MapInfo;
   chars: CharIndex;
 };
@@ -41,8 +42,9 @@ export function loadAssets(mapId = "school"): Promise<Assets> {
       loadImage(`${WOLF_HTTP}/maps/${mapId}-front.png`),
       fetchJson<MapInfo>(`${WOLF_HTTP}/maps/${mapId}.json`),
       fetchJson<CharIndex>(`${WOLF_HTTP}/chars/index.json`),
-      loadImage(`${WOLF_HTTP}/maps/${mapId}-board.png`).catch(() => null),
-    ]).then(([map, objects, front, info, chars, board]) => ({ map, objects, front, info, chars, board }));
+      loadImage(`${WOLF_HTTP}/maps/${mapId}-door-h.png`).catch(() => null),
+      loadImage(`${WOLF_HTTP}/maps/${mapId}-door-v.png`).catch(() => null),
+    ]).then(([map, objects, front, info, chars, doorH, doorV]) => ({ map, objects, front, info, chars, doorH, doorV }));
     cache.catch(() => {
       cache = null;
     });
