@@ -735,12 +735,12 @@ function CopyLiveUrl() {
 }
 
 // ---------- 방송 화면(OBS) ----------
-// 1920×1080 브라우저 소스에 맞춤. 5초마다 새 편지를 확인해서, 새 별이 뜨면 알림을 띄우고 그 별을 반짝이게 함.
+// 1920×1080 브라우저 소스에 맞춤. 1분마다 개수를 다시 불러오고, 그 사이 새 별이 떴으면 알림을 띄우고 그 별을 반짝이게 함.
 function LiveView() {
   const q = useQuery({
     queryKey: ["xmas", "live"],
     queryFn: () => xmasCall<TreeState>({ action: "tree" }),
-    refetchInterval: 5_000,
+    refetchInterval: 60_000,
     refetchIntervalInBackground: true,
   });
   const s = q.data;
@@ -762,7 +762,7 @@ function LiveView() {
     if (!added.length) return;
     setAlerts((cur) => [...cur, ...added].slice(-3));
     setFresh(added[added.length - 1].id);
-    // 다음 확인(5초) 때 지워지지 않게 정리 타이머는 따로 두지 않고 8초 뒤에만 뺌
+    // 다음 확인 때 지워지지 않게 정리 타이머는 따로 두지 않고 8초 뒤에만 뺌
     setTimeout(() => setAlerts((cur) => cur.filter((a) => !added.includes(a))), 8000);
   }, [s]);
 
