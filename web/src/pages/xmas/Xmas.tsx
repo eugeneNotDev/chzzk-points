@@ -3,6 +3,7 @@
 // 12월 25일 저녁 7시에 편지 받기가 끝남(서버 xmas-letters 함수가 마감·보상을 정함).
 import "@fontsource/gaegu/400.css";
 import "@fontsource/gaegu/700.css";
+import "@fontsource/noto-serif-kr/700.css";
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, ChevronLeft, ChevronRight, Copy, Eye, EyeOff, ImagePlus, Lock, Mail, Trash2, X } from "lucide-react";
