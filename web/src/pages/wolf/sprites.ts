@@ -57,7 +57,7 @@ async function fetchJson<T>(url: string) {
   return (await r.json()) as T;
 }
 
-// 부위 그림 하나(768×128) / 옷장용 모아 놓은 작은 그림
+// 부위 그림 하나(1536×320, 줄마다 동작 하나 — SHEET_ROW) / 옷장용 모아 놓은 작은 그림
 export const partUrl = (part: Part, i: number) => `${WOLF_HTTP}/chars/${part}/${i}.png`;
 export const thumbUrl = (part: Part) => `${WOLF_HTTP}/chars/${part}-thumbs.png`;
 
@@ -77,7 +77,7 @@ function partImage(part: Part, i: number) {
   return got === "error" ? "error" : null;
 }
 
-// 외형마다 다섯 부위를 한 번 합쳐 둔 그림(768×128) — 매 프레임 여러 겹을 따로 그리지 않게.
+// 외형마다 다섯 부위를 한 번 합쳐 둔 그림(1536×320) — 매 프레임 여러 겹을 따로 그리지 않게.
 // 아직 받는 중인 부위가 있으면 null(다음 프레임에 다시 물어봄)
 const composed = new Map<string, HTMLCanvasElement>();
 export function characterSheet(look: Look): HTMLCanvasElement | null {
@@ -95,16 +95,34 @@ export function characterSheet(look: Look): HTMLCanvasElement | null {
   }
   if (waiting) return null;
   const c = document.createElement("canvas");
-  c.width = 768;
-  c.height = 128;
+  c.width = SHEET_W;
+  c.height = SHEET_H;
   const g = c.getContext("2d")!;
   for (const img of imgs) g.drawImage(img, 0, 0);
   composed.set(key, c);
   return c;
 }
 
-// 몇 번째 칸을 그릴지 — 방향(0 오른쪽,1 위,2 왼쪽,3 아래) × 6칸, 걷는 중이면 아래 줄
+// 캐릭터 그림 한 장의 줄(동작) — 줄마다 방향(0 오른쪽,1 위,2 왼쪽,3 아래) 순서로 같은 칸 수씩
+// (game-server/tools/build-assets.py의 ANIM_ROWS와 같아야 함)
+export const SHEET_W = 1536;
+export const SHEET_H = 320;
+export const ANIM = {
+  idle: { row: 0, n: 6 },
+  walk: { row: 1, n: 6 },
+  hit: { row: 2, n: 6 }, // 휘두르기(늑대 공격)
+  hurt: { row: 3, n: 3 }, // 맞기(잡힘)
+  pickup: { row: 4, n: 12 }, // 줍기(임무 중)
+} as const;
+export type AnimName = keyof typeof ANIM;
+
+// 동작의 f번째 칸(넘으면 처음부터 다시)
+export function animRect(anim: AnimName, dir: number, f: number) {
+  const a = ANIM[anim];
+  return { sx: (dir * a.n + (((f % a.n) + a.n) % a.n)) * FRAME_W, sy: a.row * FRAME_H };
+}
+
+// 서 있기·걷기 — 시간에 따라 칸을 넘김
 export function frameRect(dir: number, moving: boolean, t: number) {
-  const f = Math.floor(t * (moving ? 10 : 6)) % 6;
-  return { sx: (dir * 6 + f) * FRAME_W, sy: moving ? 64 : 0 };
+  return animRect(moving ? "walk" : "idle", dir, Math.floor(t * (moving ? 10 : 6)));
 }

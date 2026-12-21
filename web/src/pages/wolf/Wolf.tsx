@@ -24,7 +24,7 @@ import {
   type Look,
 } from "../../lib/wolf";
 import { GameCanvas } from "./GameCanvas";
-import { loadAssets, partUrl, PARTS, thumbUrl, type Assets, type Part } from "./sprites";
+import { loadAssets, partUrl, PARTS, SHEET_H, SHEET_W, thumbUrl, type Assets, type Part } from "./sprites";
 import { playSfx, setSfxSilent, unlockSfx } from "./sfx";
 import { ACTIONS, DEFAULT_SETTINGS, getSettings, keyLabel, setSettings, useSettings, type Action } from "./settings";
 import styles from "./Wolf.module.css";
@@ -553,7 +553,7 @@ function Sprite({ look, scale, dir = 3, walk = false, still = false }: { look: L
           width: 32 * scale,
           height: 50 * scale,
           backgroundImage: layers.map((p) => `url(${partUrl(p, look[p])})`).join(","),
-          backgroundSize: `${768 * scale}px ${128 * scale}px`,
+          backgroundSize: `${SHEET_W * scale}px ${SHEET_H * scale}px`,
           "--from": `${-dir * 6 * 32 * scale}px`,
           "--to": `${-(dir * 6 + 6) * 32 * scale}px`,
           backgroundPositionX: `${-dir * 6 * 32 * scale}px`,

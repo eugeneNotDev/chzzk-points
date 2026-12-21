@@ -5,7 +5,7 @@
 // 임무 안내·진행 막대·스킬 체크는 캔버스 위에 겹친 HTML(TaskOverlay).
 import { useEffect, useRef, useState, type PointerEvent as RPointerEvent } from "react";
 import { F, ITEM_INFO, ITEMS, live, send, wolfState, type GameEvent, type ItemKind, type MapInfo, type Row, type Rules, type Snap } from "../../lib/wolf";
-import { characterSheet, frameRect, FRAME_H, FRAME_W, TILE, type Assets } from "./sprites";
+import { animRect, characterSheet, frameRect, FRAME_H, FRAME_W, TILE, type Assets } from "./sprites";
 import { playSfx, unlockSfx } from "./sfx";
 import { actionOf, getSettings, keyLabel } from "./settings";
 import styles from "./Wolf.module.css";
@@ -403,7 +403,10 @@ export function GameCanvas({ assets, onEvent }: Props) {
           const wr = lastRows?.find((x) => x[4] & F.wolf);
           if (r) {
             const ang = wr ? Math.atan2(r[2] - wr[2], r[1] - wr[1]) : 0;
-            catches.push({ idx: e.i, x: r[1] / 100, y: r[2] / 100, dir: r[3], ang, at: now });
+            // 맞는 사람은 늑대 쪽을 바라봄
+            const fa = ang + Math.PI;
+            const faceDir = Math.abs(Math.cos(fa)) > 0.5 ? (Math.cos(fa) > 0 ? 0 : 2) : Math.sin(fa) < 0 ? 1 : 3;
+            catches.push({ idx: e.i, x: r[1] / 100, y: r[2] / 100, dir: wr ? faceDir : r[3], ang, at: now });
           }
           if (e.i === st.you || (wr && wr[0] === st.you)) shakeUntil = now + 420;
         }
@@ -824,16 +827,25 @@ export function GameCanvas({ assets, onEvent }: Props) {
         if (!rp) continue;
         const sheet = characterSheet(rp.look);
         if (!sheet) continue; // 외형 그림을 받는 중
-        const fr = frameRect(p.dir, (p.flags & F.moving) !== 0, t + p.idx * 0.13);
-        // 휘두를 때 앞으로 튀어 나갔다 돌아옴(0.24초)
+        // 휘두를 때 앞으로 튀어 나갔다 돌아옴(0.24초) + 휘두르기 동작(6칸, 0.3초)
         const lg = lunges.get(p.idx);
         let lx = 0, ly = 0;
         const lk = lg ? (now - lg.at) / 240 : 1;
+        const hk = lg ? (now - lg.at) / 300 : 1;
         if (lg && lk < 1) {
           const amt = Math.sin(Math.PI * Math.min(1, lk)) * 0.42 * TILE;
           lx = Math.cos(lg.ang) * amt;
           ly = Math.sin(lg.ang) * amt;
-        } else if (lg) lunges.delete(p.idx);
+        }
+        if (lg && hk >= 1) lunges.delete(p.idx);
+        // 동작 고르기: 휘두르는 중 → 휘두르기, 임무 중(제자리) → 줍기 반복, 그 밖엔 서 있기·걷기
+        const swingDir = lg ? (Math.abs(Math.cos(lg.ang)) > 0.5 ? (Math.cos(lg.ang) > 0 ? 0 : 2) : Math.sin(lg.ang) < 0 ? 1 : 3) : p.dir;
+        const fr =
+          lg && hk < 1
+            ? animRect("hit", swingDir, Math.min(5, Math.floor(hk * 6)))
+            : p.flags & F.task && !(p.flags & F.moving)
+              ? animRect("pickup", p.dir, Math.floor((t + p.idx * 0.37) * 8))
+              : frameRect(p.dir, (p.flags & F.moving) !== 0, t + p.idx * 0.13);
         const drawChar = (alpha: number) => {
           // 튀어 나갈 때 붉은 잔상 두 개
           if (lg && lk < 0.7) {
@@ -955,34 +967,31 @@ export function GameCanvas({ assets, onEvent }: Props) {
         }
         g.restore();
       }
-      // 잡힘 — 하얗게 세 번 번쩍 + 늑대 반대쪽으로 밀려남 + 영혼(하늘색 실루엣)이 떠오르며 사라짐
+      // 잡힘 — 맞기 동작(두 번) + 늑대 반대쪽으로 밀려남 → 영혼(하늘색 실루엣)이 떠오르며 사라짐
       for (let i = catches.length - 1; i >= 0; i--) {
         const c = catches[i];
         const el = now - c.at;
-        if (el > 1100) {
+        if (el > 1500) {
           catches.splice(i, 1);
           continue;
         }
         const rp = byIdx.get(c.idx);
         const sheet = rp ? characterSheet(rp.look) : null;
-        const fr = frameRect(c.dir, false, 0);
         const bx = c.x * TILE - FRAME_W / 2, by = c.y * TILE - FRAME_H + 8;
         g.save();
+        // 맞기 동작(팩 그림에 하얗게·붉게 깜빡임이 들어 있음) 3칸을 0.12초씩 두 번 — 그동안 늑대 반대쪽으로 밀려남
         const push = Math.min(1, el / 160);
         const kx = Math.cos(c.ang) * push * 0.35 * TILE, ky = Math.sin(c.ang) * push * 0.35 * TILE;
-        if (sheet && el < 500) {
-          // 몸: 처음 0.3초 동안 하얗게 세 번 깜빡, 그 뒤 흐려짐
-          const bodyA = el < 300 ? 1 : 1 - (el - 300) / 200;
+        if (sheet && el < 900) {
+          const hf = animRect("hurt", c.dir, Math.min(5, Math.floor(el / 120)));
+          const bodyA = el < 720 ? 1 : 1 - (el - 720) / 180;
           g.globalAlpha = Math.max(0, bodyA);
-          g.drawImage(sheet, fr.sx, fr.sy, FRAME_W, FRAME_H, bx + kx, by + ky, FRAME_W, FRAME_H);
-          if (el < 300 && Math.floor(el / 50) % 2 === 0) {
-            g.globalAlpha = 0.95;
-            g.drawImage(tinted(sheet, fr.sx, fr.sy, "#ffffff"), 0, 0, FRAME_W, FRAME_H, bx + kx, by + ky, FRAME_W, FRAME_H);
-          }
+          g.drawImage(sheet, hf.sx, hf.sy, FRAME_W, FRAME_H, bx + kx, by + ky, FRAME_W, FRAME_H);
         }
-        if (sheet && el > 250) {
+        if (sheet && el > 600) {
           // 영혼: 하늘색 실루엣이 위로 떠오르며 흔들리다 사라짐
-          const sk = (el - 250) / 850;
+          const sk = Math.min(1, (el - 600) / 900);
+          const fr = frameRect(c.dir, false, 0);
           g.globalAlpha = 0.6 * (1 - sk) * Math.min(1, sk * 5);
           g.shadowColor = "rgba(120,190,255,0.9)";
           g.shadowBlur = 10;

@@ -354,7 +354,7 @@ def build_task_objects():
 
 # ── 캐릭터 ────────────────────────────────────────────────────────────────
 # 캐릭터 생성기의 부위를 전부 씀: 몸(피부)·눈·옷·머리·액세서리(작가 설명서의 겹치는 순서 그대로).
-# 부위마다 한 개씩 따로 파일(assets/chars/<부위>/<번호>.png, 768×128 = [서 있기 24칸][걷기 24칸], 칸 32×64)로 —
+# 부위마다 한 개씩 따로 파일(assets/chars/<부위>/<번호>.png, 1536×320 = 줄마다 동작 하나(아래 ANIM_ROWS), 칸 32×64)로 —
 # 한 장에 다 쌓으면 너무 커서, 화면은 판에 나온 사람 것만 받아감.
 # 옷장 미리보기용으로 부위마다 "앞을 보고 서 있는 첫 칸"만 모은 작은 그림(<부위>-thumbs.png, 가로 20칸)도 만듦.
 # 목록 순서 = 외형 번호. 개수는 src/looks.json(서버 검사)과 assets/chars/index.json(화면)에 같이 적힘.
@@ -369,9 +369,18 @@ ACC_NAMES = {
 BODY_ORDER = ["02", "03", "01", "04", "05", "06", "07", "08", "09"]
 
 
+# 생성기 시트에서 쓰는 동작 줄: (시트의 줄 번호, 칸 수) — 방향마다 같은 수씩, 오른쪽·위·왼쪽·아래 순서
+# 결과 줄: 0 서 있기(6×4) · 1 걷기(6×4) · 2 휘두르기 hit(6×4) · 3 맞기 hurt(3×4) · 4 줍기 pick up(12×4)
+ANIM_ROWS = [(1, 24), (2, 24), (13, 24), (19, 12), (9, 48)]
+STRIP_W = max(n for _, n in ANIM_ROWS) * 32
+
+
 def strip(path):
     sheet = img(path)
-    return sheet.crop((0, 64, 24 * 32, 64 + 128))
+    out = Image.new("RGBA", (STRIP_W, 64 * len(ANIM_ROWS)))
+    for i, (row, n) in enumerate(ANIM_ROWS):
+        out.paste(sheet.crop((0, row * 64, n * 32, row * 64 + 64)), (0, i * 64))
+    return out
 
 
 def part_items(part):
