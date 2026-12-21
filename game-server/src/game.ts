@@ -116,7 +116,8 @@ export type Result = {
 };
 
 export class Game {
-  map: MapData;
+  maps: MapData[]; // 판마다 이 중 하나를 무작위로 고름
+  map: MapData; // 이번(또는 마지막) 판의 맵
   phase: Phase = "lobby";
   players = new Map<string, Player>();
   t = 0; // 판이 시작된 뒤 흐른 시간(초)
@@ -136,8 +137,9 @@ export class Game {
   alarms: { x: number; y: number; ringAt: number }[] = []; // 놓인 알람시계(ringAt부터 울림)
   private charmGiven = false; // 이번 판에 부적이 나왔는지
 
-  constructor(map: MapData, readonly ownerId: string) {
-    this.map = map;
+  constructor(map: MapData | MapData[], readonly ownerId: string) {
+    this.maps = Array.isArray(map) ? map : [map];
+    this.map = this.maps[0];
     this.wolfId = ownerId;
   }
 
@@ -497,6 +499,8 @@ export class Game {
       if (!this.wolfId || !joined.some((p) => p.id === this.wolfId)) return "no_wolf";
       if (joined.length < 2) return "not_enough";
     }
+    // 맵은 판마다 무작위
+    this.map = this.maps[Math.floor(Math.random() * this.maps.length)];
     // 참가 안 한 사람은 관전자로 남음
     const spawns = [...this.map.sheepSpawns].sort(() => Math.random() - 0.5);
     let si = 0;

@@ -111,23 +111,32 @@ export type Assets = {
   chars: CharIndex;
 };
 
-let cache: Promise<Assets> | null = null;
+// 판마다 서버가 이 중 하나를 고름(game-server/src/maps/index.ts와 같은 목록)
+export const MAP_IDS = ["school", "hospital", "jail", "mansion"];
+
+// 맵마다 따로 받아 둠(판마다 맵이 바뀜). 캐릭터 목록은 하나를 같이 씀
+const cache = new Map<string, Promise<Assets>>();
+let charsP: Promise<CharIndex> | null = null;
 export function loadAssets(mapId = "school"): Promise<Assets> {
-  if (!cache) {
-    cache = Promise.all([
+  let p = cache.get(mapId);
+  if (!p) {
+    if (!charsP) {
+      charsP = fetchJson<CharIndex>(`${WOLF_HTTP}/chars/index.json`);
+      charsP.catch(() => (charsP = null));
+    }
+    p = Promise.all([
       loadImage(`${WOLF_HTTP}/maps/${mapId}.png`),
       loadImage(`${WOLF_HTTP}/maps/${mapId}-objects.png`),
       loadImage(`${WOLF_HTTP}/maps/${mapId}-front.png`),
       fetchJson<MapInfo>(`${WOLF_HTTP}/maps/${mapId}.json`),
-      fetchJson<CharIndex>(`${WOLF_HTTP}/chars/index.json`),
+      charsP,
       loadImage(`${WOLF_HTTP}/maps/${mapId}-door-h.png`).catch(() => null),
       loadImage(`${WOLF_HTTP}/maps/${mapId}-door-v.png`).catch(() => null),
     ]).then(([map, objects, front, info, chars, doorH, doorV]) => ({ map, objects, front, info, chars, doorH, doorV }));
-    cache.catch(() => {
-      cache = null;
-    });
+    cache.set(mapId, p);
+    p.catch(() => cache.delete(mapId));
   }
-  return cache;
+  return p;
 }
 async function fetchJson<T>(url: string) {
   const r = await fetch(url);

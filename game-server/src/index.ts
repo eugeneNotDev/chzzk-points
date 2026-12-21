@@ -7,7 +7,7 @@ import { DurableObject } from "cloudflare:workers";
 import { Game, type MapData, type Result } from "./game";
 import { RULES } from "./rules";
 import { DYE_COUNT, LOOK_LIMITS } from "./looks";
-import school from "./maps/school.json";
+import { MAPS } from "./maps";
 
 export interface Env {
   ROOM: DurableObjectNamespace<Room>;
@@ -45,7 +45,7 @@ export class Room extends DurableObject<Env> {
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
-    this.game = new Game(school as unknown as MapData, env.OWNER_ID);
+    this.game = new Game(MAPS, env.OWNER_ID);
   }
 
   async fetch(_req: Request): Promise<Response> {

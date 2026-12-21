@@ -24,7 +24,7 @@ import {
   type Look,
 } from "../../lib/wolf";
 import { GameCanvas } from "./GameCanvas";
-import { characterSheetUrl, DYES, loadAssets, partUrl, PARTS, SHEET_H, SHEET_W, thumbSheetUrl, useCharLoads, type AnyPart, type Assets, type Part } from "./sprites";
+import { characterSheetUrl, DYES, loadAssets, MAP_IDS, partUrl, PARTS, SHEET_H, SHEET_W, thumbSheetUrl, useCharLoads, type AnyPart, type Assets, type Part } from "./sprites";
 import { playSfx, setSfxSilent, unlockSfx } from "./sfx";
 import { ACTIONS, DEFAULT_SETTINGS, getSettings, keyLabel, setSettings, useSettings, type Action } from "./settings";
 import styles from "./Wolf.module.css";
@@ -44,9 +44,25 @@ export default function Wolf() {
     if (!canEnter) return;
     setSfxSilent(watch); // 방송 화면은 소리 없음(게임 화면 소리와 겹치지 않게)
     connect(watch, watchKey);
-    loadAssets().then(setAssets, (e: Error) => setLoadErr(e.message));
     return () => disconnect();
   }, [canEnter, watch, watchKey]);
+  // 맵은 판마다 서버가 고름 — 이번 판 맵 그림을 받고, 나머지 맵도 미리 받아 둠(판 시작 때 안 기다리게)
+  useEffect(() => {
+    if (!canEnter) return;
+    let alive = true;
+    loadAssets(st.map).then(
+      (a) => {
+        if (!alive) return;
+        setAssets(a);
+        setLoadErr(null);
+        for (const id of MAP_IDS) if (id !== st.map) loadAssets(id).catch(() => {});
+      },
+      (e: Error) => alive && setLoadErr(e.message),
+    );
+    return () => {
+      alive = false;
+    };
+  }, [canEnter, st.map]);
 
   if (!canEnter) {
     return (
@@ -60,7 +76,8 @@ export default function Wolf() {
   const me = st.players.find((p) => p.id === st.myId);
   const inGame = st.phase !== "lobby" && st.phase !== "end";
   // 판이 진행 중일 때만 게임 화면(관전 화면도 판이 없으면 대기 화면)
-  const showGame = assets && inGame && (watch || me?.r != null);
+  // 판이 시작되면 새 맵 그림이 올 때까지(보통 풀려나는 시간 안에 옴) 대기 화면
+  const showGame = assets && assets.info.id === st.map && inGame && (watch || me?.r != null);
 
   if (watch) {
     return (
@@ -289,7 +306,7 @@ function HowTo() {
             <kbd>{keyLabel(k.skill)}</kbd> 원이 뜨면 바늘이 금색 칸에 올 때
           </li>
           <li>
-            <kbd>{keyLabel(k.locker)}</kbd> 사물함에 숨기 · 나오기
+            <kbd>{keyLabel(k.locker)}</kbd> 숨는 곳(사물함·옷장·관 등)에 숨기 · 나오기
           </li>
           <li>
             <kbd>{keyLabel(k.sprint)}</kbd> 질주 — 잠깐 빨라져요 (플레이어만)
@@ -299,7 +316,7 @@ function HowTo() {
           </li>
         </ul>
         <p className={styles.roleNote}>
-          사물함은 한 판에 {hideUses}번까지, 한 번에 {hideSec}초까지 숨을 수 있어요. 넘으면 저절로 밖으로 나와요.
+          숨는 곳은 한 판에 {hideUses}번까지, 한 번에 {hideSec}초까지 숨을 수 있어요. 넘으면 저절로 밖으로 나와요. 맵은 판마다 학교·병원·감옥·저택 중 하나가 무작위로 나와요.
         </p>
       </div>
       <div className={styles.role}>
@@ -309,7 +326,7 @@ function HowTo() {
             <kbd>{keyLabel(k.act)}</kbd> 가까운 플레이어 잡기
           </li>
           <li>
-            <kbd>{keyLabel(k.locker)}</kbd> 사물함 열어보기
+            <kbd>{keyLabel(k.locker)}</kbd> 숨는 곳 열어보기
           </li>
         </ul>
       </div>
@@ -746,7 +763,7 @@ function GameView({ assets }: { assets: Assets }) {
   return (
     <div className={`${styles.game} ${st.watch ? styles.watchUi : ""}`}>
       <GameCanvas assets={assets} onEvent={onEvent} />
-      <Hud role={(st.watch ? st.players.find((p) => p.id === st.followId)?.r : me?.r) ?? null} total={assets.info.tasks.length} cutFlash={cutFlash} />
+      <Hud role={(st.watch ? st.players.find((p) => p.id === st.followId)?.r : me?.r) ?? null} total={assets.info.tasks.length} cutFlash={cutFlash} mapName={assets.info.name} />
       {banner && (
         <div key={banner.id} className={`${styles.banner2} ${styles["b_" + banner.tone]} ${banner.mine ? styles.bMine : ""}`}>
           <div className={styles.bText}>
@@ -908,7 +925,7 @@ function SettingsDialog({ open, onClose }: { open: boolean; onClose: () => void 
 }
 
 // 위쪽 가운데 시계판(남은 플레이어 · 남은 시간 · 내 임무/잡은 수), 왼쪽 위 내 역할 칩
-function Hud({ role, total, cutFlash }: { role: "sheep" | "wolf" | null; total: number; cutFlash: { id: number; cut: number } | null }) {
+function Hud({ role, total, cutFlash, mapName }: { role: "sheep" | "wolf" | null; total: number; cutFlash: { id: number; cut: number } | null; mapName: string }) {
   const st = useWolf();
   const [, force] = useState(0);
   useEffect(() => {
@@ -940,7 +957,7 @@ function Hud({ role, total, cutFlash }: { role: "sheep" | "wolf" | null; total: 
           </span>
         </div>
         <div className={styles.clockCore}>
-          <small>{release ? "늑대가 풀려나기까지" : rage ? "마지막 1분 · 늑대가 빨라져요" : "남은 시간"}</small>
+          <small>{release ? `${mapName} · 늑대가 풀려나기까지` : rage ? "마지막 1분 · 늑대가 빨라져요" : "남은 시간"}</small>
           <span className={styles.hudTimeWrap}>
             <span key={cutFlash?.id ?? 0} className={`num ${styles.clockTime} ${cutFlash ? styles.timeCut : ""}`}>
               {time}

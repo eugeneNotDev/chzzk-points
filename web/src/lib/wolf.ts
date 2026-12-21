@@ -80,6 +80,7 @@ type State = {
   admin: boolean;
   watch: boolean;
   phase: Phase;
+  map: string; // 이번(또는 마지막) 판의 맵 — 판마다 서버가 무작위로 고름
   wolf: string | null;
   players: RosterPlayer[];
   result: Result | null;
@@ -96,7 +97,7 @@ type State = {
 };
 
 const initial: State = {
-  status: "idle", error: null, you: null, myId: null, admin: false, watch: false, phase: "lobby", wolf: null, players: [],
+  status: "idle", error: null, you: null, myId: null, admin: false, watch: false, phase: "lobby", map: "school", wolf: null, players: [],
   result: null, rules: null, done: [], lockersLeft: 0, sprintIn: 0, sprintAt: 0, item: null, xrayIn: 0, practice: false, watchKey: null, followId: null,
 };
 
@@ -187,7 +188,7 @@ function onMessage(data: string) {
       if (m.you != null) send({ t: "look", look: savedLook() });
       break;
     case "roster":
-      set({ phase: m.ph as Phase, wolf: m.wolf as string | null, players: m.players as RosterPlayer[], result: (m.result as Result) ?? null, practice: m.practice === true });
+      set({ phase: m.ph as Phase, map: typeof m.map === "string" ? m.map : state.map, wolf: m.wolf as string | null, players: m.players as RosterPlayer[], result: (m.result as Result) ?? null, practice: m.practice === true });
       if (m.ph === "lobby") live.snaps = [];
       break;
     case "s": {
