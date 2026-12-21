@@ -15,8 +15,9 @@ const DEV_NAME = import.meta.env.VITE_WOLF_DEV === "1" ? new URLSearchParams(loc
 const WOLF_WS = WOLF_HTTP.replace(/^http/, "ws") + "/ws";
 
 // 외형 — 캐릭터 생성기 부위 번호(개수는 게임 서버의 chars/index.json). acc는 -1이면 액세서리 없음
-export type Look = { body: number; eyes: number; outfit: number; hair: number; acc: number };
-export const DEFAULT_LOOK: Look = { body: 0, eyes: 0, outfit: 0, hair: 0, acc: -1 };
+// skin: 스페셜 외형(-1 없음, 있으면 그것만 통째로 입음) · oc·hc: 옷·머리 물들이기(0 원래 색)
+export type Look = { body: number; eyes: number; outfit: number; hair: number; acc: number; skin: number; oc: number; hc: number };
+export const DEFAULT_LOOK: Look = { body: 0, eyes: 0, outfit: 0, hair: 0, acc: -1, skin: -1, oc: 0, hc: 0 };
 const LOOK_KEY = "chzzk_points_wolf_look";
 
 export type Phase = "lobby" | "release" | "play" | "end";
@@ -232,7 +233,7 @@ export function savedLook(): Look {
     if (v && typeof v === "object") {
       const n = (x: unknown, d: number) => (Number.isInteger(x) ? (x as number) : d);
       // 범위 밖이면 서버가 기본값으로 바꿔 줌
-      return { body: n(v.body, 0), eyes: n(v.eyes, 0), outfit: n(v.outfit, 0), hair: n(v.hair, 0), acc: n(v.acc, -1) };
+      return { body: n(v.body, 0), eyes: n(v.eyes, 0), outfit: n(v.outfit, 0), hair: n(v.hair, 0), acc: n(v.acc, -1), skin: n(v.skin, -1), oc: n(v.oc, 0), hc: n(v.hc, 0) };
     }
   } catch {
     /* 기본값 */

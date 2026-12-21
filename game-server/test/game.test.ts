@@ -122,6 +122,8 @@ run(g2, RULES.releaseSec + 5); assert(g2.phase === "play", "늑대 없어도 판
   // 헛손질하면 잠깐 못 휘두름
   o.x = d.x + 3; o.y = d.y; o.catchReadyAt = 0; g7.act("OWNER", true);
   assert(o.catchReadyAt > g7.t && !d.ghost, "헛손질은 쿨타임");
+  // 연습용 양끼리 붙어 서 있을 수 있어서(스폰 자리 랜덤) 하나씩 떨어뜨려 놓고 잡음
+  dummies.forEach((x, k) => { x.x = 4.5 + k * 6; x.y = 16.5; });
   for (const x of dummies) {
     o.x = x.x + 0.4; o.y = x.y; o.catchReadyAt = 0; g7.act("OWNER", true); run(g7, 0.1);
     assert(x.ghost, "연습용 양 잡힘");

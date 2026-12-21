@@ -443,7 +443,7 @@
   padding: 1px 6px;
   border-radius: 99px;
   background: rgba(8, 10, 18, 0.75);
-  color: var(--c-text-2);
+  color: #e8eaf0; /* 배경이 늘 어두워서 라이트 모드에서도 밝은 글자 */
   font-size: 10px;
   font-weight: 700;
   text-overflow: ellipsis;
@@ -475,6 +475,7 @@
   color: var(--c-text-3);
   font-size: 12px;
   font-weight: 700;
+  white-space: nowrap;
 }
 .colorRow ul {
   display: flex;
@@ -2344,4 +2345,50 @@
 .testItems button:hover,
 .testItems button:focus-visible {
   background: rgba(255, 255, 255, 0.12);
+}
+
+/* 물들이기 칸 — "원래 색"은 글자로 */
+.dyeChip {
+  display: grid;
+  place-items: center;
+  padding: 0;
+  background: var(--c-surface);
+  color: var(--c-text-2);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  white-space: nowrap;
+}
+.skinNote {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: var(--r-md);
+  background: var(--c-surface-2);
+  color: var(--c-text-2);
+  font-size: 12px;
+  line-height: 1.5;
+}
+/* 아직 판매 전인 스페셜 외형 */
+.closetLocked {
+  cursor: not-allowed;
+}
+.closetLocked .closetPic {
+  filter: grayscale(0.7) brightness(0.7);
+}
+.closetLocked:hover {
+  transform: none;
+  border-color: var(--c-border);
+}
+.lockTag {
+  position: absolute;
+  z-index: 1;
+  right: 4px;
+  bottom: 4px;
+  padding: 1px 7px;
+  border-radius: 99px;
+  background: rgba(8, 10, 18, 0.8);
+  color: #ffd27a;
+  font-size: 10px;
+  font-weight: 800;
+  white-space: nowrap;
 }

@@ -15,7 +15,8 @@ export type MapData = {
   boards?: { tiles: [number, number][] }[]; // 문(출입구 두 칸) — 닫히면 아무도 못 지나감(유령 빼고)
 };
 
-export type Look = { body: number; eyes: number; outfit: number; hair: number; acc: number }; // acc -1 = 없음
+// acc·skin -1 = 없음. skin(스페셜 외형)이 있으면 그것만 통째로 입음. oc·hc: 옷·머리 물들이기(0 원래 색, 1~ DYES 순서)
+export type Look = { body: number; eyes: number; outfit: number; hair: number; acc: number; skin: number; oc: number; hc: number };
 export type Phase = "lobby" | "release" | "play" | "end";
 // 벽에 막히면 축마다 따로 미끄러지고, 한 칸짜리 틈(책상 사이·가구와 벽 사이) 앞에서 살짝 어긋나 있으면
 // 틈 가운데 쪽으로 밀어 넣어 줌. 화면 쪽(web/src/pages/wolf/GameCanvas.tsx makeMover)과 똑같아야 함.
@@ -246,7 +247,7 @@ export class Game {
       return p;
     }
     p = {
-      idx: this.nextIdx++, id, name, look: { body: 0, eyes: 0, outfit: 0, hair: 0, acc: -1 }, joined: false, role: null,
+      idx: this.nextIdx++, id, name, look: { body: 0, eyes: 0, outfit: 0, hair: 0, acc: -1, skin: -1, oc: 0, hc: 0 }, joined: false, role: null,
       x: 0, y: 0, dir: 3, dx: 0, dy: 0, ghost: false, locker: -1, lockerSince: 0, lockerUses: 0, lockerReadyAt: 0,
       acting: false, taskIdx: -1, taskProg: 0, partial: new Map(), doneTasks: new Set(), want: null, wantAt: -99, budget: 0, taskCount: 0, caughtAt: null, catchReadyAt: 0,
       pingUntil: 0, sprintUntil: 0, sprintReadyAt: 0, stunUntil: 0, stunImmuneUntil: 0, breakBoard: -1, breakUntil: 0, item: null, slowUntil: 0, xrayUntil: 0, connected: true,
@@ -485,7 +486,7 @@ export class Game {
       this.wolfId = this.ownerId;
       DUMMY_IDS.forEach((did, i) => {
         const d = this.join(did, `연습용 양 ${i + 1}`);
-        d.look = DUMMY_LOOKS[i % DUMMY_LOOKS.length];
+        d.look = { ...DUMMY_LOOKS[i % DUMMY_LOOKS.length], skin: -1, oc: 0, hc: 0 };
         d.joined = true;
       });
     }

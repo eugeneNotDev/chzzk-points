@@ -24,7 +24,7 @@ import {
   type Look,
 } from "../../lib/wolf";
 import { GameCanvas } from "./GameCanvas";
-import { loadAssets, partUrl, PARTS, SHEET_H, SHEET_W, thumbUrl, type Assets, type Part } from "./sprites";
+import { characterSheetUrl, DYES, loadAssets, partUrl, PARTS, SHEET_H, SHEET_W, thumbSheetUrl, useCharLoads, type AnyPart, type Assets, type Part } from "./sprites";
 import { playSfx, setSfxSilent, unlockSfx } from "./sfx";
 import { ACTIONS, DEFAULT_SETTINGS, getSettings, keyLabel, setSettings, useSettings, type Action } from "./settings";
 import styles from "./Wolf.module.css";
@@ -353,12 +353,13 @@ function MyLook({ assets, isWolf }: { assets: Assets; isWolf: boolean }) {
 // 옷장 — 왼쪽에 지금 모습(방향을 돌려볼 수 있음), 오른쪽에 부위별 탭.
 // 머리·옷·액세서리는 "모양"을 고르고 아래 "색"에서 같은 모양의 다른 색을 고름. 피부·눈은 한 번에 펼쳐 놓음.
 // 지금은 캐릭터 생성기 전부가 기본 제공. 나중에 포인트로 사는 외형이 생기면 안 가진 칸에 잠금 표시만 붙이면 됨.
-const CLOSET_TABS: { key: Part; label: string }[] = [
+const CLOSET_TABS: { key: AnyPart; label: string }[] = [
   { key: "hair", label: "머리" },
   { key: "outfit", label: "옷" },
   { key: "acc", label: "액세서리" },
   { key: "body", label: "피부" },
   { key: "eyes", label: "눈" },
+  { key: "skin", label: "스페셜" },
 ];
 const STYLED: Part[] = ["hair", "outfit", "acc"];
 const DIR_LABEL = ["오른쪽", "뒤", "왼쪽", "앞"];
@@ -375,12 +376,16 @@ function Closet({
   onClose: () => void;
   onPick: (l: Look) => void;
 }) {
-  const [tab, setTab] = useState<Part>("hair");
+  const [tab, setTab] = useState<AnyPart>("hair");
   const [dir, setDir] = useState(3);
   const [walk, setWalk] = useState(false);
-  const items = assets.chars.parts[tab];
+  const admin = useWolf().admin;
+  const items = (tab === "skin" ? assets.chars.parts.skin : assets.chars.parts[tab]) ?? [];
   const cur = look[tab];
-  const pick = (i: number) => onPick({ ...look, [tab]: i });
+  // 다른 부위를 고르면 스페셜 외형은 벗음(스페셜은 통째로 입는 거라 겹치지 않음)
+  const pick = (i: number) => onPick({ ...look, [tab]: i, ...(tab === "skin" ? {} : { skin: -1 }) });
+  // 물들이기 — 옷·머리 탭에서만
+  const dyeKey = tab === "outfit" ? "oc" : tab === "hair" ? "hc" : null;
 
   // 모양별로 묶기: 모양 번호 → 그 모양의 항목 번호들(색 순서)
   const styles_ = useMemo(() => {
@@ -393,7 +398,8 @@ function Closet({
   const colors = styles_.find(([st]) => st === curStyle)?.[1] ?? [];
   // 모양 칸에는 지금 고른 색 번호와 같은 색(없으면 첫 색)으로 보여줌
   const styleRep = (idxs: number[]) => idxs.find((i) => items[i].v === curVariant) ?? idxs[0];
-  const styled = STYLED.includes(tab);
+  const styled = STYLED.includes(tab as Part);
+  const skinTab = tab === "skin";
 
   return (
     <Modal
@@ -465,9 +471,37 @@ function Closet({
             </div>
           )}
 
+          {dyeKey && (
+            <div className={styles.colorRow}>
+              <span>물들이기</span>
+              <ul>
+                {DYES.map((d, k) => (
+                  <li key={k}>
+                    <button
+                      type="button"
+                      className={`${styles.colorChip} ${styles.dyeChip} ${(look[dyeKey] ?? 0) === k ? styles.colorChipOn : ""}`}
+                      style={{ background: d.rgb ? `rgb(${d.rgb.join(",")})` : undefined }}
+                      aria-pressed={(look[dyeKey] ?? 0) === k}
+                      aria-label={d.name}
+                      title={d.name}
+                      onClick={() => onPick({ ...look, [dyeKey]: k, skin: -1 })}
+                    >
+                      {!d.rgb && <span aria-hidden="true">원래</span>}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {skinTab && (
+            <p className={styles.skinNote}>
+              {admin ? "관리자는 스페셜 외형을 모두 입을 수 있어요." : "스페셜 외형은 곧 포인트로 열 수 있어요."} 스페셜 외형을 입으면 머리·옷·액세서리 대신 이 모습으로 나와요.
+            </p>
+          )}
+
           <div className={styles.closetScroll}>
             <ul className={`${styles.closetGrid} ${tab === "hair" || tab === "eyes" || tab === "acc" ? styles.closetGridHead : ""}`}>
-              {tab === "acc" && (
+              {(tab === "acc" || skinTab) && (
                 <li>
                   <button
                     type="button"
@@ -480,18 +514,25 @@ function Closet({
                 </li>
               )}
               {(styled
-                ? styles_.map(([st, idxs]) => ({ key: st, i: styleRep(idxs), on: st === curStyle, colors: idxs.map((k) => items[k].c) }))
-                : items.map((_, i) => ({ key: i, i, on: cur === i, colors: [] as string[] }))
-              ).map(
-                (it) => (
+                ? styles_.map(([st, idxs]) => ({ key: st, i: styleRep(idxs), on: st === curStyle && (look.skin ?? -1) < 0, colors: idxs.map((k) => items[k].c) }))
+                : items.map((_, i) => ({ key: i, i, on: cur === i && (skinTab || (look.skin ?? -1) < 0), colors: [] as string[] }))
+              ).map((it) => {
+                const locked = skinTab && !admin;
+                return (
                   <li key={it.key}>
                     <button
                       type="button"
-                      className={`${styles.closetItem} ${it.on ? styles.closetItemOn : ""}`}
+                      className={`${styles.closetItem} ${it.on ? styles.closetItemOn : ""} ${locked ? styles.closetLocked : ""}`}
                       aria-pressed={it.on}
-                      aria-label={`${CLOSET_TABS.find((t) => t.key === tab)!.label} ${items[it.i].n ?? it.key}`}
-                      onClick={() => pick(it.i)}
+                      aria-disabled={locked}
+                      aria-label={`${CLOSET_TABS.find((t) => t.key === tab)!.label} ${items[it.i].n ?? it.key}${locked ? " (판매 예정)" : ""}`}
+                      onClick={() => !locked && pick(it.i)}
                     >
+                      {locked && (
+                        <span className={styles.lockTag} aria-hidden="true">
+                          판매 예정
+                        </span>
+                      )}
                       <span className={styles.closetPic}>
                         <Thumb assets={assets} look={{ ...look, [tab]: it.i }} focus={tab} scale={2} />
                       </span>
@@ -505,8 +546,8 @@ function Closet({
                       )}
                     </button>
                   </li>
-                ),
-              )}
+                );
+              })}
             </ul>
           </div>
         </div>
@@ -515,15 +556,20 @@ function Closet({
   );
 }
 
-// 옷장 칸 그림 — 부위마다 "앞을 보고 선 첫 칸"만 모은 작은 그림을 겹쳐서 보여줌(파일 다섯 장으로 모든 칸을 그림)
-function Thumb({ assets, look, scale, focus }: { assets: Assets; look: Look; scale: number; focus: Part }) {
+// 옷장 칸 그림 — 부위마다 "앞을 보고 선 첫 칸"만 모은 작은 그림을 겹쳐서 보여줌(파일 다섯 장으로 모든 칸을 그림).
+// 옷·머리는 고른 물들이기 색을 입힌 묶음을 씀. 스페셜 외형 칸은 그 그림 하나만
+function Thumb({ assets, look, scale, focus }: { assets: Assets; look: Look; scale: number; focus: AnyPart }) {
+  useCharLoads();
   const cols = assets.chars.cols;
-  const layers = PARTS.filter((p) => !(p === "acc" && look.acc < 0)).reverse(); // 위에 올 것부터(CSS 배경 순서)
-  const pos = (p: Part) => {
+  const skinOn = focus === "skin" ? look.skin >= 0 : false;
+  const layers: AnyPart[] = skinOn ? ["skin"] : PARTS.filter((p) => !(p === "acc" && look.acc < 0)).reverse(); // 위에 올 것부터(CSS 배경 순서)
+  const count = (p: AnyPart) => (p === "skin" ? (assets.chars.parts.skin?.length ?? 1) : assets.chars.parts[p].length);
+  const pos = (p: AnyPart) => {
     const i = look[p];
     return `${-(i % cols) * 32 * scale}px ${-(Math.floor(i / cols) * 64 + 14) * scale}px`;
   };
-  const size = (p: Part) => `${cols * 32 * scale}px ${Math.ceil(assets.chars.parts[p].length / cols) * 64 * scale}px`;
+  const size = (p: AnyPart) => `${cols * 32 * scale}px ${Math.ceil(count(p) / cols) * 64 * scale}px`;
+  const url = (p: AnyPart) => thumbSheetUrl(p, p === "outfit" ? look.oc : p === "hair" ? look.hc : 0);
   return (
     <span
       className={styles.thumb}
@@ -532,7 +578,7 @@ function Thumb({ assets, look, scale, focus }: { assets: Assets; look: Look; sca
       style={{
         width: 32 * scale,
         height: 50 * scale,
-        backgroundImage: layers.map((p) => `url(${thumbUrl(p)})`).join(","),
+        backgroundImage: layers.map((p) => `url(${url(p)})`).join(","),
         backgroundPosition: layers.map(pos).join(","),
         backgroundSize: layers.map(size).join(","),
       }}
@@ -543,6 +589,9 @@ function Thumb({ assets, look, scale, focus }: { assets: Assets; look: Look; sca
 // 캐릭터 그림 — 부위 그림 다섯 장을 CSS 배경으로 겹치고, 6칸을 돌려서 숨 쉬듯(걷기면 걷듯) 움직임.
 // dir: 0 오른쪽 · 1 뒤 · 2 왼쪽 · 3 앞, still: 움직이지 않음
 function Sprite({ look, scale, dir = 3, walk = false, still = false }: { look: Look; scale: number; dir?: number; walk?: boolean; still?: boolean }) {
+  useCharLoads();
+  // 물들이기·스페셜 외형까지 합친 한 장(다 받기 전엔 부위 그림을 그냥 겹쳐서)
+  const merged = characterSheetUrl(look);
   const layers = PARTS.filter((p) => !(p === "acc" && look.acc < 0)).reverse();
   return (
     <span
@@ -552,7 +601,7 @@ function Sprite({ look, scale, dir = 3, walk = false, still = false }: { look: L
         {
           width: 32 * scale,
           height: 50 * scale,
-          backgroundImage: layers.map((p) => `url(${partUrl(p, look[p])})`).join(","),
+          backgroundImage: merged ? `url(${merged})` : layers.map((p) => `url(${partUrl(p, look[p])})`).join(","),
           backgroundSize: `${SHEET_W * scale}px ${SHEET_H * scale}px`,
           "--from": `${-dir * 6 * 32 * scale}px`,
           "--to": `${-(dir * 6 + 6) * 32 * scale}px`,

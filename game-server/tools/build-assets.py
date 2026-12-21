@@ -436,6 +436,37 @@ def style_colors(strips):
     return out
 
 
+# 스페셜 외형 — 같은 팩의 예전 완성 캐릭터(Single_Characters_Legacy) 중 네 방향 서 있기·걷기가 다 있는 것.
+# 통째로 입는 외형이라 다른 부위와 안 겹침. 예전 그림이라 휘두르기·맞기·줍기 줄이 없어서 서 있기 칸으로 채움.
+SKINS = [
+    ("Santa_Claus", "산타"), ("Doctor_1", "의사"), ("Doctor_2", "의사 2"), ("Nurse_1", "간호사"), ("Nurse_2", "간호사 2"),
+    ("Chef_Rob", "요리사"), ("Chef_Alex", "요리사 2"), ("Butcher", "정육점"), ("Butcher_2", "정육점 2"),
+    ("Fishmonger_1", "생선가게"), ("Fishmonger_2", "생선가게 2"), ("Prisoner_1", "죄수"), ("Prisoner_2", "죄수 2"),
+    ("Prisoner_3", "죄수 3"), ("Bouncer", "경호원"), ("Conference_man", "정장"), ("Conference_woman", "정장 2"),
+    ("Halloween_Kid_2", "핼러윈 유령"), ("Old_woman_Jenny", "할머니"), ("Kid_Abby", "꼬마 애비"), ("Kid_Mitty", "꼬마 미티"),
+    ("Kid_Oscar", "꼬마 오스카"), ("Kid_Romeo", "꼬마 로미오"), ("Kid_Tim", "꼬마 팀"), ("kid_Karen", "꼬마 캐런"),
+    ("Adam", "아담"), ("Alex", "알렉스"), ("Amelia", "아멜리아"), ("Ash", "애쉬"), ("Bob", "밥"), ("Bruce", "브루스"),
+    ("Dan", "댄"), ("Edward", "에드워드"), ("Lucy", "루시"), ("Molly", "몰리"), ("Pier", "피어"), ("Rob", "롭"),
+    ("Roki", "로키"), ("Samuel", "새뮤얼"),
+]
+LEGACY = os.path.join(SRC, "2_Characters", "Old", "Single_Characters_Legacy", "32x32")
+
+
+def skin_strip(name):
+    sheet = img(os.path.join(LEGACY, f"{name}_32x32.png"))
+    out = Image.new("RGBA", (STRIP_W, 64 * len(ANIM_ROWS)))
+    idle = sheet.crop((0, 64, 24 * 32, 128))
+    out.paste(idle, (0, 0))
+    out.paste(sheet.crop((0, 128, 24 * 32, 192)), (0, 64))
+    out.paste(idle, (0, 128))  # 휘두르기 자리
+    for d in range(4):  # 맞기(방향마다 3칸)·줍기(방향마다 12칸) 자리도 서 있기 칸으로
+        for f in range(3):
+            out.paste(idle.crop(((d * 6 + f) * 32, 0, (d * 6 + f + 1) * 32, 64)), ((d * 3 + f) * 32, 192))
+        for f in range(12):
+            out.paste(idle.crop(((d * 6 + f % 6) * 32, 0, (d * 6 + f % 6 + 1) * 32, 64)), ((d * 12 + f) * 32, 256))
+    return out
+
+
 def build_chars():
     index = {}
     counts = {}
@@ -457,6 +488,17 @@ def build_chars():
                 colors[i] = c
         index[part] = [{"s": st, "v": v, "c": colors[i], **({"n": n} if n else {})} for i, (_, st, v, n) in enumerate(items)]
         counts[part] = len(items)
+    out_dir = os.path.join(OUT_ASSETS, "chars", "skin")
+    os.makedirs(out_dir, exist_ok=True)
+    rows = (len(SKINS) + THUMB_COLS - 1) // THUMB_COLS
+    thumbs = Image.new("RGBA", (THUMB_COLS * 32, rows * 64))
+    for i, (name, _) in enumerate(SKINS):
+        s = skin_strip(name)
+        s.save(os.path.join(out_dir, f"{i}.png"))
+        thumbs.paste(s.crop((18 * 32, 0, 19 * 32, 64)), ((i % THUMB_COLS) * 32, (i // THUMB_COLS) * 64))
+    thumbs.save(os.path.join(OUT_ASSETS, "chars", "skin-thumbs.png"))
+    index["skin"] = [{"s": i, "v": 1, "c": "#888", "n": n} for i, (_, n) in enumerate(SKINS)]
+    counts["skin"] = len(SKINS)
     with open(os.path.join(OUT_ASSETS, "chars", "index.json"), "w", encoding="utf-8") as f:
         json.dump({"cols": THUMB_COLS, "parts": index}, f, ensure_ascii=False)
     with open(os.path.join(ROOT, "src", "looks.json"), "w", encoding="utf-8") as f:
