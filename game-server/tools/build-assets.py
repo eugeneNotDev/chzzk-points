@@ -452,16 +452,47 @@ SKINS = [
 LEGACY = os.path.join(SRC, "2_Characters", "Old", "Single_Characters_Legacy", "32x32")
 
 
+def white_outline(cell):
+    """그림 바깥쪽 한 칸 둘레를 흰색으로(맞을 때 번쩍)"""
+    w, h = cell.size
+    src = cell.load()
+    out = cell.copy()
+    px = out.load()
+    for y in range(h):
+        for x in range(w):
+            if src[x, y][3]:
+                continue
+            if any(0 <= x + dx < w and 0 <= y + dy < h and src[x + dx, y + dy][3] for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))):
+                px[x, y] = (255, 255, 255, 255)
+    return out
+
+
+def red_flash(cell):
+    """그림 전체를 붉게(맞을 때 번쩍)"""
+    out = cell.copy()
+    px = out.load()
+    w, h = out.size
+    for y in range(h):
+        for x in range(w):
+            r, g, b, a = px[x, y]
+            if a:
+                px[x, y] = (min(255, int(r * 0.5 + 115)), int(g * 0.45), int(b * 0.45), a)
+    return out
+
+
 def skin_strip(name):
     sheet = img(os.path.join(LEGACY, f"{name}_32x32.png"))
     out = Image.new("RGBA", (STRIP_W, 64 * len(ANIM_ROWS)))
     idle = sheet.crop((0, 64, 24 * 32, 128))
     out.paste(idle, (0, 0))
     out.paste(sheet.crop((0, 128, 24 * 32, 192)), (0, 64))
-    out.paste(idle, (0, 128))  # 휘두르기 자리
-    for d in range(4):  # 맞기(방향마다 3칸)·줍기(방향마다 12칸) 자리도 서 있기 칸으로
-        for f in range(3):
-            out.paste(idle.crop(((d * 6 + f) * 32, 0, (d * 6 + f + 1) * 32, 64)), ((d * 3 + f) * 32, 192))
+    out.paste(idle, (0, 128))  # 휘두르기 자리(그림이 없어서 서 있기 — 화면에선 앞으로 튀어 나가기·잔상만)
+    for d in range(4):
+        # 맞기(방향마다 3칸): 생성기 맞기와 같은 규칙 — 흰 테두리 → 붉게 → 원래 모습
+        base = idle.crop((d * 6 * 32, 0, (d * 6 + 1) * 32, 64))
+        for f, c in enumerate((white_outline(base), red_flash(base), base)):
+            out.paste(c, ((d * 3 + f) * 32, 192))
+        # 줍기(방향마다 12칸) 자리는 서 있기 칸으로
         for f in range(12):
             out.paste(idle.crop(((d * 6 + f % 6) * 32, 0, (d * 6 + f % 6 + 1) * 32, 64)), ((d * 12 + f) * 32, 256))
     return out
