@@ -296,7 +296,33 @@ export function GameCanvas({ assets, onEvent }: Props) {
     let breakingUntil = 0;
     let itemKey = "";
     // 소화기 뿌린 자국(바라보는 쪽으로 퍼지는 하얀 연기) — 0.8초
-    const sprays: { x: number; y: number; ang: number; at: number }[] = [];
+    type Puff = { a: number; v: number; delay: number; size: number; drift: number };
+    const sprays: { x: number; y: number; ang: number; at: number; puffs: Puff[] }[] = [];
+    // 부드러운 연기 한 덩이(가운데 진하고 가장자리로 흐려지는 흰 원) — 한 번 그려 두고 크기만 바꿔 찍음
+    const puffImg = document.createElement("canvas");
+    puffImg.width = puffImg.height = 64;
+    {
+      const pg = puffImg.getContext("2d")!;
+      const grd = pg.createRadialGradient(32, 32, 0, 32, 32, 32);
+      grd.addColorStop(0, "rgba(255,255,255,1)");
+      grd.addColorStop(0.45, "rgba(240,246,252,0.75)");
+      grd.addColorStop(0.75, "rgba(225,233,244,0.3)");
+      grd.addColorStop(1, "rgba(220,230,240,0)");
+      pg.fillStyle = grd;
+      pg.fillRect(0, 0, 64, 64);
+    }
+    // 연기 그늘(회청색) — 흰 연기 아래쪽에 깔아서 밝은 바닥에서도 덩어리가 보이게
+    const puffShade = document.createElement("canvas");
+    puffShade.width = puffShade.height = 64;
+    {
+      const pg = puffShade.getContext("2d")!;
+      const grd = pg.createRadialGradient(32, 32, 0, 32, 32, 32);
+      grd.addColorStop(0, "rgba(96,110,138,0.9)");
+      grd.addColorStop(0.55, "rgba(96,110,138,0.4)");
+      grd.addColorStop(1, "rgba(96,110,138,0)");
+      pg.fillStyle = grd;
+      pg.fillRect(0, 0, 64, 64);
+    }
     // 부적이 깨질 때 번쩍이는 빛
     const flashes: { x: number; y: number; at: number; color: string }[] = [];
     let sprintKey = "";
@@ -348,7 +374,25 @@ export function GameCanvas({ assets, onEvent }: Props) {
           if (r) {
             const x = r[1] / 100, y = r[2] / 100;
             if (e.k === "ext") {
-              sprays.push({ x, y, ang: [0, -Math.PI / 2, Math.PI, Math.PI / 2][e.d] ?? 0, at: now });
+              const spread = ((rules?.extAngle ?? 40) * Math.PI) / 180;
+              const range = rules?.extRange ?? 3.2;
+              const puffs: Puff[] = [];
+              for (let j = 0; j < 46; j++) {
+                const f = (Math.random() + Math.random() - 1) * 0.95; // 가운데로 몰리게
+                // 벽·닫힌 문에 닿으면 거기서 멈춤(벽 너머로 안 번지게)
+                const pa = (e.d === undefined ? 0 : [0, -Math.PI / 2, Math.PI, Math.PI / 2][e.d] ?? 0) + f * spread;
+                let v = range * (0.35 + 0.65 * Math.random()) * (1 - Math.abs(f) * 0.25);
+                for (let dd = 0.2; dd < v; dd += 0.15) {
+                  const qx = Math.floor(x + Math.cos(pa) * dd), qy = Math.floor(y - 0.2 + Math.sin(pa) * dd);
+                  const bk = boardTile.get(qy * info.w + qx);
+                  if (info.solid[qy]?.[qx] !== "." || (bk !== undefined && (live.snaps[live.snaps.length - 1]?.b ?? "")[bk] === "1")) {
+                    v = Math.max(0.15, dd - 0.25);
+                    break;
+                  }
+                }
+                puffs.push({ a: f * spread, v, delay: Math.random() * 0.28, size: 0.35 + Math.random() * 0.45, drift: Math.random() });
+              }
+              sprays.push({ x, y, ang: [0, -Math.PI / 2, Math.PI, Math.PI / 2][e.d] ?? 0, at: now, puffs });
               playSfx("spray", volAt(x, y));
             } else if (e.i === st.you) playSfx("item-use", 0.8);
           }
@@ -465,7 +509,18 @@ export function GameCanvas({ assets, onEvent }: Props) {
           // (서버가 보낸 위치는 왕복 시간만큼 늦어서, 움직이는 동안 맞추면 뒤로 끌려가 보임)
           const err = Math.hypot(sx - pred.x, sy - pred.y);
           const serverMoving = (flags & F.moving) !== 0;
-          if (err > 2.2) {
+          // 문이 닫히면서 서버가 나를 문 밖으로 밀어냈는데 화면 속 나는 아직 닫힌 문 칸에 겹쳐 있으면
+          // 벽에 낀 것처럼 못 움직임 → 바로 서버 위치로 옮김
+          const r0 = rules.radius;
+          const inDoor =
+            !ghost &&
+            [
+              [pred.x - r0, pred.y - r0], [pred.x + r0, pred.y - r0], [pred.x - r0, pred.y + r0], [pred.x + r0, pred.y + r0],
+            ].some(([qx, qy]) => {
+              const bk = boardTile.get(Math.floor(qy) * info.w + Math.floor(qx));
+              return bk !== undefined && (snap.b ?? "")[bk] === "1";
+            });
+          if (err > 2.2 || inDoor) {
             pred.x = sx;
             pred.y = sy;
           } else {
@@ -596,7 +651,6 @@ export function GameCanvas({ assets, onEvent }: Props) {
           const [[x0, y0], [, y1]] = b.tiles;
           const horiz = y0 === y1;
           const near = k === nearBoard;
-          if (!horiz && open >= 1) return;
           items.push({
             key: Math.max(y0, y1) + 1,
             draw: () => {
@@ -609,11 +663,28 @@ export function GameCanvas({ assets, onEvent }: Props) {
               if (horiz && assets.doorH) {
                 const frame = Math.round(open * 7);
                 g.drawImage(assets.doorH, frame * TILE * 2, 0, TILE * 2, TILE * 2, x0 * TILE, (y0 + 1) * TILE - TILE * 2, TILE * 2, TILE * 2);
-              } else if (!horiz && assets.doorV) {
-                // 열릴수록 위로 짧아짐(벽 속으로 밀려 들어가는 느낌)
-                const h = TILE * 2 * (1 - open);
+              } else if (!horiz) {
+                // 세로 출입구 — 위에서 본 유리문. 문틀(위·아래 기둥)은 늘 보이고, 닫히면 유리판이 위쪽 벽에서 내려와 틈을 채움
                 const top = Math.min(y0, y1) * TILE;
-                g.drawImage(assets.doorV, 0, 0, 4, TILE * 2 * (1 - open), x0 * TILE + TILE / 2 - 2, top, 4, h);
+                const bot = (Math.max(y0, y1) + 1) * TILE;
+                const cx = x0 * TILE + TILE / 2;
+                g.fillStyle = "rgb(70,70,94)";
+                g.fillRect(cx - 9, top - 3, 18, 5);
+                g.fillRect(cx - 9, bot - 2, 18, 5);
+                // 문 레일(바닥 홈)
+                g.fillStyle = "rgba(70,70,94,0.55)";
+                g.fillRect(cx - 1, top, 2, bot - top);
+                const h = (bot - top) * (1 - open);
+                if (h > 0.5) {
+                  g.fillStyle = "rgba(70,70,94,1)";
+                  g.fillRect(cx - 6, top, 12, h);
+                  g.fillStyle = "rgba(178,222,244,0.85)";
+                  g.fillRect(cx - 4, top + 2, 8, Math.max(0, h - 4));
+                  g.fillStyle = "rgba(255,255,255,0.75)";
+                  g.fillRect(cx - 3, top + 4, 2, Math.max(0, h * 0.55 - 4));
+                  g.fillStyle = "rgb(86,89,114)";
+                  g.fillRect(cx - 6, top + h - 3, 12, 3);
+                }
               }
               g.restore();
             },
@@ -625,7 +696,7 @@ export function GameCanvas({ assets, onEvent }: Props) {
         const ba = snap.ba ?? [];
         for (let i = 0; i + 1 < ba.length; i += 2) {
           const bx = ba[i] / 100, by = ba[i + 1] / 100;
-          items.push({ key: by, draw: () => drawEmoji(g, "🍌", bx * TILE, by * TILE + 4, 18) });
+          items.push({ key: by, draw: () => drawEmoji(g, "🍌", bx * TILE, by * TILE + 4, 22) });
         }
         const al = snap.al ?? [];
         for (let i = 0; i + 2 < al.length; i += 3) {
@@ -756,28 +827,43 @@ export function GameCanvas({ assets, onEvent }: Props) {
         g.restore();
       }
 
-      // 소화기 연기 — 바라보는 쪽으로 부채꼴로 퍼지며 사라짐
+      // 소화기 연기 — 노즐에서 뿜어져 나와 부채꼴로 밀려가며 부풀고, 느려지다가 천천히 흩어짐(1.5초)
       for (let i = sprays.length - 1; i >= 0; i--) {
         const sp = sprays[i];
-        const k = (now - sp.at) / 800;
-        if (k >= 1) {
+        const el = (now - sp.at) / 1000;
+        if (el >= 1.6) {
           sprays.splice(i, 1);
           continue;
         }
-        const range = (rules?.extRange ?? 3.2) * TILE;
-        const spread = ((rules?.extAngle ?? 40) * Math.PI) / 180;
+        const ox0 = sp.x * TILE + Math.cos(sp.ang) * 8;
+        const oy0 = (sp.y - 0.45) * TILE + Math.sin(sp.ang) * 8;
         g.save();
-        for (let j = 0; j < 22; j++) {
-          const f = ((j * 0.618) % 1) * 2 - 1; // -1~1 고르게
-          const reach = (0.25 + 0.75 * ((j * 0.37) % 1)) * Math.min(1, k * 2.2);
-          const a = sp.ang + f * spread * 0.9;
-          const d = reach * range;
-          const r = (5 + 9 * reach) * (0.6 + k);
-          g.globalAlpha = (1 - k) * 0.55;
-          g.fillStyle = "#eef3fa";
-          g.beginPath();
-          g.arc(sp.x * TILE + Math.cos(a) * d, (sp.y - 0.4) * TILE + Math.sin(a) * d, r, 0, Math.PI * 2);
-          g.fill();
+        // 뿜는 동안(0.35초) 노즐 앞 진한 줄기
+        if (el < 0.35) {
+          const jk = 1 - el / 0.35;
+          for (let j = 0; j < 6; j++) {
+            const d = (j / 6) * TILE * Math.min(1.4, Math.max(...sp.puffs.filter((q) => Math.abs(q.a) < 0.2).map((q) => q.v), 0.3));
+            const sz = (6 + j * 3) * (0.7 + 0.3 * jk);
+            g.globalAlpha = 0.5 * jk;
+            g.drawImage(puffImg, ox0 + Math.cos(sp.ang) * d - sz, oy0 + Math.sin(sp.ang) * d - sz, sz * 2, sz * 2);
+          }
+        }
+        for (const pf of sp.puffs) {
+          const tt = el - pf.delay;
+          if (tt <= 0) continue;
+          // 처음엔 빠르게, 점점 느려짐
+          const prog = (1 - Math.exp(-3.4 * tt)) / (1 - Math.exp(-3.4 * 1.2));
+          const d = pf.v * Math.min(1, prog) * TILE;
+          const a = sp.ang + pf.a;
+          const px = ox0 + Math.cos(a) * d;
+          const py = oy0 + Math.sin(a) * d - pf.drift * tt * 10; // 살짝 떠오름
+          const size = pf.size * TILE * (0.45 + 1.35 * Math.min(1, tt / 0.9));
+          const fadeIn = Math.min(1, tt / 0.06);
+          const fadeOut = 1 - Math.min(1, Math.max(0, (tt - 0.55) / 0.75));
+          g.globalAlpha = 0.3 * fadeIn * fadeOut;
+          g.drawImage(puffShade, px - size, py - size * 0.7, size * 2, size * 2);
+          g.globalAlpha = 0.5 * fadeIn * fadeOut;
+          g.drawImage(puffImg, px - size * 0.92, py - size * 1.05, size * 1.84, size * 1.84);
         }
         g.restore();
       }
@@ -826,6 +912,23 @@ export function GameCanvas({ assets, onEvent }: Props) {
         dg.fill();
       }
       g.drawImage(dark, 0, 0);
+
+      // 바나나 껍질 — 시야 안이면 어둠 위에 한 번 더 그려서(빛 가장자리에서도) 또렷하게 보이게
+      if (me) {
+        const ba = snap.ba ?? [];
+        for (let i = 0; i + 1 < ba.length; i += 2) {
+          const bx = ba[i] / 100, by = ba[i + 1] / 100;
+          const d = Math.hypot(bx - me.x, by - me.y);
+          if (d > radius * 0.95) continue;
+          const [sx, sy] = toScreen(bx, by + 4 / TILE);
+          g.save();
+          g.globalAlpha = Math.min(1, (radius * 0.95 - d) / 1.2);
+          g.shadowColor = "rgba(255,230,120,0.9)";
+          g.shadowBlur = 8 * dpr;
+          drawEmoji(g, "🍌", sx, sy, 22 * s);
+          g.restore();
+        }
+      }
 
       // 울리는 알람시계 — 어둠 너머로도 노란 물결로 보임(늑대를 부르는 미끼)
       {
