@@ -1800,8 +1800,9 @@
 .wl {
   position: relative;
   display: grid;
-  grid-template-rows: auto 1fr auto;
+  grid-template-rows: auto minmax(0, 1fr) auto;
   height: 100%;
+  box-sizing: border-box;
   padding: 56px 80px 48px;
   overflow: hidden;
   isolation: isolate;
@@ -1858,12 +1859,109 @@
   width: 12px;
   height: 12px;
 }
+.wlMain {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 600px;
+  gap: 48px;
+  min-height: 0;
+  padding: 36px 0 32px;
+}
 .wlStage {
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  gap: 80px;
-  padding-bottom: 20px;
+  gap: 64px;
+  min-width: 0;
+  padding-bottom: 12px;
+}
+.wlSide {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  justify-content: flex-end;
+}
+.wlCard {
+  padding: 28px 32px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 24px;
+  background: rgba(10, 12, 22, 0.78);
+  backdrop-filter: blur(8px);
+}
+.wlCardTitle {
+  margin: 0 0 18px;
+  font-size: 22px;
+  font-weight: 800;
+  color: rgba(241, 244, 246, 0.6);
+}
+.wlSteps {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.wlSteps li {
+  display: grid;
+  grid-template-columns: 84px minmax(0, 1fr);
+  align-items: center;
+  gap: 18px;
+}
+.wlSteps p {
+  margin: 0;
+  font-size: 22px;
+  line-height: 1.45;
+  color: rgba(241, 244, 246, 0.88);
+  word-break: keep-all;
+}
+.wlSteps b {
+  color: #fff;
+}
+.wlSteps kbd,
+.wlKey {
+  justify-self: start;
+  min-width: 48px;
+  padding: 6px 12px;
+  border-radius: 10px;
+  text-align: center;
+  font-family: var(--font-sans);
+  font-size: 18px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.wlSteps kbd {
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  border-bottom-width: 3px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+}
+.wlKey {
+  padding-left: 0;
+  padding-right: 0;
+  color: #3dffc4;
+}
+.wlReward {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 22px 32px;
+  border: 1px solid rgba(255, 214, 120, 0.45);
+  border-radius: 24px;
+  background: linear-gradient(120deg, rgba(60, 44, 10, 0.85), rgba(22, 18, 10, 0.85));
+  box-shadow: 0 0 60px -20px rgba(255, 196, 80, 0.55);
+}
+.wlReward span {
+  font-size: 22px;
+  font-weight: 700;
+  color: #ffe3a3;
+}
+.wlReward b {
+  font-size: 52px;
+  font-weight: 800;
+  line-height: 1;
+  color: #ffd166;
+  text-shadow: 0 0 24px rgba(255, 196, 80, 0.45);
 }
 .wlWolf,
 .wlRow li {
@@ -1940,10 +2038,17 @@
   filter: grayscale(0.8);
 }
 .wlEmpty {
-  margin: 0 0 120px;
-  color: rgba(241, 244, 246, 0.65);
-  font-size: 30px;
+  margin: 0 0 140px;
+  color: rgba(241, 244, 246, 0.85);
+  font-size: 34px;
+  font-weight: 700;
+  line-height: 1.5;
   text-align: center;
+}
+.wlEmpty span {
+  font-size: 22px;
+  font-weight: 500;
+  color: rgba(241, 244, 246, 0.55);
 }
 .wlResult {
   display: flex;
@@ -2042,4 +2147,8 @@
   .game {
     height: calc(100dvh - var(--mobile-bar-h) - 120px);
   }
+}
+.wl .heroTag {
+  padding: 6px 14px;
+  font-size: 18px;
 }

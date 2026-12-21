@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { RotateCw, Settings as Gear, Shirt } from "lucide-react";
 import { useAuth } from "../../lib/auth";
+import { fmt } from "../../lib/format";
 import { LoginNeeded, Modal, PageHead } from "../../components/ui";
 import { useSkelAlign } from "../../components/Skeleton";
 import {
@@ -887,8 +888,13 @@ function Hud({ role, total, cutFlash }: { role: "sheep" | "wolf" | null; total: 
 }
 
 // 방송용 대기·결과 화면(OBS, 1920×1080) — 맵을 흐리게 깐 무대에 참가자들이 줄지어 서 있음
+// 방송 대기 화면 문구 — 플레이어 승리 보상(지급은 아직 서버에 없음), 참가 경로(베타 동안은 베타 주소)
+const WIN_REWARD = 500;
+const JOIN_PATH = import.meta.env.MODE === "live" ? "유진 팬보드 → 미니게임 → 늑대와 양떼 → 참가하기" : "eugene4lpha.com/beta → 늑대와 양떼 → 참가하기";
+
 function WatchLobby() {
   const st = useWolf();
+  const rules = st.rules;
   const joined = st.players.filter((p) => p.j);
   const wolf = st.players.find((p) => p.id === st.wolf);
   const sheep = joined.filter((p) => p.id !== st.wolf);
@@ -931,35 +937,79 @@ function WatchLobby() {
           </ul>
         </section>
       ) : (
-        <section className={styles.wlStage}>
-          {wolf && (
-            <div className={styles.wlWolf}>
-              <Sprite look={wolf.look} scale={4.5} />
-              <span className={`${styles.wlName} ${styles.wlNameWolf}`}>{wolf.n}</span>
-              <small>늑대</small>
-            </div>
-          )}
-          <div className={styles.wlCrowd}>
-            {sheep.length === 0 ? (
-              <p className={styles.wlEmpty}>아직 참가한 플레이어가 없어요. 지금 들어와 주세요!</p>
-            ) : (
-              <ul className={styles.wlRow}>
-                {sheep.map((p) => (
-                  <li key={p.id}>
-                    <Sprite look={p.look} scale={3} />
-                    <span className={styles.wlName}>{p.n}</span>
-                  </li>
-                ))}
-              </ul>
+        <div className={styles.wlMain}>
+          <section className={styles.wlStage}>
+            {wolf && (
+              <div className={styles.wlWolf}>
+                <Sprite look={wolf.look} scale={4.5} />
+                <span className={`${styles.wlName} ${styles.wlNameWolf}`}>{wolf.n}</span>
+                <small>늑대</small>
+              </div>
             )}
-          </div>
-        </section>
+            <div className={styles.wlCrowd}>
+              {sheep.length === 0 ? (
+                <p className={styles.wlEmpty}>
+                  아직 참가한 플레이어가 없어요
+                  <br />
+                  <span>지금 들어와서 첫 번째 플레이어가 되어주세요</span>
+                </p>
+              ) : (
+                <ul className={styles.wlRow}>
+                  {sheep.map((p) => (
+                    <li key={p.id}>
+                      <Sprite look={p.look} scale={3} />
+                      <span className={styles.wlName}>{p.n}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </section>
+
+          <aside className={styles.wlSide}>
+            <div className={styles.wlCard}>
+              <h2 className={styles.wlCardTitle}>하는 법</h2>
+              <ol className={styles.wlSteps}>
+                <li>
+                  <span className={styles.wlKey}>목표</span>
+                  <p>
+                    늑대를 피해 <b>시간이 다 갈 때까지</b> 버티면 플레이어 승리
+                  </p>
+                </li>
+                <li>
+                  <kbd>{keyLabel(DEFAULT_SETTINGS.keys.act)}</kbd>
+                  <p>
+                    빛나는 물건에서 임무 — 끝낼 때마다 남은 시간 <b>{rules?.taskCutSec ?? 4}초</b> 줄어요
+                  </p>
+                </li>
+                <li>
+                  <kbd>{keyLabel(DEFAULT_SETTINGS.keys.skill)}</kbd>
+                  <p>원이 뜨면 바늘이 금색 칸에 올 때 누르기</p>
+                </li>
+                <li>
+                  <kbd>{keyLabel(DEFAULT_SETTINGS.keys.locker)}</kbd>
+                  <p>
+                    사물함에 숨기 — 한 판 <b>{rules?.lockerUses ?? 3}번</b>, 한 번에 {rules?.lockerMaxSec ?? 12}초까지
+                  </p>
+                </li>
+                <li>
+                  <span className={styles.wlKey}>잡히면</span>
+                  <p>유령이 되어 남은 플레이어의 임무를 도울 수 있어요</p>
+                </li>
+              </ol>
+            </div>
+            <div className={styles.wlReward}>
+              <span>플레이어 승리 보상</span>
+              <b className="num">+{fmt(WIN_REWARD)}P</b>
+            </div>
+          </aside>
+        </div>
       )}
 
       <footer className={styles.wlFoot}>
         <div>
           <small>참가 방법</small>
-          <strong>유진 팬보드 → 미니게임 → 늑대와 양떼 → 참가하기</strong>
+          <strong>{JOIN_PATH}</strong>
         </div>
         <div className={styles.wlCount}>
           <small>참가</small>
