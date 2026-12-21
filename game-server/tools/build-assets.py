@@ -37,6 +37,9 @@ WALLS = img(os.path.join(BUILDER, "Room_Builder_Walls_32x32.png"))
 SHEETS = {
     "class": img(os.path.join(THEMES, "5_Classroom_and_library_32x32.png")),
     "xmas": img(os.path.join(THEMES, "15_Christmas_32x32.png")),
+    "music": img(os.path.join(THEMES, "6_Music_and_sport_32x32.png")),
+    "kitchen": img(os.path.join(THEMES, "12_Kitchen_32x32.png")),
+    "basement": img(os.path.join(THEMES, "14_Basement_32x32.png")),
 }
 
 # ── 맵 설계 ───────────────────────────────────────────────────────────────
@@ -44,49 +47,49 @@ SHEETS = {
 #  a 교실 / h 복도 / l 도서실 / x 크리스마스 홀 / t 교무실
 # 가로벽은 2칸 두께(앞면이 보이게), 세로벽은 1칸.
 MAP = """
-##############################################
-##############################################
-#aaaaaaaaaaaaa#aaaaaaaaaaaaa#llllllllllllllll#
-#aaaaaaaaaaaaa#aaaaaaaaaaaaa#llllllllllllllll#
-#aaaaaaaaaaaaa#aaaaaaaaaaaaa#llllllllllllllll#
-#aaaaaaaaaaaaa#aaaaaaaaaaaaa#llllllllllllllll#
-#aaaaaaaaaaaaaaaaaaaaaaaaaaa#llllllllllllllll#
-#aaaaaaaaaaaaaaaaaaaaaaaaaaa#llllllllllllllll#
-#aaaaaaaaaaaaa#aaaaaaaaaaaaalllllllllllllllll#
-#aaaaaaaaaaaaa#aaaaaaaaaaaaalllllllllllllllll#
-#aaaaaaaaaaaaa#aaaaaaaaaaaaa#llllllllllllllll#
-#aaaaaaaaaaaaa#aaaaaaaaaaaaa#llllllllllllllll#
-######hh############hh###############hh#######
-######hh############hh###############hh#######
-#hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh#
-#hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh#
-#hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh#
-#hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh#
-#hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh#
-##########hh##################hh#########hh###
-##########hh##################hh#########hh###
-#xxxxxxxxxxxxxxxxxxxxxx#aaaaaaaaaaa#ttttttttt#
-#xxxxxxxxxxxxxxxxxxxxxx#aaaaaaaaaaa#ttttttttt#
-#xxxxxxxxxxxxxxxxxxxxxx#aaaaaaaaaaa#ttttttttt#
-#xxxxxxxxxxxxxxxxxxxxxx#aaaaaaaaaaaattttttttt#
-#xxxxxxxxxxxxxxxxxxxxxx#aaaaaaaaaaaattttttttt#
-#xxxxxxxxxxxxxxxxxxxxxxxaaaaaaaaaaa#ttttttttt#
-#xxxxxxxxxxxxxxxxxxxxxxxaaaaaaaaaaa#ttttttttt#
-#xxxxxxxxxxxxxxxxxxxxxx#aaaaaaaaaaa#ttttttttt#
-#xxxxxxxxxxxxxxxxxxxxxx#aaaaaaaaaaa#ttttttttt#
-#xxxxxxxxxxxxxxxxxxxxxx#aaaaaaaaaaa#ttttttttt#
-#xxxxxxxxxxxxxxxxxxxxxx#aaaaaaaaaaa#ttttttttt#
-##############################################
-##############################################
+################################################################
+################################################################
+#aaaaaaaaaaaaa#aaaaaaaaaaaaa#llllllllllllllll#mmmmmmmmmmmmmmmmm#
+#aaaaaaaaaaaaa#aaaaaaaaaaaaa#llllllllllllllll#mmmmmmmmmmmmmmmmm#
+#aaaaaaaaaaaaa#aaaaaaaaaaaaa#llllllllllllllll#mmmmmmmmmmmmmmmmm#
+#aaaaaaaaaaaaa#aaaaaaaaaaaaa#llllllllllllllllmmmmmmmmmmmmmmmmmm#
+#aaaaaaaaaaaaaaaaaaaaaaaaaaa#llllllllllllllllmmmmmmmmmmmmmmmmmm#
+#aaaaaaaaaaaaaaaaaaaaaaaaaaa#llllllllllllllll#mmmmmmmmmmmmmmmmm#
+#aaaaaaaaaaaaa#aaaaaaaaaaaaalllllllllllllllll#mmmmmmmmmmmmmmmmm#
+#aaaaaaaaaaaaa#aaaaaaaaaaaaalllllllllllllllll#mmmmmmmmmmmmmmmmm#
+#aaaaaaaaaaaaa#aaaaaaaaaaaaa#llllllllllllllll#mmmmmmmmmmmmmmmmm#
+#aaaaaaaaaaaaa#aaaaaaaaaaaaa#llllllllllllllll#mmmmmmmmmmmmmmmmm#
+######hh############hh###############hh##############hh#########
+######hh############hh###############hh##############hh#########
+#hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh#
+#hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh#
+#hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh#
+#hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh#
+#hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh#
+##########hh##################hh#########hh############hh#######
+##########hh##################hh#########hh############hh#######
+#xxxxxxxxxxxxxxxxxxxxxx#aaaaaaaaaaa#ttttttttt#kkkkkkkkkkkkkkkkk#
+#xxxxxxxxxxxxxxxxxxxxxx#aaaaaaaaaaa#ttttttttt#kkkkkkkkkkkkkkkkk#
+#xxxxxxxxxxxxxxxxxxxxxx#aaaaaaaaaaa#ttttttttt#kkkkkkkkkkkkkkkkk#
+#xxxxxxxxxxxxxxxxxxxxxx#aaaaaaaaaaaattttttttt#kkkkkkkkkkkkkkkkk#
+#xxxxxxxxxxxxxxxxxxxxxx#aaaaaaaaaaaatttttttttkkkkkkkkkkkkkkkkkk#
+#xxxxxxxxxxxxxxxxxxxxxxxaaaaaaaaaaa#tttttttttkkkkkkkkkkkkkkkkkk#
+#xxxxxxxxxxxxxxxxxxxxxxxaaaaaaaaaaa#ttttttttt#kkkkkkkkkkkkkkkkk#
+#xxxxxxxxxxxxxxxxxxxxxx#aaaaaaaaaaa#ttttttttt#kkkkkkkkkkkkkkkkk#
+#xxxxxxxxxxxxxxxxxxxxxx#aaaaaaaaaaa#ttttttttt#kkkkkkkkkkkkkkkkk#
+#xxxxxxxxxxxxxxxxxxxxxx#aaaaaaaaaaa#ttttttttt#kkkkkkkkkkkkkkkkk#
+#xxxxxxxxxxxxxxxxxxxxxx#aaaaaaaaaaa#ttttttttt#kkkkkkkkkkkkkkkkk#
+################################################################
+################################################################
 """.strip().split("\n")
 H = len(MAP)
 W = len(MAP[0])
 assert all(len(r) == W for r in MAP), "줄 길이가 다름"
 
 # 바닥 무늬(Floors 시트: 열 x=0/128/256/384, 행 y=64+64*n, 96×64 한 묶음)
-FLOOR_STYLE = {"a": (0, 5), "h": (1, 14), "l": (1, 6), "x": (1, 9), "t": (3, 12)}
+FLOOR_STYLE = {"a": (0, 5), "h": (1, 14), "l": (1, 6), "x": (1, 9), "t": (3, 12), "m": (2, 4), "k": (3, 13)}
 # 벽 앞면 무늬(Walls 시트: 열 x=0/352/704, 행 y=64*n, 가운데 32×64 조각을 반복)
-WALL_STYLE = {"a": (2, 12), "h": (2, 3), "l": (1, 7), "x": (1, 16), "t": (0, 13)}
+WALL_STYLE = {"a": (2, 12), "h": (2, 3), "l": (1, 7), "x": (1, 16), "t": (0, 13), "m": (2, 12), "k": (0, 13)}
 
 # 가구: (시트, 시트의 칸 x, y, 너비, 높이, 맵 칸 x, y, 막히는 줄 수(아래에서부터, 0이면 안 막힘))
 FURN = []
@@ -144,9 +147,24 @@ put("class", 14, 1, 1, 2, 37, 28, 1)  # 지구본
 # 복도 게시판(벽, 임무용)
 put("class", 0, 6, 2, 1, 8.5, 12.6, 0)
 
+# 별관(동쪽, 2026-12 맵 넓힘) — 음악실 (x46~62, y2~11)
+put("music", 0, 1, 2, 3, 47, 1, 1)  # 업라이트 피아노(벽에 붙임)
+put("music", 0, 1, 2, 3, 50, 1, 1)
+put("music", 0, 18, 3, 2, 56, 2, 1)  # 드럼 세트
+put("music", 0, 12, 2, 3, 50, 6, 2)  # 그랜드 피아노
+put("music", 0, 12, 2, 3, 57, 7, 2)
+# 급식실 (x46~62, y21~31) — 위쪽 벽에 조리대·냉장고, 가운데 긴 식탁
+put("kitchen", 8, 11, 1, 2, 47, 20, 1)  # 화구
+put("kitchen", 9, 11, 1, 2, 48, 20, 1)
+put("kitchen", 9, 23.5, 1, 2, 60, 20, 1)  # 냉장고
+put("kitchen", 10, 23.5, 1, 2, 61, 20, 1)
+for ty in (24, 27, 30):
+    for tx in (48, 53, 58):
+        put("kitchen", 12.5, 17.25, 3, 1, tx, ty, 1)  # 긴 식탁
+
 # 숨는 사물함 = 복도 사물함 + 교무실 캐비닛 + 방 안 사물함 (막히는 칸 기준)
 # 방 안에도 군데군데 — (그림 왼쪽 위 칸 x, y): 벽에 붙여 세움, 막히는 칸은 아래 한 줄
-ROOM_LOCKERS = [(12, 1), (16, 1), (29, 1), (13, 20), (32, 20)]
+ROOM_LOCKERS = [(12, 1), (16, 1), (29, 1), (13, 20), (32, 20), (61, 1), (52, 20)]
 for rx, ry in ROOM_LOCKERS:
     put("class", 12, 5, 1, 2, rx, ry, 1)
 LOCKERS = (
@@ -169,8 +187,20 @@ TASKS = [
     {"x": 29, "y": 21, "name": "칠판 시간표 쓰기", "obj": [(28, 19)]},
     {"x": 39, "y": 24, "name": "방송실 열쇠 찾기", "obj": [(38, 22)]},
     {"x": 37, "y": 30, "name": "지구본 먼지 털기", "obj": [(37, 28)]},
+    {"x": 48, "y": 4, "name": "피아노 조율하기", "obj": [(47, 1)]},
+    {"x": 57, "y": 4, "name": "드럼 세팅", "obj": [(56, 2)]},
+    {"x": 52, "y": 7, "name": "악보 넘기기", "obj": [(50, 6)]},
+    {"x": 48, "y": 22, "name": "배식 준비", "obj": [(47, 20), (48, 20)]},
+    {"x": 60, "y": 22, "name": "냉장고 정리", "obj": [(60, 20)]},
 ]
-SHEEP_SPAWNS = [[x, y] for y in (15, 16, 17) for x in (4, 8, 14, 20, 26, 32)]
+SHEEP_SPAWNS = [[x, y] for y in (15, 16, 17) for x in (4, 8, 14, 20, 26, 32, 44, 50, 58)]
+
+# 판자 — 출입구(두 칸)마다 하나. 네루가 내리면 늑대는 부숴야 지나감(한 번 쓰면 끝). 막는 칸 두 개.
+BOARDS = (
+    [[[x, 13], [x + 1, 13]] for x in (6, 20, 37, 53)]  # 위쪽 교실들 ↔ 복도
+    + [[[x, 20], [x + 1, 20]] for x in (10, 30, 41, 55)]  # 복도 ↔ 아래쪽 방들
+    + [[[14, 6], [14, 7]], [[28, 8], [28, 9]], [[45, 5], [45, 6]], [[23, 26], [23, 27]], [[35, 24], [35, 25]], [[45, 25], [45, 26]]]  # 방 사이 문
+)
 WOLF_SPAWN = [42, 30]
 
 
@@ -259,6 +289,9 @@ def build_map():
         assert solid[s[1]][s[0]] == ".", f"시작 칸이 막힘: {s}"
     for l in LOCKERS:
         assert solid[l["y"]][l["x"]] == "#", f"사물함 칸이 안 막힘: {l}"
+    for b in BOARDS:
+        for bx, by in b:
+            assert solid[by][bx] == "." and floor_at(bx, by), f"판자 칸이 바닥이 아님: {b}"
     return out, ["".join(r) for r in solid]
 
 
@@ -428,6 +461,8 @@ def main():
     objs = build_task_objects()
     front = build_front()
     tasks = [{"x": t["x"], "y": t["y"], "name": t["name"], "obj": o} for t, o in zip(TASKS, objs)]
+    # 판자 그림(지하실 테마의 나무 팔레트 한 칸) — 화면이 서 있는 판자·내려진 판자를 이 그림으로 그림
+    SHEETS["basement"].crop((1 * T, 9 * T, 2 * T, 10 * T)).save(os.path.join(OUT_ASSETS, "maps", "school-board.png"))
     lockers = [{"x": l["x"], "y": l["y"], "obj": o} for l, o in zip(LOCKERS, objs[len(TASKS):])]
     data = {
         "id": "school",
@@ -439,6 +474,7 @@ def main():
         "wolfSpawn": WOLF_SPAWN,
         "tasks": tasks,
         "lockers": lockers,
+        "boards": [{"tiles": b} for b in BOARDS],
         "front": front,
     }
     # 팬보드(다른 주소)에서 맵 정보를 fetch로 읽을 수 있게 — Cloudflare 정적 파일 머리말 설정

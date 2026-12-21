@@ -29,17 +29,21 @@ export type Result = {
 };
 export type Rules = {
   tickHz: number; gameSec: number; releaseSec: number; rageSec: number; taskSec: number; lockerUses: number; catchDist: number;
+  sprintMul?: number; sprintSec?: number; sprintCooldown?: number;
+  boardDist?: number; boardBreakSec?: number; boardStunSec?: number;
   lockerMaxSec: number; taskCutSec: number; ghostTaskCutSec: number; ghostCutMaxSec: number; rageRevealEvery: number;
   sheepSpeed: number; wolfSpeed: number; wolfRageSpeed: number; ghostSpeed: number; radius: number; taskDist: number; lockerDist: number;
 };
 // 상태 한 줄: [번호, x×100, y×100, 방향, 상태비트, 임무진행 0~100]
 export type Row = [number, number, number, number, number, number];
-export const F = { moving: 1, ghost: 2, locker: 4, wolf: 8, ping: 16, task: 32 } as const;
-export type Snap = { at: number; ph: Phase; tl: number; pu: number; p: Row[] };
+export const F = { moving: 1, ghost: 2, locker: 4, wolf: 8, ping: 16, task: 32, stun: 64 } as const;
+// b: 판자 상태(번호 순서대로 한 글자씩 — 0 서 있음 · 1 내려짐 · 2 부서짐)
+export type Snap = { at: number; ph: Phase; tl: number; pu: number; p: Row[]; b?: string };
 export type GameEvent =
   | { e: "start" } | { e: "hunt" } | { e: "catch"; i: number } | { e: "task"; i: number; k: number; cut: number }
   | { e: "fail"; i: number } | { e: "empty"; l: number } | { e: "end"; winner: "sheep" | "wolf" }
-  | { e: "hide"; i: number; l: number } | { e: "out"; i: number; l: number; forced: boolean } | { e: "reveal" };
+  | { e: "hide"; i: number; l: number } | { e: "out"; i: number; l: number; forced: boolean } | { e: "reveal" }
+  | { e: "sprint"; i: number } | { e: "board"; k: number; s: 1 | 2 } | { e: "breaking"; i: number; k: number } | { e: "stun"; i: number };
 
 export type MapInfo = {
   id: string; name: string; w: number; h: number; solid: string[];
@@ -48,6 +52,7 @@ export type MapInfo = {
   lockers: { x: number; y: number; obj?: { x: number; y: number; w: number; h: number; sx: number } }[];
   // 캐릭터를 가릴 수 있는 벽 앞면·가구 조각(맵 픽셀) — base: 바닥 기준선(칸). 이보다 위에 선 캐릭터는 뒤에 가려짐
   front?: { x: number; y: number; w: number; h: number; base: number }[];
+  boards?: { tiles: [number, number][] }[]; // 판자(출입구 두 칸)
 };
 
 type State = {
@@ -64,13 +69,15 @@ type State = {
   rules: Rules | null;
   done: number[]; // 내가 끝낸 임무 번호
   lockersLeft: number;
+  sprintIn: number; // 질주 다시 쓰기까지 남은 초(서버가 알려 줌)
+  sprintAt: number; // 위 값을 받은 시각(performance.now)
   watchKey: string | null; // 방송용 관전 주소 열쇠(주인에게만 옴)
   followId: string | null; // 방송 화면이 따라갈 사람(주인)
 };
 
 const initial: State = {
   status: "idle", error: null, you: null, myId: null, admin: false, watch: false, phase: "lobby", wolf: null, players: [],
-  result: null, rules: null, done: [], lockersLeft: 0, watchKey: null, followId: null,
+  result: null, rules: null, done: [], lockersLeft: 0, sprintIn: 0, sprintAt: 0, watchKey: null, followId: null,
 };
 
 let state: State = initial;
@@ -164,7 +171,7 @@ function onMessage(data: string) {
       if (m.ph === "lobby") live.snaps = [];
       break;
     case "s": {
-      const snap = { at: performance.now(), ph: m.ph as Phase, tl: m.tl as number, pu: m.pu as number, p: m.p as Row[] };
+      const snap: Snap = { at: performance.now(), ph: m.ph as Phase, tl: m.tl as number, pu: m.pu as number, p: m.p as Row[], b: typeof m.b === "string" ? m.b : "" };
       live.snaps.push(snap);
       if (live.snaps.length > 6) live.snaps.shift();
       for (const e of m.ev as GameEvent[]) live.events.push(e);
@@ -172,7 +179,7 @@ function onMessage(data: string) {
       break;
     }
     case "me":
-      set({ done: m.done as number[], lockersLeft: m.lockers as number });
+      set({ done: m.done as number[], lockersLeft: m.lockers as number, sprintIn: typeof m.sprintIn === "number" ? m.sprintIn : 0, sprintAt: performance.now() });
       break;
     case "err": {
       const error = m.error as string;

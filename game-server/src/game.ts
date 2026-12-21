@@ -12,6 +12,7 @@ export type MapData = {
   wolfSpawn: [number, number];
   tasks: { x: number; y: number; name: string }[];
   lockers: { x: number; y: number }[];
+  boards?: { tiles: [number, number][] }[]; // 판자(출입구 두 칸) — 내려지면 늑대만 못 지나감
 };
 
 export type Look = { body: number; eyes: number; outfit: number; hair: number; acc: number }; // acc -1 = 없음
@@ -84,6 +85,11 @@ export type Player = {
   caughtAt: number | null; // 잡힌 시각(게임 시간 초)
   catchReadyAt: number;
   pingUntil: number; // 스킬 체크 실패로 위치가 드러나는 시각
+  sprintUntil: number; // 질주가 끝나는 시각(판 시간 t 기준)
+  sprintReadyAt: number; // 질주를 다시 쓸 수 있는 시각
+  stunUntil: number; // 늑대: 판자에 깔려 못 움직이는 시각까지
+  breakBoard: number; // 늑대: 부수는 중인 판자 번호(-1 없음)
+  breakUntil: number;
   connected: boolean;
 };
 
@@ -106,6 +112,8 @@ export class Game {
   wolfId: string | null = null; // 늑대로 정해진 사람(기본은 주인)
   result: Result | null = null;
   practice = false;
+  boards: number[] = []; // 판자 상태: 0 서 있음, 1 내려짐(늑대 막힘), 2 부서짐
+  private boardAt = new Map<number, number>(); // 칸(y*w+x) → 판자 번호
   events: unknown[] = []; // 이번 틱에 일어난 일(잡힘, 임무 완료 등) — 상태와 같이 보내고 비움
   private nextIdx = 1;
 
@@ -119,6 +127,73 @@ export class Game {
     return this.map.solid[ty][tx] === "#";
   }
 
+  // 그 사람에게 막힌 칸인지 — 늑대는 내려진 판자도 막힘
+  solidFor(p: Player, tx: number, ty: number) {
+    if (this.solid(tx, ty)) return true;
+    if (p.role !== "wolf") return false;
+    const b = this.boardAt.get(ty * this.map.w + tx);
+    return b !== undefined && this.boards[b] === 1;
+  }
+
+  boardCenter(k: number) {
+    const t = this.map.boards![k].tiles;
+    return { x: t.reduce((a, c) => a + c[0] + 0.5, 0) / t.length, y: t.reduce((a, c) => a + c[1] + 0.5, 0) / t.length };
+  }
+
+  private nearBoard(p: Player, state: number) {
+    let best = -1;
+    let bd: number = RULES.boardDist;
+    this.boards.forEach((st, k) => {
+      if (st !== state) return;
+      const c = this.boardCenter(k);
+      const d = Math.hypot(c.x - p.x, c.y - p.y);
+      if (d <= bd) {
+        bd = d;
+        best = k;
+      }
+    });
+    return best;
+  }
+
+  // 판자 — 네루: 서 있는 판자를 내림(늑대가 그 칸에 있으면 깔려서 잠깐 못 움직임). 늑대: 내려진 판자를 부숨(그동안 제자리)
+  // 부서진 판자는 다시 못 씀. 임무보다 먼저 봄(판자는 출입구에만 있어서 임무 자리와 안 겹침)
+  private boardAct(p: Player) {
+    if (this.phase !== "play" || p.ghost || p.locker >= 0) return false;
+    if (p.role === "sheep") {
+      const k = this.nearBoard(p, 0);
+      if (k < 0) return false;
+      this.boards[k] = 1;
+      const r = RULES.radius;
+      for (const w of this.players.values()) {
+        if (w.role !== "wolf") continue;
+        const on = this.map.boards![k].tiles.some(([tx, ty]) => w.x + r > tx && w.x - r < tx + 1 && w.y + r > ty && w.y - r < ty + 1);
+        if (on) {
+          w.stunUntil = this.t + RULES.boardStunSec;
+          // 판자 칸 밖(가까운 쪽)으로 밀어냄 — 안 그러면 막힌 칸 속에 갇힘
+          const [tx, ty] = this.map.boards![k].tiles[0];
+          const horiz = this.map.boards![k].tiles[0][1] === this.map.boards![k].tiles[1][1];
+          if (horiz) w.y = w.y < ty + 0.5 ? ty - r - 0.01 : ty + 1 + r + 0.01;
+          else w.x = w.x < tx + 0.5 ? tx - r - 0.01 : tx + 1 + r + 0.01;
+          w.want = null;
+          this.events.push({ e: "stun", i: w.idx });
+        }
+      }
+      this.events.push({ e: "board", k, s: 1 });
+      return true;
+    }
+    if (p.role === "wolf") {
+      if (this.t < p.stunUntil || p.breakBoard >= 0) return true;
+      const k = this.nearBoard(p, 1);
+      if (k < 0) return false;
+      p.breakBoard = k;
+      p.breakUntil = this.t + RULES.boardBreakSec;
+      p.dx = p.dy = 0;
+      this.events.push({ e: "breaking", i: p.idx, k });
+      return true;
+    }
+    return false;
+  }
+
   join(id: string, name: string): Player {
     let p = this.players.get(id);
     if (p) {
@@ -130,7 +205,7 @@ export class Game {
       idx: this.nextIdx++, id, name, look: { body: 0, eyes: 0, outfit: 0, hair: 0, acc: -1 }, joined: false, role: null,
       x: 0, y: 0, dir: 3, dx: 0, dy: 0, ghost: false, locker: -1, lockerSince: 0, lockerUses: 0, lockerReadyAt: 0,
       acting: false, taskIdx: -1, taskProg: 0, partial: new Map(), doneTasks: new Set(), want: null, wantAt: -99, budget: 0, taskCount: 0, caughtAt: null, catchReadyAt: 0,
-      pingUntil: 0, connected: true,
+      pingUntil: 0, sprintUntil: 0, sprintReadyAt: 0, stunUntil: 0, breakBoard: -1, breakUntil: 0, connected: true,
     };
     this.players.set(id, p);
     return p;
@@ -193,6 +268,7 @@ export class Game {
     const p = this.players.get(id);
     if (!p) return;
     if (!on) return this.stopTask(p);
+    if (p.taskIdx < 0 && this.boardAct(p)) return;
     if (p.role !== "sheep" || this.phase !== "play" || p.locker >= 0 || p.taskIdx >= 0) return;
     const best = this.nearTask(p);
     if (best < 0) return;
@@ -237,6 +313,17 @@ export class Game {
   }
 
   // 사물함 들어가기/나오기(네루) · 사물함 열기(늑대)
+  // 질주 — 살아 있는 네루만, 사물함 밖에서, 쿨타임이 지났을 때
+  sprint(id: string) {
+    const p = this.players.get(id);
+    if (!p || p.role !== "sheep" || p.ghost || p.locker >= 0) return;
+    if (this.phase !== "release" && this.phase !== "play") return;
+    if (this.t < p.sprintReadyAt) return;
+    p.sprintUntil = this.t + RULES.sprintSec;
+    p.sprintReadyAt = this.t + RULES.sprintCooldown;
+    this.events.push({ e: "sprint", i: p.idx });
+  }
+
   locker(id: string) {
     const p = this.players.get(id);
     if (!p || this.phase !== "play" || p.ghost) return;
@@ -253,7 +340,7 @@ export class Game {
       const l = this.map.lockers[li];
       p.x = l.x + 0.5;
       p.y = l.y + 0.5;
-    } else if (p.role === "wolf" && this.t >= p.catchReadyAt) {
+    } else if (p.role === "wolf" && this.t >= p.catchReadyAt && this.t >= p.stunUntil && p.breakBoard < 0) {
       const li = this.nearLocker(p);
       if (li < 0) return;
       const hidden = [...this.players.values()].find((s) => s.locker === li);
@@ -327,7 +414,7 @@ export class Game {
     for (const p of this.players.values()) {
       Object.assign(p, {
         role: null, ghost: false, locker: -1, lockerUses: 0, lockerReadyAt: 0, acting: false, taskIdx: -1, taskProg: 0,
-        taskCount: 0, caughtAt: null, catchReadyAt: 0, pingUntil: 0, dx: 0, dy: 0, dir: 3,
+        taskCount: 0, caughtAt: null, catchReadyAt: 0, pingUntil: 0, sprintUntil: 0, sprintReadyAt: 0, stunUntil: 0, breakBoard: -1, breakUntil: 0, dx: 0, dy: 0, dir: 3,
       });
       p.doneTasks = new Set();
       p.partial = new Map();
@@ -344,6 +431,9 @@ export class Game {
       }
     }
     this.practice = practice;
+    this.boards = (this.map.boards ?? []).map(() => 0);
+    this.boardAt.clear();
+    (this.map.boards ?? []).forEach((b, k) => b.tiles.forEach(([x, y]) => this.boardAt.set(y * this.map.w + x, k)));
     this.t = 0;
     this.timeLeft = RULES.gameSec;
     this.ghostCut = 0;
@@ -400,7 +490,20 @@ export class Game {
         p.want = null;
         continue;
       }
-      const speed = p.role === "wolf" ? (rage ? RULES.wolfRageSpeed : RULES.wolfSpeed) : p.ghost ? RULES.ghostSpeed : RULES.sheepSpeed;
+      // 판자에 깔렸거나 부수는 중이면 제자리
+      if (p.role === "wolf" && (this.t < p.stunUntil || p.breakBoard >= 0)) {
+        p.want = null;
+        p.budget = 0;
+        if (p.breakBoard >= 0 && this.t >= p.breakUntil) {
+          this.boards[p.breakBoard] = 2;
+          this.events.push({ e: "board", k: p.breakBoard, s: 2 });
+          p.breakBoard = -1;
+        }
+        continue;
+      }
+      const sprinting = p.role === "sheep" && !p.ghost && this.t < p.sprintUntil;
+      const speed =
+        p.role === "wolf" ? (rage ? RULES.wolfRageSpeed : RULES.wolfSpeed) : p.ghost ? RULES.ghostSpeed : RULES.sheepSpeed * (sprinting ? RULES.sprintMul : 1);
       const moving = p.dx !== 0 || p.dy !== 0;
       if (moving && p.taskIdx >= 0) this.stopTask(p); // 임무 중에 움직이면 임무가 멈춤(진행도는 기억)
       // 이동 허용량: 속도의 1.3배까지 쌓임(전송이 몰려 와도 받아들이게), 최대 0.6초어치
@@ -422,7 +525,7 @@ export class Game {
     if (this.phase === "play") {
       // 잡기 — 늑대 근처의 살아있는 네루(사물함 밖)
       const wolf = [...this.players.values()].find((p) => p.role === "wolf");
-      if (wolf && this.t >= wolf.catchReadyAt) {
+      if (wolf && this.t >= wolf.catchReadyAt && this.t >= wolf.stunUntil && wolf.breakBoard < 0) {
         for (const s of this.players.values()) {
           if (s.role !== "sheep" || s.ghost || s.locker >= 0) continue;
           if (Math.hypot(s.x - wolf.x, s.y - wolf.y) <= RULES.catchDist) {
@@ -473,9 +576,9 @@ export class Game {
       // (곧은 길만 보면 벽에 비비다 멈췄을 때 서버가 거절해서 캐릭터가 뒤로 밀려나며 낑김)
       const r = RULES.radius - 0.03;
       const ok =
-        this.pathClear(p.x, p.y, x, y, r) ||
-        (this.pathClear(p.x, p.y, x, p.y, r) && this.pathClear(x, p.y, x, y, r)) ||
-        (this.pathClear(p.x, p.y, p.x, y, r) && this.pathClear(p.x, y, x, y, r));
+        this.pathClear(p, p.x, p.y, x, y, r) ||
+        (this.pathClear(p, p.x, p.y, x, p.y, r) && this.pathClear(p, x, p.y, x, y, r)) ||
+        (this.pathClear(p, p.x, p.y, p.x, y, r) && this.pathClear(p, p.x, y, x, y, r));
       if (!ok) return;
     } else if (x < 0.5 || y < 0.5 || x > this.map.w - 0.5 || y > this.map.h - 0.5) return;
     p.x = x;
@@ -484,15 +587,15 @@ export class Game {
   }
 
   // 가는 길을 0.1칸씩 따라가며 벽에 걸리는지 봄
-  private pathClear(ax: number, ay: number, bx: number, by: number, r: number) {
+  private pathClear(p: Player, ax: number, ay: number, bx: number, by: number, r: number) {
     const d = Math.hypot(bx - ax, by - ay);
     const steps = Math.max(1, Math.ceil(d / 0.1));
     for (let i = 1; i <= steps; i++) {
       const cx = ax + ((bx - ax) * i) / steps;
       const cy = ay + ((by - ay) * i) / steps;
       if (
-        this.solid(Math.floor(cx - r), Math.floor(cy - r)) || this.solid(Math.floor(cx + r), Math.floor(cy - r)) ||
-        this.solid(Math.floor(cx - r), Math.floor(cy + r)) || this.solid(Math.floor(cx + r), Math.floor(cy + r))
+        this.solidFor(p, Math.floor(cx - r), Math.floor(cy - r)) || this.solidFor(p, Math.floor(cx + r), Math.floor(cy - r)) ||
+        this.solidFor(p, Math.floor(cx - r), Math.floor(cy + r)) || this.solidFor(p, Math.floor(cx + r), Math.floor(cy + r))
       )
         return false;
     }
@@ -507,7 +610,7 @@ export class Game {
       p.y = Math.min(this.map.h - 0.5, Math.max(0.5, p.y + my));
       return;
     }
-    slide(p, mx, my, RULES.radius, (x, y) => this.solid(x, y));
+    slide(p, mx, my, RULES.radius, (x, y) => this.solidFor(p, x, y));
   }
 
   private finish(winner: "sheep" | "wolf") {
@@ -533,17 +636,18 @@ export class Game {
 
   // 화면으로 보내는 상태. 위치는 소수 둘째 자리까지(×100 정수)로 줄여서 보냄.
   // 각 줄: [번호, x, y, 방향, 상태비트, 임무진행(0~100)]
-  //   상태비트: 1 움직이는 중, 2 유령, 4 사물함 안, 8 늑대, 16 위치 드러남(스킬 실패), 32 임무 중
+  //   상태비트: 1 움직이는 중, 2 유령, 4 사물함 안, 8 늑대, 16 위치 드러남(스킬 실패), 32 임무 중, 64 못 움직임(판자에 깔림·부수는 중)
+  //   b: 판자 상태(번호 순서대로 한 글자씩, 0 서 있음 · 1 내려짐 · 2 부서짐)
   snapshot() {
     const rows: number[][] = [];
     for (const p of this.players.values()) {
       if (!p.role) continue;
       const flags =
         (p.dx || p.dy ? 1 : 0) | (p.ghost ? 2 : 0) | (p.locker >= 0 ? 4 : 0) | (p.role === "wolf" ? 8 : 0) |
-        (this.t < p.pingUntil ? 16 : 0) | (p.taskIdx >= 0 ? 32 : 0);
+        (this.t < p.pingUntil ? 16 : 0) | (p.taskIdx >= 0 ? 32 : 0) | (this.t < p.stunUntil || p.breakBoard >= 0 ? 64 : 0);
       rows.push([p.idx, Math.round(p.x * 100), Math.round(p.y * 100), p.dir, flags, Math.round(p.taskProg * 100)]);
     }
-    return { t: "s", ph: this.phase, tl: Math.max(0, Math.round(this.timeLeft * 10) / 10), pu: Math.round((this.phaseUntil - this.t) * 10) / 10, p: rows, ev: this.events.splice(0) };
+    return { t: "s", ph: this.phase, tl: Math.max(0, Math.round(this.timeLeft * 10) / 10), pu: Math.round((this.phaseUntil - this.t) * 10) / 10, p: rows, b: this.boards.join(""), ev: this.events.splice(0) };
   }
 
   // 대기실·명단 정보(사람이 들어오고 나갈 때나 외형이 바뀔 때만 보냄)
@@ -562,6 +666,11 @@ export class Game {
   privateState(id: string) {
     const p = this.players.get(id);
     if (!p) return null;
-    return { t: "me", done: [...p.doneTasks], lockers: RULES.lockerUses - p.lockerUses };
+    return {
+      t: "me",
+      done: [...p.doneTasks],
+      lockers: RULES.lockerUses - p.lockerUses,
+      sprintIn: Math.max(0, Math.round((p.sprintReadyAt - this.t) * 10) / 10), // 질주 다시 쓰기까지 남은 초
+    };
   }
 }

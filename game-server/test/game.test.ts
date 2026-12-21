@@ -1,6 +1,7 @@
 import { DUMMY_ID, Game, slide, type MapData } from "../src/game";
 import { RULES } from "../src/rules";
 import map from "./test-map.json";
+import school from "../src/maps/school.json";
 const assert = (c: unknown, msg: string) => { if (!c) { console.error("FAIL:", msg); process.exit(1); } else console.log("ok -", msg); };
 const run = (g: Game, sec: number) => { const n = Math.round(sec * RULES.tickHz); for (let i = 0; i < n; i++) g.tick(1 / RULES.tickHz); };
 
@@ -127,5 +128,50 @@ run(g2, RULES.releaseSec + 5); assert(g2.phase === "play", "늑대 없어도 판
   const q = { x: 4.5, y: 7.3 };
   for (let i = 0; i < 60; i++) slide(q, 0.05, 0, RULES.radius, wall);
   assert(q.x < 5, "틈에서 먼 곳은 그대로 막힘");
+}
+// 질주: 네루만, 쓰면 빨라지고 쿨타임 동안 다시 못 씀
+{
+  const g8 = new Game(map as MapData, "OWNER");
+  g8.join("OWNER", "유진"); g8.join("s", "양"); g8.setJoined("OWNER", true); g8.setJoined("s", true); g8.start();
+  const s8 = g8.players.get("s")!;
+  g8.sprint("OWNER");
+  assert(g8.players.get("OWNER")!.sprintUntil === 0, "늑대는 질주 못 함");
+  g8.sprint("s");
+  const until = s8.sprintUntil;
+  assert(until > 0 && s8.sprintReadyAt === g8.t + RULES.sprintCooldown, "네루 질주 시작");
+  g8.sprint("s");
+  assert(s8.sprintUntil === until, "쿨타임 중엔 다시 못 씀");
+  assert((g8.privateState("s") as { sprintIn: number }).sprintIn > 0, "남은 쿨타임을 알려줌");
+}
+// 판자: 네루가 내리면 늑대만 막힘, 늑대가 부수면 다시 지나감, 늑대가 판자 칸에 있으면 깔려서 잠깐 못 움직임
+{
+  const g9 = new Game(school as unknown as MapData, "OWNER");
+  g9.join("OWNER", "유진"); g9.join("s", "양"); g9.setJoined("OWNER", true); g9.setJoined("s", true); g9.start();
+  run(g9, RULES.releaseSec + 0.1);
+  const w = g9.players.get("OWNER")!, sh = g9.players.get("s")!;
+  const k = 0; // 첫 판자(교실 A 출입구, 13줄 x 6~7)
+  const c = g9.boardCenter(k);
+  sh.x = c.x; sh.y = c.y + 1.2; w.x = 30; w.y = 16;
+  g9.act("s", true);
+  assert(g9.boards[k] === 1, "네루가 판자를 내림");
+  const [tx, ty] = school.boards[k].tiles[0];
+  assert(g9.solidFor(w, tx, ty) && !g9.solidFor(sh, tx, ty), "내려진 판자는 늑대만 막음");
+  g9.act("s", true);
+  assert(g9.boards[k] === 1, "내려진 판자는 다시 못 내림");
+  w.x = c.x; w.y = c.y + 1.2;
+  g9.act("OWNER", true);
+  assert(w.breakBoard === k, "늑대가 판자 부수기 시작");
+  const wx = w.x;
+  sh.x = 4; sh.y = 16; // 늑대 근처에서 떨어뜨려 둠(부수고 나서 바로 잡히지 않게)
+  w.dx = 1; run(g9, 0.5);
+  assert(w.x === wx, "부수는 동안 못 움직임");
+  run(g9, RULES.boardBreakSec);
+  assert(g9.boards[k] === 2 && !g9.solidFor(w, tx, ty) && w.breakBoard === -1, "부서진 판자는 늑대도 지나감");
+  // 깔림
+  const k2 = 1;
+  const c2 = g9.boardCenter(k2);
+  w.dx = 0; w.x = c2.x; w.y = c2.y; sh.x = c2.x; sh.y = c2.y + 1.2;
+  g9.act("s", true);
+  assert(g9.boards[k2] === 1 && w.stunUntil > g9.t && !g9.solidFor(w, Math.floor(w.x), Math.floor(w.y)), "판자에 깔리면 못 움직이고 판자 밖으로 밀려남");
 }
 console.log("모든 판정 테스트 통과");

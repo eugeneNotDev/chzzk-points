@@ -91,4 +91,18 @@ clank = lambda f: tone(f, 0.25, ((1, 1), (2.3, 0.5), (3.9, 0.3)), a=0.001, d=0.0
 save("locker-in", mix((0, noise(0.05) * env(int(SR * 0.05), 0.001, 0.015, 5) * 0.7), (0, clank(380)), (0.01, tone(95, 0.3, ((1, 1),), a=0.002, d=0.08) * 0.8)))
 # 사물함에서 튕겨 나오기 — 문이 확 열리며 "쿵"
 save("locker-out", mix((0, boom * 1.0), (0, noise(0.3, lp=0.3) * env(int(SR * 0.3), 0.001, 0.07, 5) * 0.9), (0.005, clank(310) * 0.9)))
+# 질주 — 바람 가르는 "휙"(부드럽게 커졌다 사라지는 바람 소리 + 올라가는 짧은 음)
+def whoosh(sec=0.42):
+    x = t(sec)
+    n = noise(sec, lp=0.12)
+    shape = np.sin(np.pi * np.clip(x / sec, 0, 1)) ** 1.6
+    sweep = np.sin(2 * np.pi * np.cumsum(420 + 700 * (x / sec)) / SR) * shape * 0.25
+    return n * shape + sweep
+save("sprint", whoosh())
+# 판자 내리기 — 나무판이 바닥에 "쾅" 떨어지는 소리
+wood = lambda f, d: tone(f, 0.35, ((1, 1), (1.7, 0.6), (2.9, 0.35)), a=0.001, d=d, curve=5)
+save("board-drop", mix((0, noise(0.18) * env(int(SR * 0.18), 0.001, 0.05, 5) * 0.8), (0, wood(140, 0.12)), (0.004, wood(260, 0.07) * 0.7), (0.09, wood(180, 0.06) * 0.45)))
+# 판자 부서짐 — 나무가 "우지끈" 갈라지는 소리(짧은 딱딱 소리 여러 번 + 무너지는 소리)
+crack = lambda: noise(0.04) * env(int(SR * 0.04), 0.0005, 0.01, 5)
+save("board-break", mix((0, crack()), (0.05, crack() * 0.8), (0.09, crack() * 0.9), (0.13, wood(120, 0.15) * 0.9), (0.14, noise(0.3, lp=0.25) * env(int(SR * 0.3), 0.002, 0.09, 5) * 0.7)))
 print("만듦:", sorted(os.listdir(OUT)))

@@ -13,7 +13,7 @@ import styles from "./Wolf.module.css";
 type Props = { assets: Assets; onEvent: (e: GameEvent) => void };
 
 // 시야 반지름(칸)
-const VIEW = { sheep: 5, ghost: 9, wolf: 7 }; // 시야(칸) — 늑대가 더 멀리 봄
+const VIEW = { sheep: 5, ghost: 9, wolf: 6 }; // 시야(칸) — 늑대가 조금 더 멀리 봄(네루는 질주·판자·사물함으로 버팀)
 const DANGER_RANGE = 7; // 늑대가 이 거리 안이면 화면 가장자리가 붉어짐
 const TOUCH = typeof matchMedia !== "undefined" && matchMedia("(pointer: coarse)").matches;
 const SKILL_MS = 1150; // 바늘이 한 바퀴 도는 시간
@@ -54,15 +54,16 @@ function interpolate(now: number, tickMs: number, lag = 1.25): { snap: Snap; pos
 // 한 칸짜리 틈(책상 사이·가구와 벽 사이) 앞에서 살짝 어긋나 있으면 틈 가운데 쪽으로 밀어 넣어 줌
 function makeMover(info: MapInfo) {
   const solid = (x: number, y: number) => x < 0 || y < 0 || x >= info.w || y >= info.h || info.solid[y][x] === "#";
-  return (p: { x: number; y: number }, mx: number, my: number, r: number, ghost: boolean) => {
+  return (p: { x: number; y: number }, mx: number, my: number, r: number, ghost: boolean, extra?: (x: number, y: number) => boolean) => {
     if (ghost) {
       p.x = Math.min(info.w - 0.5, Math.max(0.5, p.x + mx));
       p.y = Math.min(info.h - 0.5, Math.max(0.5, p.y + my));
       return;
     }
+    const sol = extra ? (x: number, y: number) => solid(x, y) || extra(x, y) : solid;
     const blocked = (x: number, y: number) =>
-      solid(Math.floor(x - r), Math.floor(y - r)) || solid(Math.floor(x + r), Math.floor(y - r)) ||
-      solid(Math.floor(x - r), Math.floor(y + r)) || solid(Math.floor(x + r), Math.floor(y + r));
+      sol(Math.floor(x - r), Math.floor(y - r)) || sol(Math.floor(x + r), Math.floor(y - r)) ||
+      sol(Math.floor(x - r), Math.floor(y + r)) || sol(Math.floor(x + r), Math.floor(y + r));
     const nudge = (along: number, side: number, test: (c: number) => boolean) => {
       const base = Math.floor(side);
       let best: number | null = null;
@@ -92,7 +93,7 @@ function makeMover(info: MapInfo) {
   };
 }
 
-type Hint = { kind: "task" | "locker" | "inLocker" | "open"; text: string } | null;
+type Hint = { kind: "task" | "locker" | "inLocker" | "open" | "board" | "break" | "stuck"; text: string } | null;
 type SkillResult = "ok" | "fail" | null;
 
 export function GameCanvas({ assets, onEvent }: Props) {
@@ -102,6 +103,8 @@ export function GameCanvas({ assets, onEvent }: Props) {
   onEventRef.current = onEvent;
   const keys = useRef(new Set<string>());
   const touchVec = useRef<{ x: number; y: number } | null>(null);
+  const sprint = useRef({ until: 0, readyAt: 0, sentAt: 0 });
+  const [sprintUi, setSprintUi] = useState<{ left: number; active: boolean } | null>(null);
   const inputVec = useRef({ x: 0, y: 0 }); // 지금 서버에 알린 방향(내 예측 이동에도 씀)
   // 스킬 체크: 시작 시각, 성공 구간 시작 각도
   const skill = useRef<{ start: number; zone: number } | null>(null);
@@ -169,6 +172,20 @@ export function GameCanvas({ assets, onEvent }: Props) {
     finishSkill(ang >= s.zone && ang <= s.zone + SKILL_ZONE);
   }
 
+  // 질주 — 화면에서 바로 빨라지고(예측), 서버도 같은 시간만큼 빠르게 받아 줌. 쿨타임은 서버가 알려 주는 값으로 맞춤
+  function trySprint() {
+    const st = wolfState();
+    const r = st.rules;
+    if (!r?.sprintSec || st.you == null || (st.phase !== "play" && st.phase !== "release")) return;
+    const row = live.snaps[live.snaps.length - 1]?.p.find((x) => x[0] === st.you);
+    if (!row || row[4] & (F.wolf | F.ghost | F.locker)) return;
+    const now = performance.now();
+    if (now < sprint.current.readyAt) return;
+    sprint.current = { until: now + r.sprintSec * 1000, readyAt: now + (r.sprintCooldown ?? 20) * 1000, sentAt: now };
+    send({ t: "sprint" });
+    playSfx("sprint", 0.7);
+  }
+
   useEffect(() => {
     const MOVE = new Set(["up", "down", "left", "right"]);
     const down = (e: KeyboardEvent) => {
@@ -186,6 +203,7 @@ export function GameCanvas({ assets, onEvent }: Props) {
       else if (a === "act") toggleTask();
       else if (a === "locker") send({ t: "locker" });
       else if (a === "skill") pressSkill();
+      else if (a === "sprint") trySprint();
     };
     const up = (e: KeyboardEvent) => {
       const had = keys.current.delete(e.code);
@@ -230,6 +248,9 @@ export function GameCanvas({ assets, onEvent }: Props) {
 
     const info = assets.info;
     const move = makeMover(info);
+    // 칸(y*w+x) → 판자 번호
+    const boardTile = new Map<number, number>();
+    (info.boards ?? []).forEach((b, k) => b.tiles.forEach(([x, y]) => boardTile.set(y * info.w + x, k)));
     const pred = { x: 0, y: 0, dir: 3, init: false };
     // 로컬 테스트 빌드에서만 자동 테스트가 내 예측 위치를 읽을 수 있게
     if (import.meta.env.VITE_WOLF_DEV === "1") (window as unknown as Record<string, unknown>).__wolfPred = pred;
@@ -258,6 +279,9 @@ export function GameCanvas({ assets, onEvent }: Props) {
       setTaskName(name);
     };
 
+    let lastSprintAt = 0;
+    let breakingUntil = 0;
+    let sprintKey = "";
     const draw = (now: number) => {
       raf = requestAnimationFrame(draw);
       const dt = Math.min(0.05, (now - last) / 1000);
@@ -265,6 +289,25 @@ export function GameCanvas({ assets, onEvent }: Props) {
       pushInput();
       const st = wolfState();
       const rules = st.rules as Rules | null;
+      // 질주 쿨타임은 서버가 알려 주는 값으로 맞춤(방금 누른 직후엔 서버가 아직 모를 수 있어 잠깐 기다림)
+      if (st.sprintAt !== lastSprintAt) {
+        lastSprintAt = st.sprintAt;
+        const sp = sprint.current;
+        if (now - sp.sentAt > 600) {
+          sp.readyAt = st.sprintAt + st.sprintIn * 1000;
+          if (st.sprintIn === 0 && sp.until > now) sp.until = 0;
+        }
+      }
+      {
+        const row = live.snaps[live.snaps.length - 1]?.p.find((x) => x[0] === st.you);
+        const can = !!row && !(row[4] & (F.wolf | F.ghost)) && (st.phase === "play" || st.phase === "release") && !!rules?.sprintSec;
+        const ui = can ? { left: Math.max(0, Math.ceil((sprint.current.readyAt - now) / 1000)), active: now < sprint.current.until } : null;
+        const key = ui ? `${ui.left}:${ui.active}` : "";
+        if (key !== sprintKey) {
+          sprintKey = key;
+          setSprintUi(ui);
+        }
+      }
       for (const e of live.events.splice(0)) {
         if (e.e === "hide" && e.i === st.you) {
           playSfx("locker-in", 0.9);
@@ -276,6 +319,22 @@ export function GameCanvas({ assets, onEvent }: Props) {
             playSfx(e.forced ? "locker-out" : "locker-in", e.forced ? 1 : 0.7);
             if (e.forced) shakeUntil = now + 380;
           }
+        } else if (e.e === "board") {
+          // 판자 소리는 가까울수록 크게(멀면 작게라도 들림 — 어디서 판자가 내려졌는지 알 수 있게)
+          const b = assets.info.boards?.[e.k];
+          const lastP = live.snaps[live.snaps.length - 1]?.p.find((r) => r[0] === st.you);
+          let vol = 0.9;
+          if (b && lastP) {
+            const d = Math.hypot(b.tiles[0][0] + 0.5 - lastP[1] / 100, b.tiles[0][1] + 0.5 - lastP[2] / 100);
+            vol = Math.max(0.2, 1 - d / 22);
+          }
+          playSfx(e.s === 1 ? "board-drop" : "board-break", vol);
+          if (b) bursts.push({ x: (b.tiles[0][0] + b.tiles[1][0]) / 2 + 0.5, y: (b.tiles[0][1] + b.tiles[1][1]) / 2 + 0.9, at: now });
+        } else if (e.e === "stun" && e.i === st.you) {
+          shakeUntil = now + 500;
+          breakingUntil = 0;
+        } else if (e.e === "breaking" && e.i === st.you) {
+          breakingUntil = now + (rules?.boardBreakSec ?? 2.5) * 1000;
         }
         onEventRef.current(e);
       }
@@ -315,7 +374,7 @@ export function GameCanvas({ assets, onEvent }: Props) {
         const flags = meRow[4];
         const wolf = (flags & F.wolf) !== 0;
         const ghost = (flags & F.ghost) !== 0;
-        const frozen = (flags & F.locker) !== 0 || (wolf && snap.ph === "release");
+        const frozen = (flags & F.locker) !== 0 || (flags & F.stun) !== 0 || (wolf && snap.ph === "release");
         const iv = inputVec.current;
         let mx = iv.x;
         let my = iv.y;
@@ -335,8 +394,10 @@ export function GameCanvas({ assets, onEvent }: Props) {
           sentPos.y = sy;
         } else {
           if (movingIn) {
-            const speed = wolf ? (rage ? rules.wolfRageSpeed : rules.wolfSpeed) : ghost ? rules.ghostSpeed : rules.sheepSpeed;
-            move(pred, mx * speed * dt, my * speed * dt, rules.radius, ghost);
+            const sprinting = !wolf && !ghost && now < sprint.current.until;
+            const speed = wolf ? (rage ? rules.wolfRageSpeed : rules.wolfSpeed) : ghost ? rules.ghostSpeed : rules.sheepSpeed * (sprinting ? (rules.sprintMul ?? 1) : 1);
+            // 늑대는 내려진 판자 칸도 막힘(서버와 같게)
+            move(pred, mx * speed * dt, my * speed * dt, rules.radius, ghost, wolf ? (x, y) => boardTile.get(y * info.w + x) !== undefined && (snap.b ?? "")[boardTile.get(y * info.w + x)!] === "1" : undefined);
             pred.dir = Math.abs(mx) >= Math.abs(my) ? (mx > 0 ? 0 : 2) : my < 0 ? 1 : 3;
           }
           // 서버 위치와 차이 맞추기 — 많이 어긋나면 바로. 서버 쪽도 멈춘 뒤에만 부드럽게 맞춤
@@ -410,6 +471,7 @@ export function GameCanvas({ assets, onEvent }: Props) {
       // 가까운 임무·사물함
       let nearTask = -1;
       let nearLocker = -1;
+      let nearBoard = -1;
       if (me && rules && snap.ph === "play") {
         let bd = rules.taskDist;
         info.tasks.forEach((tk, i) => {
@@ -418,6 +480,19 @@ export function GameCanvas({ assets, onEvent }: Props) {
           if (d <= bd) {
             bd = d;
             nearTask = i;
+          }
+        });
+        // 판자 — 네루는 서 있는 판자, 늑대는 내려진 판자
+        const want = (me.flags & F.wolf) !== 0 ? "1" : (me.flags & F.ghost) === 0 ? "0" : "";
+        let bb = rules.boardDist ?? 0;
+        (info.boards ?? []).forEach((b, k) => {
+          if (!want || (snap.b ?? "")[k] !== want) return;
+          const cx = (b.tiles[0][0] + b.tiles[1][0]) / 2 + 0.5;
+          const cy = (b.tiles[0][1] + b.tiles[1][1]) / 2 + 0.5;
+          const d = Math.hypot(cx - me!.x, cy - me!.y);
+          if (d <= bb) {
+            bb = d;
+            nearBoard = k;
           }
         });
         let bl = rules.lockerDist;
@@ -442,6 +517,41 @@ export function GameCanvas({ assets, onEvent }: Props) {
       for (const f of info.front ?? []) {
         if (f.base < viewT || f.y / TILE > viewB || (f.x + f.w) / TILE < viewL || f.x / TILE > viewR) continue;
         items.push({ key: f.base, draw: () => g.drawImage(assets.front, f.x, f.y, f.w, f.h, f.x, f.y, f.w, f.h) });
+      }
+      // 판자 — 서 있으면 출입구 옆에 작게 기대 놓은 모습(네루에겐 은은한 초록 빛), 내려지면 출입구를 가로막음(늑대가 가까우면 붉은 빛)
+      if (assets.board && info.boards) {
+        const bimg = assets.board;
+        info.boards.forEach((b, k) => {
+          const st0 = (snap.b ?? "")[k] ?? "0";
+          if (st0 === "2") return;
+          const [[x0, y0], [x1, y1]] = b.tiles;
+          const horiz = y0 === y1;
+          const near = k === nearBoard;
+          items.push({
+            key: Math.max(y0, y1) + 1,
+            draw: () => {
+              g.save();
+              if (st0 === "0") {
+                const pulse = 0.5 + 0.5 * Math.sin(t * 2 + k);
+                if (!iAmWolf && me) {
+                  g.shadowColor = `rgba(110,255,200,${near ? 1 : 0.35 + 0.3 * pulse})`;
+                  g.shadowBlur = (near ? 16 : 6) * dpr;
+                }
+                // 출입구 첫 칸 가장자리에 세워 둔 판자(반 칸 폭)
+                if (horiz) g.drawImage(bimg, 0, 0, TILE, TILE, x0 * TILE - 2, y0 * TILE - TILE * 0.35, TILE * 0.5, TILE * 1.2);
+                else g.drawImage(bimg, 0, 0, TILE, TILE, x0 * TILE + TILE * 0.1, y0 * TILE - TILE * 0.2, TILE * 0.8, TILE * 0.6);
+              } else {
+                if (iAmWolf && near) {
+                  g.shadowColor = "rgba(255,110,120,1)";
+                  g.shadowBlur = 16 * dpr;
+                }
+                g.drawImage(bimg, 0, 0, TILE, TILE, x0 * TILE, y0 * TILE, TILE, TILE);
+                g.drawImage(bimg, 0, 0, TILE, TILE, x1 * TILE, y1 * TILE, TILE, TILE);
+              }
+              g.restore();
+            },
+          });
+        });
       }
       // 임무 물건 — 물건 테두리가 금빛으로 은은하게 숨 쉬듯 빛남(가까이 가면 더 밝게)
       if (!iAmWolf) {
@@ -669,9 +779,13 @@ export function GameCanvas({ assets, onEvent }: Props) {
         const left = Math.max(0, Math.ceil((rules?.lockerMaxSec ?? 12) - (now - lockerAt) / 1000));
         setHintOnce({ kind: "inLocker", text: lockerAt ? `사물함에 숨어 있어요 · ${left}초 뒤 밖으로 튕겨 나가요` : "사물함에 숨어 있어요" });
       }
-      else if (iAmWolf) setHintOnce(nearLocker >= 0 ? { kind: "open", text: "사물함 열어보기" } : null);
+      else if (iAmWolf && me && me.flags & F.stun)
+        setHintOnce({ kind: "stuck", text: now < breakingUntil ? "판자 부수는 중…" : "판자에 깔렸어요!" });
+      else if (iAmWolf)
+        setHintOnce(nearBoard >= 0 ? { kind: "break", text: "판자 부수기" } : nearLocker >= 0 ? { kind: "open", text: "사물함 열어보기" } : null);
       else if (myTask) setHintOnce(null);
       else if (nearTask >= 0) setHintOnce({ kind: "task", text: info.tasks[nearTask].name });
+      else if (nearBoard >= 0) setHintOnce({ kind: "board", text: "판자 내리기" });
       else if (nearLocker >= 0 && !iAmGhost && st.lockersLeft > 0) setHintOnce({ kind: "locker", text: `사물함에 숨기 · 남은 ${st.lockersLeft}번` });
       else setHintOnce(null);
 
@@ -754,14 +868,21 @@ export function GameCanvas({ assets, onEvent }: Props) {
 
       {/* 가까운 임무·사물함 안내 */}
       {hint && !taskName && (
-        <div className={`${styles.hint} ${hint.kind === "open" ? styles.hintWolf : ""}`} key={hint.kind + hint.text}>
-          <kbd className={styles.key}>
-            {TOUCH ? (hint.kind === "task" ? "임무" : "숨기") : keyLabel(getSettings().keys[hint.kind === "task" ? "act" : "locker"])}
-          </kbd>
+        <div className={`${styles.hint} ${hint.kind === "open" || hint.kind === "break" || hint.kind === "stuck" ? styles.hintWolf : ""}`} key={hint.kind + hint.text}>
+          {hint.kind !== "stuck" && (
+            <kbd className={styles.key}>
+              {(() => {
+                const useAct = hint.kind === "task" || hint.kind === "board" || hint.kind === "break";
+                return TOUCH ? (useAct ? "임무" : "숨기") : keyLabel(getSettings().keys[useAct ? "act" : "locker"]);
+              })()}
+            </kbd>
+          )}
           <div className={styles.hintText}>
             {hint.kind === "task" && <small>눌러서 임무 시작</small>}
             {hint.kind === "inLocker" && <small>{TOUCH ? "숨기를 누르면 나가요" : `${keyLabel(getSettings().keys.locker)}를 누르면 나가요`}</small>}
             {hint.kind === "open" && <small>안에 네루가 있으면 잡혀요</small>}
+            {hint.kind === "board" && <small>늑대를 막아요 · 한 번 쓰면 끝 · 늑대가 밑에 있으면 깔려요</small>}
+            {hint.kind === "break" && <small>{wolfState().rules?.boardBreakSec ?? 2.5}초 동안 제자리에서 부숴요</small>}
             <strong>{hint.text}</strong>
           </div>
         </div>
@@ -813,8 +934,19 @@ export function GameCanvas({ assets, onEvent }: Props) {
           <button type="button" className={styles.touchBtn} onPointerDown={() => send({ t: "locker" })}>
             숨기
           </button>
+          {sprintUi && (
+            <button type="button" className={styles.touchBtn} onPointerDown={trySprint} disabled={sprintUi.left > 0}>
+              {sprintUi.left > 0 ? sprintUi.left : "질주"}
+            </button>
+          )}
         </div>
       </div>
+      {sprintUi && (
+        <div className={`${styles.sprint} ${sprintUi.active ? styles.sprintOn : sprintUi.left === 0 ? styles.sprintReady : ""}`} aria-live="polite">
+          <kbd>{TOUCH ? "질주" : keyLabel(getSettings().keys.sprint)}</kbd>
+          <span>{sprintUi.active ? "질주 중!" : sprintUi.left > 0 ? `질주 ${sprintUi.left}초` : "질주 준비됨"}</span>
+        </div>
+      )}
       {skillOn && <button type="button" className={styles.skillTap} onPointerDown={pressSkill} aria-label="스킬 체크 누르기" />}
     </div>
   );

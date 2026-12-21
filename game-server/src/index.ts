@@ -176,6 +176,9 @@ export class Room extends DurableObject<Env> {
       case "locker":
         this.game.locker(id);
         break;
+      case "sprint":
+        this.game.sprint(id);
+        break;
       case "join":
         this.game.setJoined(id, m.on === true);
         this.rosterDirty = true;
