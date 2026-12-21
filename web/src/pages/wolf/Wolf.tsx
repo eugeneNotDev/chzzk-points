@@ -27,6 +27,7 @@ import { GameCanvas } from "./GameCanvas";
 import { characterSheetUrl, DYES, loadAssets, MAP_IDS, partUrl, PARTS, SHEET_H, SHEET_W, thumbSheetUrl, useCharLoads, type AnyPart, type Assets, type Part } from "./sprites";
 import { playSfx, setSfxSilent, unlockSfx } from "./sfx";
 import { ACTIONS, DEFAULT_SETTINGS, getSettings, keyLabel, setSettings, useSettings, type Action } from "./settings";
+import "@fontsource/hahmlet/800.css"; // 관전 대기 화면 제목 글꼴(함렛)
 import styles from "./Wolf.module.css";
 
 
@@ -1030,6 +1031,32 @@ function Hud({ role, total, cutFlash, mapName }: { role: "sheep" | "wolf" | null
 const WIN_REWARD = 500; // 게임 서버 RULES.winReward와 같게 (잡혀서 유령이 된 사람은 절반)
 const JOIN_PATH = "eugene4lpha.com → 미니게임 → 늑대와 양떼 → 참가하기";
 
+// 관전 대기 화면 배경 — 어두운 바닥을 손전등 불빛 세 줄기가 훑음. 불빛 안에서만 바닥 무늬·먼지가 보이고,
+// 가끔(약 30초마다) 가장자리가 붉게 두근거림(늑대 접근 느낌). 모양·움직임은 전부 CSS(Wolf.module.css .torch*)
+const MOTES = Array.from({ length: 46 }, (_, k) => ({
+  x: (k * 47.3) % 100,
+  y: (k * 29.7 + (k % 3) * 11) % 100,
+  s: 2 + (k % 3),
+  d: -((k * 1.7) % 14),
+  t: 12 + (k % 5) * 3,
+}));
+function WatchBg() {
+  return (
+    <div className={styles.torch} aria-hidden="true">
+      <div className={styles.torchFloor} />
+      <div className={styles.torchMotes}>
+        {MOTES.map((m, k) => (
+          <i key={k} style={{ left: `${m.x}%`, top: `${m.y}%`, width: m.s, height: m.s, animationDelay: `${m.d}s`, animationDuration: `${m.t}s` }} />
+        ))}
+      </div>
+      <div className={styles.torchDark} />
+      <div className={styles.torchGlow} />
+      <div className={styles.torchDanger} />
+      <div className={styles.torchGrain} />
+    </div>
+  );
+}
+
 function WatchLobby() {
   const st = useWolf();
   const rules = st.rules;
@@ -1040,7 +1067,7 @@ function WatchLobby() {
   const looks = new Map(st.players.map((p) => [p.id, p.look]));
   return (
     <div className={styles.wl}>
-      <div className={styles.wlBg} style={{ backgroundImage: `url(${WOLF_HTTP}/maps/school.png)` }} aria-hidden="true" />
+      <WatchBg />
       <header className={styles.wlHead}>
         <div>
           <span className={styles.heroTag}>시청자 참여 게임</span>
@@ -1100,7 +1127,7 @@ function WatchLobby() {
                 <li>
                   <kbd>{keyLabel(DEFAULT_SETTINGS.keys.locker)}</kbd>
                   <p>
-                    사물함에 숨기 — 한 판 <b>{rules?.lockerUses ?? 3}번</b>, 한 번에 {rules?.lockerMaxSec ?? 12}초까지
+                    숨는 곳(사물함·옷장·관)에 숨기 — 한 판 <b>{rules?.lockerUses ?? 3}번</b>, 한 번에 {rules?.lockerMaxSec ?? 12}초까지
                   </p>
                 </li>
                 <li>
