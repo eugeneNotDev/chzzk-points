@@ -26,7 +26,7 @@ export type AnyPart = Part | "skin";
 // 부위별 목록: s 모양 번호, v 색 번호, c 대표색(옷장 색 칸), n 이름(액세서리·스페셜)
 export type CharIndex = { cols: number; parts: Record<Part, { s: number; v: number; c: string; n?: string }[]> & { skin?: { s: number; v: number; c: string; n?: string }[] } };
 
-// 물들이기 — 옷·머리의 명암은 그대로 두고 색만 새로 입힘(외곽선은 그대로). 0번은 원래 색.
+// 물들이기 — 옷·머리·액세서리의 명암은 그대로 두고 색만 새로 입힘(외곽선은 그대로). 0번은 원래 색.
 // 순서는 게임 서버(src/looks.ts DYE_COUNT)와 같은 개수여야 함
 export const DYES: { name: string; rgb: [number, number, number] | null }[] = [
   { name: "원래 색", rgb: null },
@@ -163,7 +163,7 @@ export function partImage(part: AnyPart, i: number) {
 const composed = new Map<string, HTMLCanvasElement>();
 export function characterSheet(look: Look): HTMLCanvasElement | null {
   const skin = look.skin ?? -1;
-  const key = skin >= 0 ? `skin${skin}` : `${look.body}-${look.eyes}-${look.outfit}-${look.hair}-${look.acc}-${look.oc ?? 0}-${look.hc ?? 0}`;
+  const key = skin >= 0 ? `skin${skin}` : `${look.body}-${look.eyes}-${look.outfit}-${look.hair}-${look.acc}-${look.oc ?? 0}-${look.hc ?? 0}-${look.ac ?? 0}`;
   const c0 = composed.get(key);
   if (c0) return c0;
   const imgs: (HTMLImageElement | HTMLCanvasElement)[] = [];
@@ -173,7 +173,7 @@ export function characterSheet(look: Look): HTMLCanvasElement | null {
     const img = partImage(p, n);
     if (img === "error") continue; // 없는 부위는 빼고 그림
     if (!img) waiting = true;
-    else imgs.push(p === "outfit" ? dyeImage(img, look.oc ?? 0) : p === "hair" ? dyeImage(img, look.hc ?? 0) : img);
+    else imgs.push(p === "outfit" ? dyeImage(img, look.oc ?? 0) : p === "hair" ? dyeImage(img, look.hc ?? 0) : p === "acc" ? dyeImage(img, look.ac ?? 0) : img);
   }
   if (waiting) return null;
   const c = document.createElement("canvas");

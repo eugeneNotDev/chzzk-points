@@ -192,13 +192,13 @@ export class Room extends DurableObject<Env> {
           const v = Number(look?.[k]);
           return Number.isInteger(v) && v >= (k === "acc" || k === "skin" ? -1 : 0) && v < LOOK_LIMITS[k] ? v : none;
         };
-        const dye = (k: "oc" | "hc") => {
+        const dye = (k: "oc" | "hc" | "ac") => {
           const v = Number(look?.[k]);
           return Number.isInteger(v) && v >= 0 && v < DYE_COUNT ? v : 0;
         };
         // 스페셜 외형은 아직 판매 전 — 관리자만 입을 수 있음(판매를 열면 산 사람인지 확인하는 걸로 바꿈)
         const skin = conn.admin ? pick("skin", -1) : -1;
-        this.game.setLook(id, { body: pick("body"), eyes: pick("eyes"), outfit: pick("outfit"), hair: pick("hair"), acc: pick("acc", -1), skin, oc: dye("oc"), hc: dye("hc") });
+        this.game.setLook(id, { body: pick("body"), eyes: pick("eyes"), outfit: pick("outfit"), hair: pick("hair"), acc: pick("acc", -1), skin, oc: dye("oc"), hc: dye("hc"), ac: dye("ac") });
         this.rosterDirty = true;
         break;
       }

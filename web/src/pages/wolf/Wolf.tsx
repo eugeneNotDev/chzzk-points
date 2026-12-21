@@ -353,10 +353,12 @@ function MyLook({ assets, isWolf }: { assets: Assets; isWolf: boolean }) {
 // 옷장 — 왼쪽에 지금 모습(방향을 돌려볼 수 있음), 오른쪽에 부위별 탭.
 // 머리·옷·액세서리는 "모양"을 고르고 아래 "색"에서 같은 모양의 다른 색을 고름. 피부·눈은 한 번에 펼쳐 놓음.
 // 지금은 캐릭터 생성기 전부가 기본 제공. 나중에 포인트로 사는 외형이 생기면 안 가진 칸에 잠금 표시만 붙이면 됨.
-const CLOSET_TABS: { key: AnyPart; label: string }[] = [
+type ClosetTab = AnyPart | "color";
+const CLOSET_TABS: { key: ClosetTab; label: string }[] = [
   { key: "hair", label: "머리" },
   { key: "outfit", label: "옷" },
   { key: "acc", label: "액세서리" },
+  { key: "color", label: "색상" },
   { key: "body", label: "피부" },
   { key: "eyes", label: "눈" },
   { key: "skin", label: "스페셜" },
@@ -376,7 +378,10 @@ function Closet({
   onClose: () => void;
   onPick: (l: Look) => void;
 }) {
-  const [tab, setTab] = useState<AnyPart>("hair");
+  const [tabSel, setTab] = useState<ClosetTab>("hair");
+  const colorTab = tabSel === "color";
+  // 색상 탭은 부위가 아니라서 아래 계산에는 머리 탭 값을 그냥 씀(화면엔 안 나옴)
+  const tab: AnyPart = colorTab ? "hair" : tabSel;
   const [dir, setDir] = useState(3);
   const [walk, setWalk] = useState(false);
   const admin = useWolf().admin;
@@ -384,8 +389,6 @@ function Closet({
   const cur = look[tab];
   // 다른 부위를 고르면 스페셜 외형은 벗음(스페셜은 통째로 입는 거라 겹치지 않음)
   const pick = (i: number) => onPick({ ...look, [tab]: i, ...(tab === "skin" ? {} : { skin: -1 }) });
-  // 물들이기 — 옷·머리 탭에서만
-  const dyeKey = tab === "outfit" ? "oc" : tab === "hair" ? "hc" : null;
 
   // 모양별로 묶기: 모양 번호 → 그 모양의 항목 번호들(색 순서)
   const styles_ = useMemo(() => {
@@ -395,7 +398,6 @@ function Closet({
   }, [items]);
   const curStyle = cur >= 0 ? items[cur]?.s : undefined;
   const curVariant = cur >= 0 ? items[cur]?.v : 1;
-  const colors = styles_.find(([st]) => st === curStyle)?.[1] ?? [];
   // 모양 칸에는 지금 고른 색 번호와 같은 색(없으면 첫 색)으로 보여줌
   const styleRep = (idxs: number[]) => idxs.find((i) => items[i].v === curVariant) ?? idxs[0];
   const styled = STYLED.includes(tab as Part);
@@ -441,8 +443,8 @@ function Closet({
                 key={t.key}
                 type="button"
                 role="tab"
-                aria-selected={tab === t.key}
-                className={`${styles.closetTab} ${tab === t.key ? styles.closetTabOn : ""}`}
+                aria-selected={tabSel === t.key}
+                className={`${styles.closetTab} ${tabSel === t.key ? styles.closetTabOn : ""}`}
                 onClick={() => setTab(t.key)}
               >
                 {t.label}
@@ -450,55 +452,14 @@ function Closet({
             ))}
           </div>
 
-          {styled && colors.length > 1 && (
-            <div className={styles.colorRow}>
-              <span>색</span>
-              <ul>
-                {colors.map((i) => (
-                  <li key={i}>
-                    <button
-                      type="button"
-                      className={`${styles.colorChip} ${cur === i ? styles.colorChipOn : ""}`}
-                      style={{ background: items[i].c }}
-                      aria-pressed={cur === i}
-                      aria-label={`색 ${items[i].v}`}
-                      title={`색 ${items[i].v}`}
-                      onClick={() => pick(i)}
-                    />
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-
-          {dyeKey && (
-            <div className={styles.colorRow}>
-              <span>물들이기</span>
-              <ul>
-                {DYES.map((d, k) => (
-                  <li key={k}>
-                    <button
-                      type="button"
-                      className={`${styles.colorChip} ${styles.dyeChip} ${(look[dyeKey] ?? 0) === k ? styles.colorChipOn : ""}`}
-                      style={{ background: d.rgb ? `rgb(${d.rgb.join(",")})` : undefined }}
-                      aria-pressed={(look[dyeKey] ?? 0) === k}
-                      aria-label={d.name}
-                      title={d.name}
-                      onClick={() => onPick({ ...look, [dyeKey]: k, skin: -1 })}
-                    >
-                      {!d.rgb && <span aria-hidden="true">원래</span>}
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
+          {colorTab && <ClosetColors assets={assets} look={look} onPick={onPick} />}
           {skinTab && (
             <p className={styles.skinNote}>
               {admin ? "관리자는 스페셜 외형을 모두 입을 수 있어요." : "스페셜 외형은 곧 포인트로 열 수 있어요."} 스페셜 외형을 입으면 머리·옷·액세서리 대신 이 모습으로 나와요.
             </p>
           )}
 
+          {!colorTab && (
           <div className={styles.closetScroll}>
             <ul className={`${styles.closetGrid} ${tab === "hair" || tab === "eyes" || tab === "acc" ? styles.closetGridHead : ""}`}>
               {(tab === "acc" || skinTab) && (
@@ -550,9 +511,90 @@ function Closet({
               })}
             </ul>
           </div>
+          )}
         </div>
       </div>
     </Modal>
+  );
+}
+
+// 옷장 "색상" 탭 — 머리·옷·액세서리마다 팩에 원래 있는 색(지금 모양의 색들)과 물들이기 색을 따로 고름
+const COLOR_PARTS: { p: "hair" | "outfit" | "acc"; label: string; key: "hc" | "oc" | "ac" }[] = [
+  { p: "hair", label: "머리", key: "hc" },
+  { p: "outfit", label: "옷", key: "oc" },
+  { p: "acc", label: "액세서리", key: "ac" },
+];
+function ClosetColors({ assets, look, onPick }: { assets: Assets; look: Look; onPick: (l: Look) => void }) {
+  return (
+    <div className={`${styles.closetScroll} ${styles.colorPanel}`}>
+      {look.skin >= 0 && <p className={styles.skinNote}>스페셜 외형을 입고 있어요. 색을 고르면 스페셜 외형은 벗어요.</p>}
+      {COLOR_PARTS.map(({ p, label, key }) => {
+        const items = assets.chars.parts[p];
+        const cur = look[p];
+        if (cur < 0)
+          return (
+            <section key={p} className={styles.colorBlock}>
+              <h4>{label}</h4>
+              <p className={styles.colorEmpty}>고른 액세서리가 없어요</p>
+            </section>
+          );
+        const style = items[cur]?.s;
+        const variants = items.map((it, i) => (it.s === style ? i : -1)).filter((i) => i >= 0);
+        const dye = look[key] ?? 0;
+        return (
+          <section key={p} className={styles.colorBlock}>
+            <h4>
+              <span className={styles.colorPic}>
+                <Thumb assets={assets} look={look} focus={p} scale={1} />
+              </span>
+              {label}
+            </h4>
+            {variants.length > 1 && (
+              <div className={styles.colorLine}>
+                <span>기본 색</span>
+                <ul>
+                  {variants.map((i) => {
+                    const on = cur === i && dye === 0;
+                    return (
+                      <li key={i}>
+                        <button
+                          type="button"
+                          className={`${styles.colorChip} ${on ? styles.colorChipOn : ""}`}
+                          style={{ background: items[i].c }}
+                          aria-pressed={on}
+                          aria-label={`${label} 기본 색 ${items[i].v}`}
+                          onClick={() => onPick({ ...look, [p]: i, [key]: 0, skin: -1 })}
+                        />
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            )}
+            <div className={styles.colorLine}>
+              <span>물들이기</span>
+              <ul>
+                {DYES.map((d, k) =>
+                  d.rgb ? (
+                    <li key={k}>
+                      <button
+                        type="button"
+                        className={`${styles.colorChip} ${dye === k ? styles.colorChipOn : ""}`}
+                        style={{ background: `rgb(${d.rgb.join(",")})` }}
+                        aria-pressed={dye === k}
+                        aria-label={`${label} 물들이기 ${d.name}`}
+                        title={d.name}
+                        onClick={() => onPick({ ...look, [key]: dye === k ? 0 : k, skin: -1 })}
+                      />
+                    </li>
+                  ) : null,
+                )}
+              </ul>
+            </div>
+          </section>
+        );
+      })}
+    </div>
   );
 }
 
@@ -569,7 +611,7 @@ function Thumb({ assets, look, scale, focus }: { assets: Assets; look: Look; sca
     return `${-(i % cols) * 32 * scale}px ${-(Math.floor(i / cols) * 64 + 14) * scale}px`;
   };
   const size = (p: AnyPart) => `${cols * 32 * scale}px ${Math.ceil(count(p) / cols) * 64 * scale}px`;
-  const url = (p: AnyPart) => thumbSheetUrl(p, p === "outfit" ? look.oc : p === "hair" ? look.hc : 0);
+  const url = (p: AnyPart) => thumbSheetUrl(p, p === "outfit" ? look.oc : p === "hair" ? look.hc : p === "acc" ? look.ac : 0);
   return (
     <span
       className={styles.thumb}
