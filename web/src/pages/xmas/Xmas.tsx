@@ -5,7 +5,7 @@ import "@fontsource/gaegu/400.css";
 import "@fontsource/gaegu/700.css";
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, ChevronLeft, ChevronRight, Eye, EyeOff, ImagePlus, Lock, Mail, Trash2, X } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, Copy, Eye, EyeOff, ImagePlus, Lock, Mail, Trash2, X } from "lucide-react";
 import { Modal } from "../../components/ui";
 import { Lightbox } from "../../components/Lightbox";
 import { LoadError } from "../../components/LoadError";
@@ -28,7 +28,7 @@ import {
   type Star,
   type TreeState,
 } from "../../lib/xmas";
-import { APEX, W, meteors, pctX, pctY, skyDots, snowFlakes, starLook, starSlots, treeDust } from "./scene";
+import { APEX, H, W, meteors, pctX, pctY, skyDots, snowFlakes, starLook, starSlots, treeDust } from "./scene";
 import styles from "./Xmas.module.css";
 import "./xmas-anim.css";
 
@@ -53,6 +53,12 @@ function useNow(serverNow?: string) {
 }
 
 export default function Xmas() {
+  // OBS 브라우저 소스용 방송 화면 — xmas.html?live=1 (트리 정보는 원래 공개라 로그인 없이도 뜸)
+  if (new URLSearchParams(location.search).get("live") === "1") return <LiveView />;
+  return <XmasPage />;
+}
+
+function XmasPage() {
   const { isLoggedIn, isAdmin } = useAuth();
   const q = useTree();
   const [picked, setPicked] = useState<number | null>(null);
@@ -141,6 +147,7 @@ export default function Xmas() {
           <button type="button" className="btn btn-sm" onClick={() => setOwnerEditOpen(true)}>
             유진의 편지 쓰기
           </button>
+          <CopyLiveUrl />
         </section>
       )}
 
@@ -153,7 +160,7 @@ export default function Xmas() {
 }
 
 // ---------- 트리 ----------
-function Tree({ state, selectedId, onSelect, onOpenOwner }: { state?: TreeState; selectedId: number | null; onSelect: (id: number) => void; onOpenOwner: () => void }) {
+function Tree({ state, selectedId, onSelect, onOpenOwner, live, fresh }: { state?: TreeState; selectedId: number | null; onSelect: (id: number) => void; onOpenOwner: () => void; live?: boolean; fresh?: number | null }) {
   const count = state?.count ?? 0;
   const stars = state?.stars ?? [];
   const slots = useMemo(() => starSlots(stars.length), [stars.length]);
@@ -164,7 +171,7 @@ function Tree({ state, selectedId, onSelect, onOpenOwner }: { state?: TreeState;
   const lit = !!state?.ownerOpen;
 
   return (
-    <section className={styles.tree} aria-label="편지 트리">
+    <section className={`${styles.tree} ${live ? styles.treeLive : ""}`} aria-label="편지 트리">
       {sky.map((k, i) => (
         <span key={i} aria-hidden="true" className={styles.dot} style={{ left: `${k.x}%`, top: `${k.y}%`, width: k.s, height: k.s, background: "#dfe7ff", opacity: k.op, animation: k.anim ? `xmasTwinkle ${k.anim}` : undefined }} />
       ))}
@@ -207,20 +214,24 @@ function Tree({ state, selectedId, onSelect, onOpenOwner }: { state?: TreeState;
       )}
 
       {stars.map((st, i) => (
-        <StarButton key={st.id} star={st} at={slots[i]} selected={st.id === selectedId} onSelect={onSelect} />
+        <StarButton key={st.id} star={st} at={slots[i]} selected={st.id === selectedId} onSelect={onSelect} fresh={st.id === fresh} />
       ))}
 
-      <div className={styles.pill}>12월 25일 방송에서 개봉</div>
-      <div className={styles.count}>
-        <b className="num">{state ? count : "-"}</b>
-        <span className="num">/ 30</span>
-      </div>
-      <p className={styles.hint}>{stars.length ? "별 하나가 편지 한 통이에요. 눌러서 누가 띄웠는지 볼 수 있어요." : "아직 뜬 별이 없어요. 첫 번째 별을 띄워주세요."}</p>
+      {!live && (
+        <>
+          <div className={styles.pill}>12월 25일 방송에서 개봉</div>
+          <div className={styles.count}>
+            <b className="num">{state ? count : "-"}</b>
+            <span className="num">/ 30</span>
+          </div>
+        </>
+      )}
+      <p className={styles.hint} hidden={live}>{stars.length ? "별 하나가 편지 한 통이에요. 눌러서 누가 띄웠는지 볼 수 있어요." : "아직 뜬 별이 없어요. 첫 번째 별을 띄워주세요."}</p>
     </section>
   );
 }
 
-function StarButton({ star, at, selected, onSelect }: { star: Star; at: { x: number; y: number }; selected: boolean; onSelect: (id: number) => void }) {
+function StarButton({ star, at, selected, onSelect, fresh }: { star: Star; at: { x: number; y: number }; selected: boolean; onSelect: (id: number) => void; fresh?: boolean }) {
   const lk = starLook(star.id);
   const c = STAR_COLORS[star.color] ?? STAR_COLORS[0];
   const flip = at.x > W * 0.66;
@@ -228,7 +239,7 @@ function StarButton({ star, at, selected, onSelect }: { star: Star; at: { x: num
   return (
     <button
       type="button"
-      className={`${styles.orn} ${selected ? styles.ornSel : ""}`}
+      className={`${styles.orn} ${selected ? styles.ornSel : ""} ${fresh ? styles.ornFresh : ""}`}
       aria-label={`${star.nick}의 편지${star.mine ? " (내 편지)" : ""}`}
       aria-pressed={selected}
       onClick={() => onSelect(star.id)}
@@ -701,3 +712,123 @@ function OwnerEditor({ onClose }: { onClose: () => void }) {
   );
 }
 
+
+// ---------- 관리자: 방송 화면 주소 복사(주소는 화면에 안 보이게) ----------
+function CopyLiveUrl() {
+  const [copied, setCopied] = useState(false);
+  const url = `${location.origin}${import.meta.env.BASE_URL}xmas.html?live=1`;
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    } catch {
+      toast("복사하지 못했어요. 다시 눌러주세요.", "error");
+    }
+  };
+  return (
+    <button type="button" className={`btn btn-sm ${styles.copyBtn}`} onClick={copy}>
+      {copied ? <Check size={15} aria-hidden="true" /> : <Copy size={15} aria-hidden="true" />}
+      {copied ? "복사했어요" : "방송 화면 주소 복사 (OBS)"}
+    </button>
+  );
+}
+
+// ---------- 방송 화면(OBS) ----------
+// 1920×1080 브라우저 소스에 맞춤. 5초마다 새 편지를 확인해서, 새 별이 뜨면 알림을 띄우고 그 별을 반짝이게 함.
+function LiveView() {
+  const q = useQuery({
+    queryKey: ["xmas", "live"],
+    queryFn: () => xmasCall<TreeState>({ action: "tree" }),
+    refetchInterval: 5_000,
+    refetchIntervalInBackground: true,
+  });
+  const s = q.data;
+  const [alerts, setAlerts] = useState<Star[]>([]);
+  const [fresh, setFresh] = useState<number | null>(null);
+  const seen = useRef<Set<number> | null>(null);
+
+  useEffect(() => {
+    document.title = "편지 트리 방송화면 · 유진 팬보드";
+  }, []);
+  useEffect(() => {
+    if (!s) return;
+    if (!seen.current) {
+      seen.current = new Set(s.stars.map((x) => x.id));
+      return;
+    }
+    const added = s.stars.filter((x) => !seen.current!.has(x.id));
+    added.forEach((x) => seen.current!.add(x.id));
+    if (!added.length) return;
+    setAlerts((cur) => [...cur, ...added].slice(-3));
+    setFresh(added[added.length - 1].id);
+    // 다음 확인(5초) 때 지워지지 않게 정리 타이머는 따로 두지 않고 8초 뒤에만 뺌
+    setTimeout(() => setAlerts((cur) => cur.filter((a) => !added.includes(a))), 8000);
+  }, [s]);
+
+  // 트리는 시안 크기(712×640) 그대로 그리고 화면 높이에 맞춰 통째로 키움 — 별·글씨 크기까지 같이 커지게
+  const [k, setK] = useState(() => window.innerHeight / H);
+  useEffect(() => {
+    const on = () => setK(window.innerHeight / H);
+    window.addEventListener("resize", on);
+    return () => window.removeEventListener("resize", on);
+  }, []);
+
+  const count = s?.count ?? 0;
+  const next = STAGES.find((g) => count < g.goal);
+  const recent = (s?.stars ?? []).slice(-5).reverse();
+
+  return (
+    <div className={styles.live}>
+      <div className={styles.liveTreeBox} style={{ zoom: k }}>
+        <Tree state={s} selectedId={null} onSelect={() => {}} onOpenOwner={() => {}} live fresh={fresh} />
+      </div>
+      <aside className={styles.livePanel}>
+        <div>
+          <h1 className={styles.liveTitle}>네루들의 편지 트리</h1>
+          <p className={styles.liveSub}>팬보드 → 이벤트 → 편지 트리에서 유진에게 편지를 걸어주세요</p>
+        </div>
+        <div className={styles.liveCount}>
+          <b className="num">{s ? count : "-"}</b>
+          <span className="num">/ 30통</span>
+        </div>
+        <div className={styles.liveBar}>
+          <div style={{ width: `${(Math.min(count, 30) / 30) * 100}%` }} />
+        </div>
+        <ul className={styles.liveStages}>
+          {STAGES.map((g) => (
+            <li key={g.goal} className={count >= g.goal ? styles.liveDone : undefined}>
+              <span className="num">{g.goal}통</span>
+              <span>{g.name}</span>
+              {count >= g.goal && <Check size={26} aria-hidden="true" />}
+            </li>
+          ))}
+        </ul>
+        <p className={styles.liveNext}>{next ? `${next.goal - count}통 더 모이면 ${next.short}` : "트리 완성! 유진의 편지가 열렸어요"}</p>
+        {recent.length > 0 && (
+          <div className={styles.liveRecent}>
+            <span>최근에 뜬 별</span>
+            <ul>
+              {recent.map((r) => (
+                <li key={r.id}>
+                  <StarIcon color={r.color} size={30} />
+                  <b>{r.nick}</b>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </aside>
+      <div className={styles.liveAlerts} aria-live="polite">
+        {alerts.map((a) => (
+          <div key={a.id} className={styles.liveAlert} style={{ "--tint": (STAR_COLORS[a.color] ?? STAR_COLORS[0])[1] } as CSSProperties}>
+            <StarIcon color={a.color} size={44} />
+            <span>
+              <b>{a.nick}</b>님이 트리에 별을 띄웠어요
+            </span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}

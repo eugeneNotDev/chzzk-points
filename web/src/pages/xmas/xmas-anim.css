@@ -14,3 +14,6 @@
 @keyframes xmasCall { 0%, 100% { border-color: rgba(255, 232, 170, 0.35); } 50% { border-color: rgba(255, 232, 170, 0.7); } }
 @keyframes xmasUnfold { from { opacity: 0; transform: translateY(18px) scaleY(0.82); } }
 @keyframes xmasSeal { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(0.82); opacity: 0.75; } }
+@keyframes xmasAlertIn { from { opacity: 0; transform: translateY(20px); } }
+@keyframes xmasAlertOut { to { opacity: 0; transform: translateY(10px); } }
+@keyframes xmasFresh { 0% { box-shadow: 0 0 6px 1px var(--tint), 0 0 18px 3px var(--halo), 0 0 0 0 rgba(255, 246, 214, 0.8); } 100% { box-shadow: 0 0 6px 1px var(--tint), 0 0 18px 3px var(--halo), 0 0 0 40px rgba(255, 246, 214, 0); } }

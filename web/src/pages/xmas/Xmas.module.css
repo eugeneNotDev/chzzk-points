@@ -1024,6 +1024,175 @@
   cursor: pointer;
 }
 
+/* ---------- 방송 화면(OBS, xmas.html?live=1) ---------- */
+.copyBtn {
+  margin-left: auto;
+}
+.live {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  background: #050812;
+  color: #f1f4f6;
+  overflow: hidden;
+}
+.liveTreeBox {
+  flex: none;
+}
+.live .tree.treeLive {
+  width: 712px;
+  height: 640px;
+  max-height: none;
+  min-height: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+.livePanel {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2.6vh;
+  padding: 7vh 4vw 6vh 3vw;
+  background: linear-gradient(180deg, #060914 0%, #0a1230 62%, #111c44 100%);
+}
+.liveTitle {
+  margin: 0;
+  font-family: Gaegu, var(--font-sans);
+  font-size: 6.4vh;
+  font-weight: 700;
+  line-height: 1.1;
+  color: #fff1c9;
+}
+.liveSub {
+  margin: 1.2vh 0 0;
+  font-size: 2.1vh;
+  line-height: 1.5;
+  color: #aebce0;
+  word-break: keep-all;
+}
+.liveCount {
+  display: flex;
+  align-items: baseline;
+  gap: 1vh;
+}
+.liveCount b {
+  font-size: 13vh;
+  font-weight: 800;
+  line-height: 1;
+  color: #fff;
+}
+.liveCount span {
+  font-size: 3.4vh;
+  color: #9fb0d8;
+}
+.liveBar {
+  height: 1.3vh;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+}
+.liveBar > div {
+  height: 100%;
+  border-radius: 99px;
+  background: linear-gradient(90deg, #f5b94a, #f2c230);
+  transition: width 0.8s var(--ease-out);
+}
+.liveStages {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1.6vh;
+}
+.liveStages li {
+  display: flex;
+  align-items: center;
+  gap: 1.6vw;
+  font-size: 2.6vh;
+  color: #7f8db5;
+}
+.liveStages li > span:first-child {
+  width: 4.6vw;
+  font-weight: 700;
+}
+.liveStages li > span:nth-child(2) {
+  flex-grow: 1;
+}
+.liveDone {
+  color: #fff !important;
+}
+.liveDone > span:first-child,
+.liveDone svg {
+  color: #f2c230;
+}
+.liveNext {
+  margin: 0;
+  font-size: 2.4vh;
+  font-weight: 700;
+  color: #fff1c9;
+}
+.liveRecent {
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 1.4vh;
+}
+.liveRecent > span {
+  font-size: 1.9vh;
+  font-weight: 700;
+  color: #7f8db5;
+}
+.liveRecent ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1.1vh;
+}
+.liveRecent li {
+  display: flex;
+  align-items: center;
+  gap: 1vw;
+  font-size: 2.5vh;
+}
+.liveRecent li b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.liveAlerts {
+  position: absolute;
+  left: 3vh;
+  bottom: 4vh;
+  display: flex;
+  flex-direction: column;
+  gap: 1.4vh;
+  pointer-events: none;
+}
+.liveAlert {
+  display: flex;
+  align-items: center;
+  gap: 1.4vh;
+  padding: 1.6vh 2.6vh 1.6vh 1.6vh;
+  border-radius: 2vh;
+  background: rgba(8, 12, 32, 0.86);
+  border: 1px solid rgba(255, 232, 170, 0.4);
+  box-shadow: 0 0 40px -8px var(--tint), 0 16px 40px -12px rgba(0, 0, 0, 0.8);
+  font-size: 3vh;
+  color: #e6ecff;
+  animation: xmasAlertIn 0.5s var(--ease-out), xmasAlertOut 0.6s ease-in 7.4s forwards;
+}
+.liveAlert b {
+  color: #fff1c9;
+}
+.ornFresh .core {
+  animation: xmasFresh 1.6s ease-out 3;
+}
+
 /* ---------- 폭 좁을 때 ---------- */
 @media (max-width: 1100px) {
   .layout {
@@ -1082,6 +1251,9 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .liveAlert {
+    animation: none !important;
+  }
   .tree *,
   .night *,
   .ownerPanel * {
