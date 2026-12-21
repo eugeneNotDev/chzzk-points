@@ -16,6 +16,41 @@ export type MapData = {
 
 export type Look = { body: number; eyes: number; outfit: number; hair: number; acc: number }; // acc -1 = 없음
 export type Phase = "lobby" | "release" | "play" | "end";
+// 벽에 막히면 축마다 따로 미끄러지고, 한 칸짜리 틈(책상 사이·가구와 벽 사이) 앞에서 살짝 어긋나 있으면
+// 틈 가운데 쪽으로 밀어 넣어 줌. 화면 쪽(web/src/pages/wolf/GameCanvas.tsx makeMover)과 똑같아야 함.
+export function slide(p: { x: number; y: number }, mx: number, my: number, r: number, solid: (x: number, y: number) => boolean) {
+  const blocked = (x: number, y: number) =>
+    solid(Math.floor(x - r), Math.floor(y - r)) || solid(Math.floor(x + r), Math.floor(y - r)) ||
+    solid(Math.floor(x - r), Math.floor(y + r)) || solid(Math.floor(x + r), Math.floor(y + r));
+  // 막힌 방향(axis)으로 가려 할 때, 옆 칸 가운데 줄(0.6칸 안)에 서면 지나갈 수 있으면 그쪽으로 조금 옮김
+  const nudge = (along: number, side: number, test: (c: number) => boolean) => {
+    const base = Math.floor(side);
+    let best: number | null = null;
+    for (const c of [base - 0.5, base + 0.5, base + 1.5]) {
+      const d = c - side;
+      if (Math.abs(d) > 0.6 || Math.abs(d) < 1e-6 || !test(c)) continue;
+      if (best === null || Math.abs(d) < Math.abs(best - side)) best = c;
+    }
+    if (best === null) return side;
+    const d = best - side;
+    return side + Math.sign(d) * Math.min(Math.abs(d), Math.abs(along));
+  };
+  if (mx) {
+    if (!blocked(p.x + mx, p.y)) p.x += mx;
+    else if (!my) {
+      const ny = nudge(mx, p.y, (c) => !blocked(p.x + mx, c) && !blocked(p.x, c));
+      if (ny !== p.y && !blocked(p.x, ny)) p.y = ny;
+    }
+  }
+  if (my) {
+    if (!blocked(p.x, p.y + my)) p.y += my;
+    else if (!mx) {
+      const nx = nudge(my, p.x, (c) => !blocked(c, p.y + my) && !blocked(c, p.y));
+      if (nx !== p.x && !blocked(nx, p.y)) p.x = nx;
+    }
+  }
+}
+
 // 늑대 연습 때 세워 두는 가만히 있는 양(접속 없음)
 export const DUMMY_ID = "__dummy";
 
@@ -434,25 +469,37 @@ export class Game {
     if (d < 1e-4) return;
     if (d > p.budget + 0.05) return;
     if (!p.ghost) {
-      // 가는 길을 0.1칸씩 따라가며 벽에 걸리는지 봄(조금 여유를 둠)
+      // 화면은 벽에 걸리면 가로·세로를 따로 미끄러지며 움직임 — 곧은 길이 모서리에 걸려도 ㄱ자로 갈 수 있으면 받아 줌
+      // (곧은 길만 보면 벽에 비비다 멈췄을 때 서버가 거절해서 캐릭터가 뒤로 밀려나며 낑김)
       const r = RULES.radius - 0.03;
-      const steps = Math.ceil(d / 0.1);
-      for (let i = 1; i <= steps; i++) {
-        const cx = p.x + ((x - p.x) * i) / steps;
-        const cy = p.y + ((y - p.y) * i) / steps;
-        if (
-          this.solid(Math.floor(cx - r), Math.floor(cy - r)) || this.solid(Math.floor(cx + r), Math.floor(cy - r)) ||
-          this.solid(Math.floor(cx - r), Math.floor(cy + r)) || this.solid(Math.floor(cx + r), Math.floor(cy + r))
-        )
-          return;
-      }
+      const ok =
+        this.pathClear(p.x, p.y, x, y, r) ||
+        (this.pathClear(p.x, p.y, x, p.y, r) && this.pathClear(x, p.y, x, y, r)) ||
+        (this.pathClear(p.x, p.y, p.x, y, r) && this.pathClear(p.x, y, x, y, r));
+      if (!ok) return;
     } else if (x < 0.5 || y < 0.5 || x > this.map.w - 0.5 || y > this.map.h - 0.5) return;
     p.x = x;
     p.y = y;
     p.budget -= d;
   }
 
-  // 벽에 막히면 미끄러지듯(축마다 따로) 움직임
+  // 가는 길을 0.1칸씩 따라가며 벽에 걸리는지 봄
+  private pathClear(ax: number, ay: number, bx: number, by: number, r: number) {
+    const d = Math.hypot(bx - ax, by - ay);
+    const steps = Math.max(1, Math.ceil(d / 0.1));
+    for (let i = 1; i <= steps; i++) {
+      const cx = ax + ((bx - ax) * i) / steps;
+      const cy = ay + ((by - ay) * i) / steps;
+      if (
+        this.solid(Math.floor(cx - r), Math.floor(cy - r)) || this.solid(Math.floor(cx + r), Math.floor(cy - r)) ||
+        this.solid(Math.floor(cx - r), Math.floor(cy + r)) || this.solid(Math.floor(cx + r), Math.floor(cy + r))
+      )
+        return false;
+    }
+    return true;
+  }
+
+  // 벽에 막히면 미끄러지듯(축마다 따로) 움직임 — 화면 쪽(web/src/pages/wolf/GameCanvas.tsx makeMover)과 똑같이 맞출 것
   private move(p: Player, mx: number, my: number) {
     if (p.ghost) {
       // 유령은 벽을 통과하지만 지도 밖으로는 못 나감
@@ -460,12 +507,7 @@ export class Game {
       p.y = Math.min(this.map.h - 0.5, Math.max(0.5, p.y + my));
       return;
     }
-    const r = RULES.radius;
-    const blocked = (x: number, y: number) =>
-      this.solid(Math.floor(x - r), Math.floor(y - r)) || this.solid(Math.floor(x + r), Math.floor(y - r)) ||
-      this.solid(Math.floor(x - r), Math.floor(y + r)) || this.solid(Math.floor(x + r), Math.floor(y + r));
-    if (!blocked(p.x + mx, p.y)) p.x += mx;
-    if (!blocked(p.x, p.y + my)) p.y += my;
+    slide(p, mx, my, RULES.radius, (x, y) => this.solid(x, y));
   }
 
   private finish(winner: "sheep" | "wolf") {

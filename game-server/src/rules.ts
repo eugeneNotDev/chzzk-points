@@ -7,11 +7,11 @@ export const RULES = {
   releaseSec: 10, // 시작 후 네루가 먼저 흩어지는 시간(늑대는 못 움직임)
   gameSec: 300, // 기본 제한 시간(5분)
   endShowSec: 12, // 결과 화면 시간 → 끝나면 대기실로
-  sheepSpeed: 3.4, // 칸/초
-  wolfSpeed: 3.8,
-  wolfRageSpeed: 4.4, // 마지막 1분 늑대 속도
+  sheepSpeed: 3.1, // 칸/초
+  wolfSpeed: 3.5,
+  wolfRageSpeed: 4.0, // 마지막 1분 늑대 속도
   rageSec: 60, // 남은 시간이 이 아래면 늑대 위치 공개 + 빨라짐
-  ghostSpeed: 3.8,
+  ghostSpeed: 3.6,
   radius: 0.3, // 캐릭터 충돌 반지름(칸)
   catchDist: 0.75, // 늑대가 이 거리 안이면 잡음
   catchCooldownSec: 1.2,

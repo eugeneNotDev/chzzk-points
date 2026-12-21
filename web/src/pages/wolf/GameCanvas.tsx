@@ -13,7 +13,7 @@ import styles from "./Wolf.module.css";
 type Props = { assets: Assets; onEvent: (e: GameEvent) => void };
 
 // 시야 반지름(칸)
-const VIEW = { sheep: 5.5, ghost: 9, wolf: 4.6 };
+const VIEW = { sheep: 5, ghost: 9, wolf: 7 }; // 시야(칸) — 늑대가 더 멀리 봄
 const DANGER_RANGE = 7; // 늑대가 이 거리 안이면 화면 가장자리가 붉어짐
 const TOUCH = typeof matchMedia !== "undefined" && matchMedia("(pointer: coarse)").matches;
 const SKILL_MS = 1150; // 바늘이 한 바퀴 도는 시간
@@ -22,10 +22,10 @@ const SKILL_ZONE = 46; // 성공 구간 크기(도)
 type Pos = { idx: number; x: number; y: number; dir: number; flags: number; prog: number };
 
 // 다른 사람은 받은 상태 두 개 사이를 이어 그림(살짝 늦게 그려야 끊김 없이 이어짐)
-function interpolate(now: number, tickMs: number): { snap: Snap; pos: Map<number, Pos> } | null {
+function interpolate(now: number, tickMs: number, lag = 1.25): { snap: Snap; pos: Map<number, Pos> } | null {
   const s = live.snaps;
   if (s.length === 0) return null;
-  const rt = now - tickMs * 1.25;
+  const rt = now - tickMs * lag;
   let a = s[0];
   let b = s[0];
   for (let i = 0; i < s.length - 1; i++) {
@@ -50,7 +50,8 @@ function interpolate(now: number, tickMs: number): { snap: Snap; pos: Map<number
   return { snap: s[s.length - 1], pos };
 }
 
-// 서버와 같은 벽 판정(game-server/src/game.ts move)
+// 서버와 같은 벽 판정(game-server/src/game.ts slide와 똑같이 맞출 것) — 축마다 따로 미끄러지고,
+// 한 칸짜리 틈(책상 사이·가구와 벽 사이) 앞에서 살짝 어긋나 있으면 틈 가운데 쪽으로 밀어 넣어 줌
 function makeMover(info: MapInfo) {
   const solid = (x: number, y: number) => x < 0 || y < 0 || x >= info.w || y >= info.h || info.solid[y][x] === "#";
   return (p: { x: number; y: number }, mx: number, my: number, r: number, ghost: boolean) => {
@@ -62,8 +63,32 @@ function makeMover(info: MapInfo) {
     const blocked = (x: number, y: number) =>
       solid(Math.floor(x - r), Math.floor(y - r)) || solid(Math.floor(x + r), Math.floor(y - r)) ||
       solid(Math.floor(x - r), Math.floor(y + r)) || solid(Math.floor(x + r), Math.floor(y + r));
-    if (!blocked(p.x + mx, p.y)) p.x += mx;
-    if (!blocked(p.x, p.y + my)) p.y += my;
+    const nudge = (along: number, side: number, test: (c: number) => boolean) => {
+      const base = Math.floor(side);
+      let best: number | null = null;
+      for (const c of [base - 0.5, base + 0.5, base + 1.5]) {
+        const d = c - side;
+        if (Math.abs(d) > 0.6 || Math.abs(d) < 1e-6 || !test(c)) continue;
+        if (best === null || Math.abs(d) < Math.abs(best - side)) best = c;
+      }
+      if (best === null) return side;
+      const d = best - side;
+      return side + Math.sign(d) * Math.min(Math.abs(d), Math.abs(along));
+    };
+    if (mx) {
+      if (!blocked(p.x + mx, p.y)) p.x += mx;
+      else if (!my) {
+        const ny = nudge(mx, p.y, (c) => !blocked(p.x + mx, c) && !blocked(p.x, c));
+        if (ny !== p.y && !blocked(p.x, ny)) p.y = ny;
+      }
+    }
+    if (my) {
+      if (!blocked(p.x, p.y + my)) p.y += my;
+      else if (!mx) {
+        const nx = nudge(my, p.x, (c) => !blocked(c, p.y + my) && !blocked(c, p.y));
+        if (nx !== p.x && !blocked(nx, p.y)) p.x = nx;
+      }
+    }
   };
 }
 
@@ -255,7 +280,8 @@ export function GameCanvas({ assets, onEvent }: Props) {
         onEventRef.current(e);
       }
       const tickMs = 1000 / (rules?.tickHz ?? 15);
-      const frame = interpolate(now, tickMs);
+      // 방송용 관전 화면은 주인 화면과 차이가 덜 나게 덜 늦춰서 그림
+      const frame = interpolate(now, tickMs, st.watch ? 1 : 1.25);
       const t = now / 1000;
       g.setTransform(1, 0, 0, 1, 0, 0);
       g.fillStyle = "#05060c";
@@ -264,7 +290,9 @@ export function GameCanvas({ assets, onEvent }: Props) {
       const { snap, pos } = frame;
       const sdt = lastDraw ? Math.min(0.1, (now - lastDraw) / 1000) : 0;
       lastDraw = now;
+      const followIdx = st.watch && st.followId ? st.players.find((p) => p.id === st.followId)?.i : undefined;
       for (const [i, p] of pos) {
+        if (i === followIdx) continue; // 관전 화면이 따라가는 주인 캐릭터는 보정 없이 바로(딜레이 줄임)
         const o = smoothPos.get(i);
         if (!o || Math.abs(o.x - p.x) + Math.abs(o.y - p.y) > 1.5) {
           smoothPos.set(i, { x: p.x, y: p.y });
@@ -326,8 +354,8 @@ export function GameCanvas({ assets, onEvent }: Props) {
             pred.y += (sy - pred.y) * k;
           }
         }
-        // 화면에서 먼저 움직인 위치를 서버에 알림(움직이는 동안 초당 10번 — 무료 사용량 한도 때문에 줄임, 멈출 땐 바로) — 서버는 속도·벽만 검사하고 받아들임
-        if (!frozen && Math.abs(pred.x - sentPos.x) + Math.abs(pred.y - sentPos.y) > 0.002 && now - sentPos.at >= (movingIn ? 100 : 50)) {
+        // 화면에서 먼저 움직인 위치를 서버에 알림(움직이는 동안 초당 10번 — 무료 사용량 한도 때문에 줄임, 방송하는 주인은 관전 화면 딜레이 때문에 초당 20번, 멈출 땐 바로) — 서버는 속도·벽만 검사하고 받아들임
+        if (!frozen && Math.abs(pred.x - sentPos.x) + Math.abs(pred.y - sentPos.y) > 0.002 && now - sentPos.at >= (movingIn && !st.admin ? 100 : 50)) {
           sentPos.x = pred.x;
           sentPos.y = pred.y;
           sentPos.at = now;

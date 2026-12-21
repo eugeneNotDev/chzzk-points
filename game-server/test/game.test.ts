@@ -1,4 +1,4 @@
-import { DUMMY_ID, Game, type MapData } from "../src/game";
+import { DUMMY_ID, Game, slide, type MapData } from "../src/game";
 import { RULES } from "../src/rules";
 import map from "./test-map.json";
 const assert = (c: unknown, msg: string) => { if (!c) { console.error("FAIL:", msg); process.exit(1); } else console.log("ok -", msg); };
@@ -117,5 +117,15 @@ run(g2, RULES.releaseSec + 5); assert(g2.phase === "play", "늑대 없어도 판
   assert(g7.result?.winner === "wolf" && g7.result.practice && g7.result.players.every((p) => p.reward === 0), "연습용 양 잡으면 늑대 승리, 보상 없음");
   run(g7, RULES.endShowSec + 0.5);
   assert(g7.phase === "lobby" && !g7.players.has(DUMMY_ID), "끝나면 연습용 양은 사라짐");
+}
+// 한 칸짜리 틈: 가운데 줄(y=5)만 뚫린 세로 벽(x=5)을 0.3칸 어긋난 채로 오른쪽으로 밀면 틈으로 들어감
+{
+  const wall = (x: number, y: number) => x === 5 && y !== 5;
+  const p = { x: 4.5, y: 5.75 };
+  for (let i = 0; i < 60; i++) slide(p, 0.05, 0, RULES.radius, wall);
+  assert(p.x > 5.9, "어긋나 있어도 한 칸 틈으로 들어감");
+  const q = { x: 4.5, y: 7.3 };
+  for (let i = 0; i < 60; i++) slide(q, 0.05, 0, RULES.radius, wall);
+  assert(q.x < 5, "틈에서 먼 곳은 그대로 막힘");
 }
 console.log("모든 판정 테스트 통과");
