@@ -35,7 +35,7 @@ export const RULES = {
   charmStunSec: 1.5, // 부적: 잡힐 때 대신 깨지고 늑대가 이 시간 동안 튕겨서 못 움직임
   ghostSpeed: 3.6,
   radius: 0.3, // 캐릭터 충돌 반지름(칸)
-  catchDist: 1.0, // 늑대가 E를 눌렀을 때 이 거리 안의 네루를 잡음
+  catchDist: 1.15, // 늑대가 E를 눌렀을 때 이 거리 안의 플레이어를 잡음(앞으로 튀어 나가는 모션만큼 넉넉히)
   swingCooldownSec: 0.7, // 헛손질하면 다시 휘두르기까지
   catchCooldownSec: 1.2,
   taskDist: 1.0, // 임무 지점에서 이 거리 안이어야 임무 가능

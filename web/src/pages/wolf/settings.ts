@@ -16,8 +16,8 @@ export const ACTIONS: { id: Action; label: string }[] = [
   { id: "act", label: "임무 시작 · 잡기" },
   { id: "locker", label: "사물함 숨기 · 열기" },
   { id: "skill", label: "스킬 체크" },
-  { id: "sprint", label: "질주 (네루)" },
-  { id: "item", label: "아이템 쓰기 (네루)" },
+  { id: "sprint", label: "질주 (플레이어)" },
+  { id: "item", label: "아이템 쓰기 (플레이어)" },
 ];
 
 export const DEFAULT_SETTINGS: Settings = {

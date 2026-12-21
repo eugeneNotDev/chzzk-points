@@ -325,6 +325,24 @@ export function GameCanvas({ assets, onEvent }: Props) {
     }
     // 늑대가 휘두른 발톱 자국(0.25초)
     const swings: { x: number; y: number; ang: number; at: number; hit: boolean }[] = [];
+    // 늑대가 휘두를 때 앞으로 살짝 튀어 나갔다 돌아오는 움직임
+    const lunges = new Map<number, { at: number; ang: number }>();
+    // 잡힌 사람 연출(잡힌 자리에서 캐릭터 그림으로 직접 그림)
+    const catches: { idx: number; x: number; y: number; dir: number; ang: number; at: number }[] = [];
+    // 캐릭터 그림을 한 가지 색으로 칠한 사본(번쩍임·영혼용)
+    const tintCanvas = document.createElement("canvas");
+    tintCanvas.width = FRAME_W;
+    tintCanvas.height = FRAME_H;
+    const tintCtx = tintCanvas.getContext("2d")!;
+    const tinted = (sheet: CanvasImageSource, sx: number, sy: number, color: string) => {
+      tintCtx.globalCompositeOperation = "source-over";
+      tintCtx.clearRect(0, 0, FRAME_W, FRAME_H);
+      tintCtx.drawImage(sheet, sx, sy, FRAME_W, FRAME_H, 0, 0, FRAME_W, FRAME_H);
+      tintCtx.globalCompositeOperation = "source-atop";
+      tintCtx.fillStyle = color;
+      tintCtx.fillRect(0, 0, FRAME_W, FRAME_H);
+      return tintCanvas;
+    };
     // 부적이 깨질 때 번쩍이는 빛
     const flashes: { x: number; y: number; at: number; color: string }[] = [];
     let sprintKey = "";
@@ -374,14 +392,19 @@ export function GameCanvas({ assets, onEvent }: Props) {
         else if (e.e === "swing") {
           const r = rowOf(e.i);
           if (r) {
-            swings.push({ x: r[1] / 100, y: r[2] / 100, ang: [0, -Math.PI / 2, Math.PI, Math.PI / 2][e.d] ?? 0, at: now, hit: e.hit });
+            const ang = [0, -Math.PI / 2, Math.PI, Math.PI / 2][e.d] ?? 0;
+            swings.push({ x: r[1] / 100, y: r[2] / 100, ang, at: now, hit: e.hit });
+            lunges.set(e.i, { at: now, ang });
             if (!e.hit) playSfx("swing", volAt(r[1] / 100, r[2] / 100, 0.8));
           }
         } else if (e.e === "catch") {
           // 잡힌 자리에서 붉게 번쩍 — 잡힌 사람과 늑대 화면은 흔들림
           const r = rowOf(e.i);
-          if (r) flashes.push({ x: r[1] / 100, y: r[2] / 100 - 0.5, at: now, color: "255,70,85" });
           const wr = lastRows?.find((x) => x[4] & F.wolf);
+          if (r) {
+            const ang = wr ? Math.atan2(r[2] - wr[2], r[1] - wr[1]) : 0;
+            catches.push({ idx: e.i, x: r[1] / 100, y: r[2] / 100, dir: r[3], ang, at: now });
+          }
           if (e.i === st.you || (wr && wr[0] === st.you)) shakeUntil = now + 420;
         }
         else if (e.e === "item") {
@@ -668,6 +691,25 @@ export function GameCanvas({ assets, onEvent }: Props) {
           const [[x0, y0], [, y1]] = b.tiles;
           const horiz = y0 === y1;
           const near = k === nearBoard;
+          if (!horiz) {
+            // 세로 출입구 문틀(위·아래 기둥)과 바닥 레일 — 바닥에 붙은 거라 그 칸을 지나는 캐릭터보다 먼저(아래에) 그림
+            items.push({
+              key: Math.min(y0, y1) - 0.5,
+              draw: () => {
+                const top = Math.min(y0, y1) * TILE;
+                const bot = (Math.max(y0, y1) + 1) * TILE;
+                const cx = x0 * TILE + TILE / 2;
+                g.save();
+                if (st0 === "2") g.globalAlpha = 0.55;
+                g.fillStyle = "rgb(70,70,94)";
+                g.fillRect(cx - 9, top - 3, 18, 5);
+                g.fillRect(cx - 9, bot - 2, 18, 5);
+                g.fillStyle = "rgba(70,70,94,0.55)";
+                g.fillRect(cx - 1, top, 2, bot - top);
+                g.restore();
+              },
+            });
+          }
           items.push({
             key: Math.max(y0, y1) + 1,
             draw: () => {
@@ -681,16 +723,10 @@ export function GameCanvas({ assets, onEvent }: Props) {
                 const frame = Math.round(open * 7);
                 g.drawImage(assets.doorH, frame * TILE * 2, 0, TILE * 2, TILE * 2, x0 * TILE, (y0 + 1) * TILE - TILE * 2, TILE * 2, TILE * 2);
               } else if (!horiz) {
-                // 세로 출입구 — 위에서 본 유리문. 문틀(위·아래 기둥)은 늘 보이고, 닫히면 유리판이 위쪽 벽에서 내려와 틈을 채움
+                // 세로 출입구 유리판 — 닫히면 위쪽 벽에서 내려와 틈을 채움(문틀·레일은 바닥 쪽에 따로 그림)
                 const top = Math.min(y0, y1) * TILE;
                 const bot = (Math.max(y0, y1) + 1) * TILE;
                 const cx = x0 * TILE + TILE / 2;
-                g.fillStyle = "rgb(70,70,94)";
-                g.fillRect(cx - 9, top - 3, 18, 5);
-                g.fillRect(cx - 9, bot - 2, 18, 5);
-                // 문 레일(바닥 홈)
-                g.fillStyle = "rgba(70,70,94,0.55)";
-                g.fillRect(cx - 1, top, 2, bot - top);
                 const h = (bot - top) * (1 - open);
                 if (h > 0.5) {
                   g.fillStyle = "rgba(70,70,94,1)";
@@ -789,9 +825,25 @@ export function GameCanvas({ assets, onEvent }: Props) {
         const sheet = characterSheet(rp.look);
         if (!sheet) continue; // 외형 그림을 받는 중
         const fr = frameRect(p.dir, (p.flags & F.moving) !== 0, t + p.idx * 0.13);
+        // 휘두를 때 앞으로 튀어 나갔다 돌아옴(0.24초)
+        const lg = lunges.get(p.idx);
+        let lx = 0, ly = 0;
+        const lk = lg ? (now - lg.at) / 240 : 1;
+        if (lg && lk < 1) {
+          const amt = Math.sin(Math.PI * Math.min(1, lk)) * 0.42 * TILE;
+          lx = Math.cos(lg.ang) * amt;
+          ly = Math.sin(lg.ang) * amt;
+        } else if (lg) lunges.delete(p.idx);
         const drawChar = (alpha: number) => {
+          // 튀어 나갈 때 붉은 잔상 두 개
+          if (lg && lk < 0.7) {
+            for (let j = 1; j <= 2; j++) {
+              g.globalAlpha = alpha * 0.28 * (1 - lk) / j;
+              g.drawImage(tinted(sheet, fr.sx, fr.sy, "rgba(255,80,95,1)"), 0, 0, FRAME_W, FRAME_H, p.x * TILE - FRAME_W / 2 + lx * (1 - j * 0.35), p.y * TILE - FRAME_H + 8 + ly * (1 - j * 0.35), FRAME_W, FRAME_H);
+            }
+          }
           g.globalAlpha = alpha;
-          g.drawImage(sheet, fr.sx, fr.sy, FRAME_W, FRAME_H, p.x * TILE - FRAME_W / 2, p.y * TILE - FRAME_H + 8, FRAME_W, FRAME_H);
+          g.drawImage(sheet, fr.sx, fr.sy, FRAME_W, FRAME_H, p.x * TILE - FRAME_W / 2 + lx, p.y * TILE - FRAME_H + 8 + ly, FRAME_W, FRAME_H);
           g.globalAlpha = 1;
         };
         shown.push({ p, draw: drawChar });
@@ -884,31 +936,58 @@ export function GameCanvas({ assets, onEvent }: Props) {
         }
         g.restore();
       }
-      // 늑대 발톱 자국 — 바라보는 쪽으로 세 줄 호가 빠르게 그어졌다 사라짐(잡으면 붉게)
+      // 늑대 공격 — 캐릭터가 앞으로 튀어 나감(위 캐릭터 그리기) + 붉은 잔상 + 발밑 먼지
       for (let i = swings.length - 1; i >= 0; i--) {
         const sw = swings[i];
-        const k = (now - sw.at) / 260;
+        const k = (now - sw.at) / 320;
         if (k >= 1) {
           swings.splice(i, 1);
           continue;
         }
-        const cx0 = sw.x * TILE + Math.cos(sw.ang) * TILE * 0.55;
-        const cy0 = (sw.y - 0.5) * TILE + Math.sin(sw.ang) * TILE * 0.55;
-        const draw = Math.min(1, k / 0.35); // 앞 35% 동안 그어짐
         g.save();
-        g.lineCap = "round";
-        g.globalAlpha = 1 - Math.max(0, (k - 0.35) / 0.65);
-        for (let j = -1; j <= 1; j++) {
-          const off = j * 7;
-          const nx = -Math.sin(sw.ang) * off, ny = Math.cos(sw.ang) * off;
-          const a0 = sw.ang - 1.0, a1 = sw.ang - 1.0 + 2.0 * draw;
-          g.strokeStyle = sw.hit ? "rgba(255,90,100,0.95)" : "rgba(255,255,255,0.9)";
-          g.shadowColor = sw.hit ? "rgba(255,40,60,0.9)" : "rgba(200,220,255,0.7)";
-          g.shadowBlur = 8;
-          g.lineWidth = 3 - Math.abs(j) * 0.8;
-          g.beginPath();
-          g.arc(cx0 + nx - Math.cos(sw.ang) * 10, cy0 + ny - Math.sin(sw.ang) * 10, 16, a0, a1);
-          g.stroke();
+        // 발밑 먼지 — 뒤쪽으로 작게 튐
+        for (let j = 0; j < 5; j++) {
+          const a2 = sw.ang + Math.PI + (j - 2) * 0.45;
+          const d = (6 + 14 * k) * (0.7 + 0.15 * j);
+          const sz = 5 + 7 * k;
+          g.globalAlpha = 0.35 * (1 - k);
+          g.drawImage(puffShade, sw.x * TILE + Math.cos(a2) * d - sz, sw.y * TILE + 4 + Math.sin(a2) * d * 0.5 - sz, sz * 2, sz * 2);
+        }
+        g.restore();
+      }
+      // 잡힘 — 하얗게 세 번 번쩍 + 늑대 반대쪽으로 밀려남 + 영혼(하늘색 실루엣)이 떠오르며 사라짐
+      for (let i = catches.length - 1; i >= 0; i--) {
+        const c = catches[i];
+        const el = now - c.at;
+        if (el > 1100) {
+          catches.splice(i, 1);
+          continue;
+        }
+        const rp = byIdx.get(c.idx);
+        const sheet = rp ? characterSheet(rp.look) : null;
+        const fr = frameRect(c.dir, false, 0);
+        const bx = c.x * TILE - FRAME_W / 2, by = c.y * TILE - FRAME_H + 8;
+        g.save();
+        const push = Math.min(1, el / 160);
+        const kx = Math.cos(c.ang) * push * 0.35 * TILE, ky = Math.sin(c.ang) * push * 0.35 * TILE;
+        if (sheet && el < 500) {
+          // 몸: 처음 0.3초 동안 하얗게 세 번 깜빡, 그 뒤 흐려짐
+          const bodyA = el < 300 ? 1 : 1 - (el - 300) / 200;
+          g.globalAlpha = Math.max(0, bodyA);
+          g.drawImage(sheet, fr.sx, fr.sy, FRAME_W, FRAME_H, bx + kx, by + ky, FRAME_W, FRAME_H);
+          if (el < 300 && Math.floor(el / 50) % 2 === 0) {
+            g.globalAlpha = 0.95;
+            g.drawImage(tinted(sheet, fr.sx, fr.sy, "#ffffff"), 0, 0, FRAME_W, FRAME_H, bx + kx, by + ky, FRAME_W, FRAME_H);
+          }
+        }
+        if (sheet && el > 250) {
+          // 영혼: 하늘색 실루엣이 위로 떠오르며 흔들리다 사라짐
+          const sk = (el - 250) / 850;
+          g.globalAlpha = 0.6 * (1 - sk) * Math.min(1, sk * 5);
+          g.shadowColor = "rgba(120,190,255,0.9)";
+          g.shadowBlur = 10;
+          const sway = Math.sin(sk * 9) * 3;
+          g.drawImage(tinted(sheet, fr.sx, fr.sy, "rgb(120,175,245)"), 0, 0, FRAME_W, FRAME_H, bx + kx + sway, by + ky - sk * TILE * 1.3, FRAME_W, FRAME_H);
         }
         g.restore();
       }
@@ -1187,7 +1266,7 @@ export function GameCanvas({ assets, onEvent }: Props) {
           <div className={styles.hintText}>
             {hint.kind === "task" && <small>눌러서 임무 시작</small>}
             {hint.kind === "inLocker" && <small>{TOUCH ? "숨기를 누르면 나가요" : `${keyLabel(getSettings().keys.locker)}를 누르면 나가요`}</small>}
-            {hint.kind === "open" && <small>안에 네루가 있으면 잡혀요</small>}
+            {hint.kind === "open" && <small>안에 플레이어가 있으면 잡혀요</small>}
             {hint.kind === "board" && <small>{hint.text === "문 닫기" ? "닫히면 아무도 못 지나가요 · 늑대는 부숴야 해요" : "닫힌 문은 나도 못 지나가요"}</small>}
             {hint.kind === "break" && <small>{wolfState().rules?.boardBreakSec ?? 2.5}초 동안 제자리에서 부숴요</small>}
             <strong>{hint.text}</strong>

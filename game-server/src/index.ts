@@ -252,7 +252,7 @@ export class Room extends DurableObject<Env> {
       const me = (await res.json()) as { channelId?: string; channelName?: string };
       if (!me.channelId) return conn.ws.close(4003, "unauthorized");
       channelId = me.channelId;
-      channelName = me.channelName ?? "네루";
+      channelName = me.channelName ?? "플레이어";
     }
     conn.admin = channelId === this.env.OWNER_ID;
     if (m.watch === true) {

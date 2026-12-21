@@ -158,7 +158,7 @@ function Lobby({ assets }: { assets: Assets | null }) {
                     <Sprite look={p.look} scale={2} />
                     <span className={styles.tileName}>{p.n}</span>
                     <span className={`${styles.tileRole} ${wolf ? styles.roleWolf : p.j ? styles.roleSheep : ""}`}>
-                      {wolf ? "늑대" : p.j ? "네루" : "구경"}
+                      {wolf ? "늑대" : p.j ? "플레이어" : "구경"}
                     </span>
                     {st.admin && !running && !wolf && (
                       <button type="button" className={styles.tileAction} onClick={() => send({ t: "admin", cmd: "wolf", id: p.id })}>
@@ -236,7 +236,7 @@ function AdminBar() {
       </div>
       <div className={styles.adminBtns}>
         <button type="button" className="btn btn-ghost btn-sm" disabled={running} onClick={() => send({ t: "admin", cmd: "practice" })}>
-          네루 연습 (늑대 없이)
+          플레이어 연습 (늑대 없이)
         </button>
         <button type="button" className="btn btn-ghost btn-sm" disabled={running} onClick={() => send({ t: "admin", cmd: "wolfpractice" })}>
           늑대 연습 (연습용 양)
@@ -292,7 +292,7 @@ function HowTo() {
             <kbd>{keyLabel(k.locker)}</kbd> 사물함에 숨기 · 나오기
           </li>
           <li>
-            <kbd>{keyLabel(k.sprint)}</kbd> 질주 — 잠깐 빨라져요 (네루만)
+            <kbd>{keyLabel(k.sprint)}</kbd> 질주 — 잠깐 빨라져요 (플레이어만)
           </li>
           <li>
             <kbd>{keyLabel(k.item)}</kbd> 아이템 쓰기 — 임무를 끝내면 가끔 받아요 (🧯🥤🍌⏰🔑🥽🧿)
@@ -575,9 +575,9 @@ function ResultBox() {
   return (
     <section className={`${styles.result} ${r.winner === "wolf" ? styles.resultWolf : ""}`}>
       <div className={styles.resultHead}>
-        <strong>{r.winner === "wolf" ? "늑대 승리" : "네루 승리"}</strong>
+        <strong>{r.winner === "wolf" ? "늑대 승리" : "플레이어 승리"}</strong>
         <span>
-          살아남은 네루 <b className="num">{alive}</b> / {sheep.length}
+          살아남은 플레이어 <b className="num">{alive}</b> / {sheep.length}
         </span>
         {myReward > 0 && <span className={styles.resultReward}>승리 보상 +{fmt(myReward)}P를 받았어요</span>}
         {r.practice && <span>연습 판이라 보상은 없어요</span>}
@@ -638,7 +638,7 @@ function GameView({ assets }: { assets: Assets }) {
     if (e.e === "start") show({ tone: "plain", label: "판 시작", title: "늑대가 곧 풀려나요. 흩어지세요!" }, 3000);
     else if (e.e === "hunt") show({ tone: "red", label: "사냥 시작", title: "늑대가 풀려났어요" });
     else if (e.e === "catch")
-      show({ tone: "red", label: mine ? "잡혔어요" : "네루가 잡혔어요", title: mine ? "유령이 되어 남은 임무를 도와요" : `${n(e.i)} 님` }, 3000);
+      show({ tone: "red", label: mine ? "잡혔어요" : "플레이어가 잡혔어요", title: mine ? "유령이 되어 남은 임무를 도와요" : `${n(e.i)} 님` }, 3000);
     else if (e.e === "task") {
       const task = assets.info.tasks[e.k]?.name ?? "임무";
       show({ tone: "gold", label: mine ? "임무 완료!" : `${n(e.i)} 님 임무 완료`, title: task, cut: e.cut, mine });
@@ -816,7 +816,7 @@ function SettingsDialog({ open, onClose }: { open: boolean; onClose: () => void 
   );
 }
 
-// 위쪽 가운데 시계판(남은 네루 · 남은 시간 · 내 임무/잡은 수), 왼쪽 위 내 역할 칩
+// 위쪽 가운데 시계판(남은 플레이어 · 남은 시간 · 내 임무/잡은 수), 왼쪽 위 내 역할 칩
 function Hud({ role, total, cutFlash }: { role: "sheep" | "wolf" | null; total: number; cutFlash: { id: number; cut: number } | null }) {
   const st = useWolf();
   const [, force] = useState(0);
@@ -843,7 +843,7 @@ function Hud({ role, total, cutFlash }: { role: "sheep" | "wolf" | null; total: 
     <>
       <div className={`${styles.clock} ${rage ? styles.clockRage : ""} ${release ? styles.clockRelease : ""}`}>
         <div className={styles.clockSide}>
-          <small>남은 네루</small>
+          <small>남은 플레이어</small>
           <span className="num">
             <b>{sheepLeft}</b>/{sheep.length}
           </span>
@@ -867,7 +867,7 @@ function Hud({ role, total, cutFlash }: { role: "sheep" | "wolf" | null; total: 
         <div className={styles.clockSide}>
           {role === "wolf" ? (
             <>
-              <small>잡은 네루</small>
+              <small>잡은 플레이어</small>
               <span className="num">
                 <b>{caught}</b>
               </span>
@@ -881,7 +881,7 @@ function Hud({ role, total, cutFlash }: { role: "sheep" | "wolf" | null; total: 
             </>
           ) : (
             <>
-              <small>잡힌 네루</small>
+              <small>잡힌 플레이어</small>
               <span className="num">
                 <b>{caught}</b>
               </span>
@@ -893,10 +893,10 @@ function Hud({ role, total, cutFlash }: { role: "sheep" | "wolf" | null; total: 
         <div className={`${styles.roleChip} ${role === "wolf" ? styles.chipWolf : ghost ? styles.chipGhost : styles.chipSheep}`}>
           <span className={styles.chipDot} />
           <div>
-            <strong>{role === "wolf" ? "늑대" : ghost ? "유령" : "네루"}</strong>
+            <strong>{role === "wolf" ? "늑대" : ghost ? "유령" : "플레이어"}</strong>
             <small>
               {role === "wolf" ? (
-                "네루를 모두 잡으면 승리"
+                "플레이어를 모두 잡으면 승리"
               ) : ghost ? (
                 "잡혔어요 · 남은 임무를 도와요"
               ) : (
