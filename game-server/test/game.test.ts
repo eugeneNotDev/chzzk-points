@@ -183,7 +183,7 @@ run(g2, RULES.releaseSec + 5); assert(g2.phase === "play", "늑대 없어도 판
   sh.x = c.x; sh.y = c.y + 1.2;
   g9.act("s", true);
   assert(g9.boards[k] === 2, "부서진 문은 못 닫음");
-  // 부수는 중에 네루가 열면 바로 풀려남
+  // 부수기 시작한 문은 네루가 못 엶
   const k3 = 2;
   const c3 = g9.boardCenter(k3);
   sh.x = c3.x; sh.y = c3.y + 1.2; w.dy = 0; w.x = c3.x; w.y = c3.y - 1.2;
@@ -192,13 +192,22 @@ run(g2, RULES.releaseSec + 5); assert(g2.phase === "play", "늑대 없어도 판
   assert(w.breakBoard === k3, "부수기 시작");
   run(g9, RULES.doorCooldown + 0.05);
   g9.act("s", true);
-  run(g9, 0.1);
-  assert(g9.boards[k3] === 0 && w.breakBoard === -1, "문이 열리면 부수기가 풀림");
+  assert(g9.boards[k3] === 1 && w.breakBoard === k3, "부수는 중인 문은 못 엶");
+  run(g9, RULES.boardBreakSec);
+  assert(g9.boards[k3] === 2 && w.breakBoard === -1, "결국 부서짐");
   // 끼임
   const k2 = 1;
   const c2 = g9.boardCenter(k2);
   w.x = c2.x; w.y = c2.y; sh.x = c2.x; sh.y = c2.y + 1.2;
   g9.act("s", true);
   assert(g9.boards[k2] === 1 && w.stunUntil > g9.t && !g9.solidFor(w, Math.floor(w.x), Math.floor(w.y)), "닫히는 문에 끼면 못 움직이고 문 밖으로 밀려남");
+  // 한 번 부딪힌 뒤엔 한동안 다시 안 멈춤
+  run(g9, RULES.boardStunSec + 0.1);
+  run(g9, RULES.doorCooldown);
+  g9.act("s", true); // 엶
+  run(g9, RULES.doorCooldown + 0.05);
+  w.x = c2.x; w.y = c2.y; sh.x = c2.x; sh.y = c2.y + 1.2;
+  g9.act("s", true); // 다시 닫음 — 늑대는 밀려나기만 하고 안 멈춤
+  assert(g9.boards[k2] === 1 && w.stunUntil <= g9.t, "부딪힌 뒤 10초 동안은 다시 안 멈춤");
 }
 console.log("모든 판정 테스트 통과");

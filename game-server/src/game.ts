@@ -88,6 +88,7 @@ export type Player = {
   sprintUntil: number; // 질주가 끝나는 시각(판 시간 t 기준)
   sprintReadyAt: number; // 질주를 다시 쓸 수 있는 시각
   stunUntil: number; // 늑대: 닫히는 문에 부딪혀 못 움직이는 시각까지
+  stunImmuneUntil: number; // 늑대: 이 시각까지는 문에 부딪혀도 안 멈춤
   breakBoard: number; // 늑대: 부수는 중인 문 번호(-1 없음)
   breakUntil: number;
   connected: boolean;
@@ -180,6 +181,8 @@ export class Game {
       if (this.t < (this.doorReadyAt[k] ?? 0)) return true;
       this.doorReadyAt[k] = this.t + RULES.doorCooldown;
       if (this.boards[k] === 1) {
+        // 늑대가 부수기 시작한 문은 못 엶(열었다 닫았다로 늑대를 묶어 두지 못하게)
+        if ([...this.players.values()].some((w) => w.breakBoard === k)) return true;
         this.boards[k] = 0;
         this.events.push({ e: "board", k, s: 0 });
         return true;
@@ -197,8 +200,9 @@ export class Game {
         if (horiz) w.y = w.y < ty + 0.5 ? ty - r - 0.01 : ty + 1 + r + 0.01;
         else w.x = w.x < tx + 0.5 ? tx - r - 0.01 : tx + 1 + r + 0.01;
         w.want = null;
-        if (w.role === "wolf") {
+        if (w.role === "wolf" && this.t >= w.stunImmuneUntil) {
           w.stunUntil = this.t + RULES.boardStunSec;
+          w.stunImmuneUntil = w.stunUntil + RULES.boardStunImmuneSec;
           this.events.push({ e: "stun", i: w.idx });
         }
       }
@@ -229,7 +233,7 @@ export class Game {
       idx: this.nextIdx++, id, name, look: { body: 0, eyes: 0, outfit: 0, hair: 0, acc: -1 }, joined: false, role: null,
       x: 0, y: 0, dir: 3, dx: 0, dy: 0, ghost: false, locker: -1, lockerSince: 0, lockerUses: 0, lockerReadyAt: 0,
       acting: false, taskIdx: -1, taskProg: 0, partial: new Map(), doneTasks: new Set(), want: null, wantAt: -99, budget: 0, taskCount: 0, caughtAt: null, catchReadyAt: 0,
-      pingUntil: 0, sprintUntil: 0, sprintReadyAt: 0, stunUntil: 0, breakBoard: -1, breakUntil: 0, connected: true,
+      pingUntil: 0, sprintUntil: 0, sprintReadyAt: 0, stunUntil: 0, stunImmuneUntil: 0, breakBoard: -1, breakUntil: 0, connected: true,
     };
     this.players.set(id, p);
     return p;
@@ -438,7 +442,7 @@ export class Game {
     for (const p of this.players.values()) {
       Object.assign(p, {
         role: null, ghost: false, locker: -1, lockerUses: 0, lockerReadyAt: 0, acting: false, taskIdx: -1, taskProg: 0,
-        taskCount: 0, caughtAt: null, catchReadyAt: 0, pingUntil: 0, sprintUntil: 0, sprintReadyAt: 0, stunUntil: 0, breakBoard: -1, breakUntil: 0, dx: 0, dy: 0, dir: 3,
+        taskCount: 0, caughtAt: null, catchReadyAt: 0, pingUntil: 0, sprintUntil: 0, sprintReadyAt: 0, stunUntil: 0, stunImmuneUntil: 0, breakBoard: -1, breakUntil: 0, dx: 0, dy: 0, dir: 3,
       });
       p.doneTasks = new Set();
       p.partial = new Map();

@@ -17,6 +17,7 @@ export const RULES = {
   boardDist: 1.6, // 문 가운데에서 이 거리 안이면 닫기·열기·부수기 가능(칸)
   boardBreakSec: 2.5, // 늑대가 닫힌 문을 부수는 시간(그동안 못 움직임). 부서진 문은 계속 열려 있음
   boardStunSec: 2, // 문을 닫을 때 늑대가 문 자리에 있으면 부딪혀서 못 움직이는 시간
+  boardStunImmuneSec: 10, // 늑대가 문에 한 번 부딪힌 뒤 이 시간 동안은 다시 부딪혀도 안 멈춤(여닫기 반복으로 묶어 두기 방지)
   doorCooldown: 0.8, // 한 문을 다시 여닫기까지(초) — 연타 방지
   ghostSpeed: 3.6,
   radius: 0.3, // 캐릭터 충돌 반지름(칸)
