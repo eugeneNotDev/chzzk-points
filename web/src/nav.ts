@@ -53,7 +53,7 @@ const GROUPS: NavGroup[] = [
   },
   {
     title: "이벤트",
-    items: [{ path: "xmas.html", label: "편지 트리", icon: TreePine, beta: true }],
+    items: [{ path: "xmas.html", label: "편지 트리", icon: TreePine }],
   },
   {
     title: "포인트",
