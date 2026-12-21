@@ -1859,9 +1859,10 @@
   width: 12px;
   height: 12px;
 }
+/* 오른쪽 아래는 방송에서 버츄얼이 서는 자리라 비워 둠 — 설명·보상·참가 방법은 왼쪽에 */
 .wlMain {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 600px;
+  grid-template-columns: 600px minmax(0, 1fr);
   gap: 48px;
   min-height: 0;
   padding: 36px 0 32px;
@@ -1869,10 +1870,10 @@
 .wlStage {
   display: flex;
   align-items: flex-end;
-  justify-content: center;
+  justify-content: flex-start;
   gap: 64px;
   min-width: 0;
-  padding-bottom: 12px;
+  padding: 0 440px 12px 24px;
 }
 .wlSide {
   display: flex;
@@ -2023,7 +2024,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
-  justify-content: center;
+  justify-content: flex-start;
   gap: 28px 36px;
   margin: 0;
   padding: 0;
@@ -2078,6 +2079,8 @@
   text-shadow: 0 0 60px rgba(0, 229, 160, 0.5);
 }
 .wlFoot {
+  width: 600px;
+  box-sizing: border-box;
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
@@ -2094,7 +2097,7 @@
   font-weight: 600;
 }
 .wlFoot strong {
-  font-size: 30px;
+  font-size: 23px;
 }
 .wlCount {
   display: flex;
@@ -2167,4 +2170,14 @@
 .resultHead .resultReward {
   color: var(--c-gold);
   font-weight: 700;
+}
+.wlFoot > div:first-child {
+  min-width: 0;
+}
+.wlFoot .wlCount {
+  flex-shrink: 0;
+  margin-left: 20px;
+}
+.wlFoot .wlCount small {
+  white-space: nowrap;
 }

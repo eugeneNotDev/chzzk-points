@@ -192,8 +192,8 @@ export class Room extends DurableObject<Env> {
       }
       case "admin": {
         if (!conn.admin) return;
-        if (m.cmd === "start" || m.cmd === "practice") {
-          const err = this.game.start(m.cmd === "practice");
+        if (m.cmd === "start" || m.cmd === "practice" || m.cmd === "wolfpractice") {
+          const err = this.game.start(m.cmd === "practice", m.cmd === "wolfpractice");
           if (err) this.send(conn.ws, JSON.stringify({ t: "err", error: err }));
         } else if (m.cmd === "abort") this.game.abort();
         else if (m.cmd === "wolf" && typeof m.id === "string") this.game.setWolf(m.id);

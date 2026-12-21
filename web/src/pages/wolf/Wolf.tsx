@@ -232,9 +232,14 @@ function AdminBar() {
           판 중단
         </button>
       </div>
-      <button type="button" className="btn btn-ghost btn-sm btn-block" disabled={running} onClick={() => send({ t: "admin", cmd: "practice" })}>
-        혼자 연습 (늑대 없이 전원 네루로)
-      </button>
+      <div className={styles.adminBtns}>
+        <button type="button" className="btn btn-ghost btn-sm" disabled={running} onClick={() => send({ t: "admin", cmd: "practice" })}>
+          네루 연습 (늑대 없이)
+        </button>
+        <button type="button" className="btn btn-ghost btn-sm" disabled={running} onClick={() => send({ t: "admin", cmd: "wolfpractice" })}>
+          늑대 연습 (연습용 양)
+        </button>
+      </div>
       <div className={styles.watchBox}>
         <button
           type="button"
@@ -892,9 +897,9 @@ function Hud({ role, total, cutFlash }: { role: "sheep" | "wolf" | null; total: 
 }
 
 // 방송용 대기·결과 화면(OBS, 1920×1080) — 맵을 흐리게 깐 무대에 참가자들이 줄지어 서 있음
-// 방송 대기 화면 문구 — 플레이어 승리 보상(지급은 아직 서버에 없음), 참가 경로(베타 동안은 베타 주소)
+// 방송 대기 화면 문구 — 플레이어 승리 보상, 참가 경로
 const WIN_REWARD = 500; // 게임 서버 RULES.winReward와 같게 (잡혀서 유령이 된 사람은 절반)
-const JOIN_PATH = import.meta.env.MODE === "live" ? "유진 팬보드 → 미니게임 → 늑대와 양떼 → 참가하기" : "eugene4lpha.com/beta → 늑대와 양떼 → 참가하기";
+const JOIN_PATH = "eugene4lpha.com → 미니게임 → 늑대와 양떼 → 참가하기";
 
 function WatchLobby() {
   const st = useWolf();
@@ -943,34 +948,6 @@ function WatchLobby() {
         </section>
       ) : (
         <div className={styles.wlMain}>
-          <section className={styles.wlStage}>
-            {wolf && (
-              <div className={styles.wlWolf}>
-                <Sprite look={wolf.look} scale={4.5} />
-                <span className={`${styles.wlName} ${styles.wlNameWolf}`}>{wolf.n}</span>
-                <small>늑대</small>
-              </div>
-            )}
-            <div className={styles.wlCrowd}>
-              {sheep.length === 0 ? (
-                <p className={styles.wlEmpty}>
-                  아직 참가한 플레이어가 없어요
-                  <br />
-                  <span>지금 들어와서 첫 번째 플레이어가 되어주세요</span>
-                </p>
-              ) : (
-                <ul className={styles.wlRow}>
-                  {sheep.map((p) => (
-                    <li key={p.id}>
-                      <Sprite look={p.look} scale={3} />
-                      <span className={styles.wlName}>{p.n}</span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-          </section>
-
           <aside className={styles.wlSide}>
             <div className={styles.wlCard}>
               <h2 className={styles.wlCardTitle}>하는 법</h2>
@@ -1011,6 +988,33 @@ function WatchLobby() {
               <b className="num">+{fmt(WIN_REWARD)}P</b>
             </div>
           </aside>
+          <section className={styles.wlStage}>
+            {wolf && (
+              <div className={styles.wlWolf}>
+                <Sprite look={wolf.look} scale={4.5} />
+                <span className={`${styles.wlName} ${styles.wlNameWolf}`}>{wolf.n}</span>
+                <small>늑대</small>
+              </div>
+            )}
+            <div className={styles.wlCrowd}>
+              {sheep.length === 0 ? (
+                <p className={styles.wlEmpty}>
+                  아직 참가한 플레이어가 없어요
+                  <br />
+                  <span>지금 들어와서 첫 번째 플레이어가 되어주세요</span>
+                </p>
+              ) : (
+                <ul className={styles.wlRow}>
+                  {sheep.map((p) => (
+                    <li key={p.id}>
+                      <Sprite look={p.look} scale={sheep.length > 8 ? 2.2 : 3} />
+                      <span className={styles.wlName}>{p.n}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </section>
         </div>
       )}
 

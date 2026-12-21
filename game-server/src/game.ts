@@ -16,6 +16,8 @@ export type MapData = {
 
 export type Look = { body: number; eyes: number; outfit: number; hair: number; acc: number }; // acc -1 = 없음
 export type Phase = "lobby" | "release" | "play" | "end";
+// 늑대 연습 때 세워 두는 가만히 있는 양(접속 없음)
+export const DUMMY_ID = "__dummy";
 
 export type Player = {
   idx: number; // 상태 전송용 짧은 번호
@@ -264,10 +266,21 @@ export class Game {
   }
 
   // practice: 늑대 없이 참가자 전원이 네루로 — 혼자서 임무·사물함·스킬 체크를 시험해 볼 때(시간이 다 가면 끝)
-  start(practice = false): string | null {
+  // wolfPractice: 주인이 늑대, 제자리에 가만히 서 있는 연습용 양 하나를 세워 둠 — 잡기·사물함 열기 시험용(보상 없음)
+  start(practice = false, wolfPractice = false): string | null {
     if (this.phase !== "lobby") return "already";
+    if (wolfPractice) {
+      practice = true;
+      const o = this.players.get(this.ownerId);
+      if (!o?.connected) return "not_enough";
+      o.joined = true;
+      this.wolfId = this.ownerId;
+      const d = this.join(DUMMY_ID, "연습용 양");
+      d.look = { body: 2, eyes: 1, outfit: 12, hair: 30, acc: -1 };
+      d.joined = true;
+    }
     const joined = [...this.players.values()].filter((p) => p.joined && p.connected);
-    if (practice) {
+    if (practice && !wolfPractice) {
       if (joined.length < 1) return "not_enough";
     } else {
       if (!this.wolfId || !joined.some((p) => p.id === this.wolfId)) return "no_wolf";
@@ -284,7 +297,7 @@ export class Game {
       p.doneTasks = new Set();
       p.partial = new Map();
       if (!p.joined) continue;
-      if (!practice && p.id === this.wolfId) {
+      if ((!practice || wolfPractice) && p.id === this.wolfId) {
         p.role = "wolf";
         [p.x, p.y] = [this.map.wolfSpawn[0] + 0.5, this.map.wolfSpawn[1] + 0.5];
       } else {
@@ -311,6 +324,7 @@ export class Game {
   abort() {
     if (this.phase === "lobby") return;
     this.phase = "lobby";
+    this.players.delete(DUMMY_ID);
     for (const [id, p] of this.players) {
       p.role = null;
       if (!p.connected) this.players.delete(id);

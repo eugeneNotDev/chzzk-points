@@ -1,4 +1,4 @@
-import { Game, type MapData } from "../src/game";
+import { DUMMY_ID, Game, type MapData } from "../src/game";
 import { RULES } from "../src/rules";
 import map from "./test-map.json";
 const assert = (c: unknown, msg: string) => { if (!c) { console.error("FAIL:", msg); process.exit(1); } else console.log("ok -", msg); };
@@ -102,5 +102,20 @@ run(g2, RULES.releaseSec + 5); assert(g2.phase === "play", "늑대 없어도 판
   g6.join("OWNER", "유진"); g6.setJoined("OWNER", true); g6.start(true); run(g6, RULES.releaseSec + 0.2);
   g6.timeLeft = 0.05; run(g6, 0.2);
   assert(g6.result?.winner === "sheep" && g6.result.practice && g6.result.players.every((p) => p.reward === 0), "연습 판은 보상 없음");
+}
+// 늑대 연습: 주인이 늑대, 가만히 선 연습용 양을 잡으면 늑대 승리, 보상 없음, 끝나면 연습용 양은 사라짐
+{
+  const g7 = new Game(map as MapData, "OWNER");
+  g7.join("OWNER", "유진");
+  assert(g7.start(false, true) === null, "늑대 연습은 혼자서 시작");
+  const o = g7.players.get("OWNER")!, d = g7.players.get(DUMMY_ID)!;
+  assert(o.role === "wolf" && d.role === "sheep", "늑대 연습: 주인은 늑대, 연습용 양 하나");
+  run(g7, RULES.releaseSec + 0.2);
+  const dx = d.x, dy = d.y; run(g7, 3);
+  assert(d.x === dx && d.y === dy, "연습용 양은 가만히 서 있음");
+  o.x = d.x + 0.4; o.y = d.y; o.catchReadyAt = 0; run(g7, 0.2);
+  assert(g7.result?.winner === "wolf" && g7.result.practice && g7.result.players.every((p) => p.reward === 0), "연습용 양 잡으면 늑대 승리, 보상 없음");
+  run(g7, RULES.endShowSec + 0.5);
+  assert(g7.phase === "lobby" && !g7.players.has(DUMMY_ID), "끝나면 연습용 양은 사라짐");
 }
 console.log("모든 판정 테스트 통과");
