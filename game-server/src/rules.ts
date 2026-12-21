@@ -11,10 +11,11 @@ export const RULES = {
   wolfSpeed: 3.5,
   wolfRageSpeed: 4.0, // 마지막 1분 늑대 속도
   rageSec: 60, // 남은 시간이 이 아래면 늑대 위치 공개 + 빨라짐
+  practiceDummies: 3, // 늑대 연습 판에 세워 두는 연습용 양 수
   sprintMul: 1.6, // 질주(네루만) 속도 배수
   sprintSec: 2, // 질주 시간
   sprintCooldown: 20, // 질주를 다시 쓰기까지(초, 쓴 순간부터)
-  boardDist: 1.6, // 문 가운데에서 이 거리 안이면 닫기·열기·부수기 가능(칸)
+  boardDist: 1.15, // 문 가운데에서 이 거리 안이면 닫기·열기·부수기 가능(칸) — 문 바로 앞에서만
   boardBreakSec: 2.5, // 늑대가 닫힌 문을 부수는 시간(그동안 못 움직임). 부서진 문은 계속 열려 있음
   boardStunSec: 2, // 문을 닫을 때 늑대가 문 자리에 있으면 부딪혀서 못 움직이는 시간
   boardStunImmuneSec: 10, // 늑대가 문에 한 번 부딪힌 뒤 이 시간 동안은 다시 부딪혀도 안 멈춤(여닫기 반복으로 묶어 두기 방지)
@@ -34,7 +35,8 @@ export const RULES = {
   charmStunSec: 1.5, // 부적: 잡힐 때 대신 깨지고 늑대가 이 시간 동안 튕겨서 못 움직임
   ghostSpeed: 3.6,
   radius: 0.3, // 캐릭터 충돌 반지름(칸)
-  catchDist: 0.75, // 늑대가 이 거리 안이면 잡음
+  catchDist: 1.0, // 늑대가 E를 눌렀을 때 이 거리 안의 네루를 잡음
+  swingCooldownSec: 0.7, // 헛손질하면 다시 휘두르기까지
   catchCooldownSec: 1.2,
   taskDist: 1.0, // 임무 지점에서 이 거리 안이어야 임무 가능
   taskSec: 14, // 임무 하나에 걸리는 시간(한 번 시작하면 저절로 진행, 그동안 스킬 체크가 계속 뜸)

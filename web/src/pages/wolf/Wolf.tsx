@@ -653,7 +653,7 @@ function GameView({ assets }: { assets: Assets }) {
   };
 
   return (
-    <div className={styles.game}>
+    <div className={`${styles.game} ${st.watch ? styles.watchUi : ""}`}>
       <GameCanvas assets={assets} onEvent={onEvent} />
       <Hud role={(st.watch ? st.players.find((p) => p.id === st.followId)?.r : me?.r) ?? null} total={assets.info.tasks.length} cutFlash={cutFlash} />
       {banner && (
@@ -1004,12 +1004,12 @@ function WatchLobby() {
                 <li>
                   <kbd>{keyLabel(DEFAULT_SETTINGS.keys.item)}</kbd>
                   <p>
-                    아이템 — 임무를 끝내면 가끔 받아요 · 소화기, 바나나 껍질, 알람시계, 부적 등
+                    아이템 — 임무를 끝내면 가끔 받아요 (🧯🍌⏰🧿 등)
                   </p>
                 </li>
                 <li>
                   <span className={styles.wlKey}>잡히면</span>
-                  <p>유령이 되어 남은 플레이어의 임무를 도울 수 있어요</p>
+                  <p>유령이 되어 남은 플레이어의 임무를 도와요</p>
                 </li>
               </ol>
             </div>

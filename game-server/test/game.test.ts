@@ -1,4 +1,4 @@
-import { DUMMY_ID, Game, slide, type MapData } from "../src/game";
+import { DUMMY_ID, DUMMY_IDS, Game, slide, type MapData } from "../src/game";
 import { RULES } from "../src/rules";
 import map from "./test-map.json";
 import school from "../src/maps/school.json";
@@ -38,12 +38,16 @@ assert(b.acting, "스킬 실패해도 임무는 계속");
 assert(b.taskProg < before && g.t < b.pingUntil, "스킬 실패 패널티");
 g.act("b", false); run(g, 0.2);
 // 사물함 숨기 → 늑대가 근처 와도 안 잡힘, 늑대가 열면 잡힘
+a.item = null; b.item = null; // 임무 보상 아이템(부적 등)이 판정에 끼지 않게
 a.x = 8.5; a.y = 2.4; g.locker("a"); assert(a.locker === 0, "사물함 숨기");
 w.x = 8.5; w.y = 2.3; run(g, 2); assert(!a.ghost, "숨어 있으면 안 잡힘");
 w.catchReadyAt = 0; g.locker("OWNER"); assert(a.ghost, "늑대가 사물함 열면 잡힘");
 // 잡기 → 유령, 전부 잡히면 늑대 승
-b.x = w.x + 0.5; b.y = w.y; w.catchReadyAt = 0; run(g, 0.2);
-assert(b.ghost, "가까우면 잡힘");
+b.x = w.x + 0.5; b.y = w.y; w.catchReadyAt = 0; run(g, 0.5);
+assert(!b.ghost, "가까이 있어도 늑대가 E를 안 누르면 안 잡힘");
+g.act("OWNER", true);
+assert(b.ghost, "E를 누르면 잡힘");
+run(g, 0.1);
 assert(g.phase === "end" && g.result?.winner === "wolf", "전부 잡히면 늑대 승리");
 run(g, RULES.endShowSec + 0.5); assert(g.phase === "lobby", "결과 뒤 대기실로");
 // 시간 다 되면 네루 승
@@ -110,14 +114,21 @@ run(g2, RULES.releaseSec + 5); assert(g2.phase === "play", "늑대 없어도 판
   g7.join("OWNER", "유진");
   assert(g7.start(false, true) === null, "늑대 연습은 혼자서 시작");
   const o = g7.players.get("OWNER")!, d = g7.players.get(DUMMY_ID)!;
-  assert(o.role === "wolf" && d.role === "sheep", "늑대 연습: 주인은 늑대, 연습용 양 하나");
+  const dummies = DUMMY_IDS.map((id) => g7.players.get(id)!);
+  assert(o.role === "wolf" && dummies.every((x) => x?.role === "sheep") && dummies.length === RULES.practiceDummies, "늑대 연습: 주인은 늑대, 연습용 양 여럿");
   run(g7, RULES.releaseSec + 0.2);
   const dx = d.x, dy = d.y; run(g7, 3);
   assert(d.x === dx && d.y === dy, "연습용 양은 가만히 서 있음");
-  o.x = d.x + 0.4; o.y = d.y; o.catchReadyAt = 0; run(g7, 0.2);
+  // 헛손질하면 잠깐 못 휘두름
+  o.x = d.x + 3; o.y = d.y; o.catchReadyAt = 0; g7.act("OWNER", true);
+  assert(o.catchReadyAt > g7.t && !d.ghost, "헛손질은 쿨타임");
+  for (const x of dummies) {
+    o.x = x.x + 0.4; o.y = x.y; o.catchReadyAt = 0; g7.act("OWNER", true); run(g7, 0.1);
+    assert(x.ghost, "연습용 양 잡힘");
+  }
   assert(g7.result?.winner === "wolf" && g7.result.practice && g7.result.players.every((p) => p.reward === 0), "연습용 양 잡으면 늑대 승리, 보상 없음");
   run(g7, RULES.endShowSec + 0.5);
-  assert(g7.phase === "lobby" && !g7.players.has(DUMMY_ID), "끝나면 연습용 양은 사라짐");
+  assert(g7.phase === "lobby" && DUMMY_IDS.every((id) => !g7.players.has(id)), "끝나면 연습용 양은 사라짐");
 }
 // 한 칸짜리 틈: 가운데 줄(y=5)만 뚫린 세로 벽(x=5)을 0.3칸 어긋난 채로 오른쪽으로 밀면 틈으로 들어감
 {
@@ -152,7 +163,7 @@ run(g2, RULES.releaseSec + 5); assert(g2.phase === "play", "늑대 없어도 판
   const k = 0; // 첫 문(교실 A 출입구, 13줄 x 6~7)
   const c = g9.boardCenter(k);
   const [tx, ty] = school.boards[k].tiles[0];
-  sh.x = c.x; sh.y = c.y + 1.2; w.x = 30; w.y = 16;
+  sh.x = c.x; sh.y = c.y + 0.9; w.x = 30; w.y = 16;
   g9.act("s", true);
   assert(g9.boards[k] === 1, "네루가 문을 닫음");
   assert(g9.solidFor(w, tx, ty) && g9.solidFor(sh, tx, ty), "닫힌 문은 늑대도 네루도 막음");
@@ -172,7 +183,7 @@ run(g2, RULES.releaseSec + 5); assert(g2.phase === "play", "늑대 없어도 판
   assert(!sh.ghost || !close, "닫힌 문 너머로는 못 잡음");
   // 늑대가 부숨
   sh.x = 4; sh.y = 16; // 늑대 근처에서 떨어뜨려 둠
-  w.x = c.x; w.y = c.y - 1.2;
+  w.x = c.x; w.y = c.y - 0.9;
   g9.act("OWNER", true);
   assert(w.breakBoard === k, "늑대가 문 부수기 시작");
   const wy = w.y;
@@ -180,13 +191,13 @@ run(g2, RULES.releaseSec + 5); assert(g2.phase === "play", "늑대 없어도 판
   assert(w.y === wy, "부수는 동안 못 움직임");
   run(g9, RULES.boardBreakSec);
   assert(g9.boards[k] === 2 && !g9.solidFor(w, tx, ty) && w.breakBoard === -1, "부서진 문은 다 지나감");
-  sh.x = c.x; sh.y = c.y + 1.2;
+  sh.x = c.x; sh.y = c.y + 0.9;
   g9.act("s", true);
   assert(g9.boards[k] === 2, "부서진 문은 못 닫음");
   // 부수기 시작한 문은 네루가 못 엶
   const k3 = 2;
   const c3 = g9.boardCenter(k3);
-  sh.x = c3.x; sh.y = c3.y + 1.2; w.dy = 0; w.x = c3.x; w.y = c3.y - 1.2;
+  sh.x = c3.x; sh.y = c3.y + 0.9; w.dy = 0; w.x = c3.x; w.y = c3.y - 0.9;
   g9.act("s", true);
   g9.act("OWNER", true);
   assert(w.breakBoard === k3, "부수기 시작");
@@ -198,7 +209,7 @@ run(g2, RULES.releaseSec + 5); assert(g2.phase === "play", "늑대 없어도 판
   // 끼임
   const k2 = 1;
   const c2 = g9.boardCenter(k2);
-  w.x = c2.x; w.y = c2.y; sh.x = c2.x; sh.y = c2.y + 1.2;
+  w.x = c2.x; w.y = c2.y; sh.x = c2.x; sh.y = c2.y + 0.9;
   g9.act("s", true);
   assert(g9.boards[k2] === 1 && w.stunUntil > g9.t && !g9.solidFor(w, Math.floor(w.x), Math.floor(w.y)), "닫히는 문에 끼면 못 움직이고 문 밖으로 밀려남");
   // 한 번 부딪힌 뒤엔 한동안 다시 안 멈춤
@@ -206,7 +217,7 @@ run(g2, RULES.releaseSec + 5); assert(g2.phase === "play", "늑대 없어도 판
   run(g9, RULES.doorCooldown);
   g9.act("s", true); // 엶
   run(g9, RULES.doorCooldown + 0.05);
-  w.x = c2.x; w.y = c2.y; sh.x = c2.x; sh.y = c2.y + 1.2;
+  w.x = c2.x; w.y = c2.y; sh.x = c2.x; sh.y = c2.y + 0.9;
   g9.act("s", true); // 다시 닫음 — 늑대는 밀려나기만 하고 안 멈춤
   assert(g9.boards[k2] === 1 && w.stunUntil <= g9.t, "부딪힌 뒤 10초 동안은 다시 안 멈춤");
 }
@@ -270,9 +281,11 @@ run(g2, RULES.releaseSec + 5); assert(g2.phase === "play", "늑대 없어도 판
   g.useItem("s");
   assert(sh.item === "charm", "부적은 눌러도 안 없어짐");
   sh.x = 20; sh.y = 16; w.x = 20.3; w.y = 16; w.catchReadyAt = 0; w.stunUntil = 0;
-  run(g, 0.1);
+  g.act("OWNER", true); run(g, 0.1);
   assert(!sh.ghost && sh.item === null && w.stunUntil > g.t, "부적이 대신 깨지고 늑대가 튕김");
   run(g, RULES.charmStunSec + RULES.catchCooldownSec + 0.2);
+  sh.x = w.x + 0.4; sh.y = w.y;
+  g.act("OWNER", true);
   assert(sh.ghost, "부적이 없으면 잡힘");
   // 유령은 아이템을 못 씀
   g.giveItem(sh, "drink");

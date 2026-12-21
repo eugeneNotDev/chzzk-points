@@ -917,6 +917,8 @@
   position: absolute;
   top: 64px;
   right: 14px;
+  transform: scale(var(--ui, 1));
+  transform-origin: top right;
   display: flex;
   flex-direction: column;
   align-items: flex-end;
@@ -942,6 +944,10 @@
     transform: translateX(10px);
   }
 }
+/* 방송 관전 화면(OBS) — 1920×1080에서도 잘 보이게 화면 위 표시를 크게 */
+.watchUi {
+  --ui: 1.7;
+}
 .abort {
   position: absolute;
   right: 14px;
@@ -964,7 +970,8 @@
     0 10px 30px -12px rgba(0, 0, 0, 0.8),
     inset 0 1px 0 rgba(255, 255, 255, 0.07);
   backdrop-filter: blur(8px);
-  transform: translateX(-50%);
+  transform: translateX(-50%) scale(var(--ui, 1));
+  transform-origin: top center;
   pointer-events: none;
   transition:
     border-color var(--dur),
@@ -1056,6 +1063,8 @@
   position: absolute;
   top: 14px;
   left: 14px;
+  transform: scale(var(--ui, 1));
+  transform-origin: top left;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -1252,7 +1261,8 @@
 /* ── 큰 알림(위 가운데) ── */
 .banner2 {
   position: absolute;
-  top: 100px;
+  top: calc(100px * var(--ui, 1));
+  transform-origin: top center;
   left: 50%;
   display: flex;
   align-items: center;
@@ -1265,7 +1275,7 @@
   background: linear-gradient(180deg, rgba(26, 24, 34, 0.92), rgba(12, 12, 20, 0.94));
   box-shadow: 0 16px 40px -14px rgba(0, 0, 0, 0.8);
   backdrop-filter: blur(8px);
-  transform: translateX(-50%);
+  transform: translateX(-50%) scale(var(--ui, 1));
   pointer-events: none;
   animation: bannerIn 0.34s var(--ease-spring), bannerOut 0.4s ease-in 2.2s forwards;
 }
@@ -1344,13 +1354,13 @@
 @keyframes bannerIn {
   from {
     opacity: 0;
-    transform: translate(-50%, -14px) scale(0.92);
+    transform: translate(-50%, -14px) scale(calc(0.92 * var(--ui, 1)));
   }
 }
 @keyframes bannerOut {
   to {
     opacity: 0;
-    transform: translate(-50%, -8px);
+    transform: translate(-50%, -8px) scale(var(--ui, 1));
   }
 }
 @keyframes shine {
@@ -1878,18 +1888,18 @@
 .wlSide {
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 16px;
   justify-content: flex-end;
 }
 .wlCard {
-  padding: 28px 32px;
+  padding: 22px 28px;
   border: 1px solid rgba(255, 255, 255, 0.12);
   border-radius: 24px;
   background: rgba(10, 12, 22, 0.78);
   backdrop-filter: blur(8px);
 }
 .wlCardTitle {
-  margin: 0 0 18px;
+  margin: 0 0 12px;
   font-size: 22px;
   font-weight: 800;
   color: rgba(241, 244, 246, 0.6);
@@ -1897,21 +1907,21 @@
 .wlSteps {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 10px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 .wlSteps li {
   display: grid;
-  grid-template-columns: 84px minmax(0, 1fr);
+  grid-template-columns: 76px minmax(0, 1fr);
   align-items: center;
-  gap: 18px;
+  gap: 16px;
 }
 .wlSteps p {
   margin: 0;
-  font-size: 22px;
-  line-height: 1.45;
+  font-size: 20px;
+  line-height: 1.4;
   color: rgba(241, 244, 246, 0.88);
   word-break: keep-all;
 }
@@ -1921,12 +1931,12 @@
 .wlSteps kbd,
 .wlKey {
   justify-self: start;
-  min-width: 48px;
-  padding: 6px 12px;
+  min-width: 44px;
+  padding: 5px 10px;
   border-radius: 10px;
   text-align: center;
   font-family: var(--font-sans);
-  font-size: 18px;
+  font-size: 16px;
   font-weight: 800;
   white-space: nowrap;
 }
@@ -2200,12 +2210,18 @@
   pointer-events: none;
 }
 .sprint kbd {
-  padding: 2px 7px;
+  display: inline-grid;
+  place-items: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 7px;
   border-radius: 6px;
-  border: 1px solid rgba(255, 255, 255, 0.22);
+  border: 1px solid rgba(255, 255, 255, 0.24);
   border-bottom-width: 2px;
+  background: rgba(255, 255, 255, 0.06);
   font-family: var(--font-sans);
   font-size: 11px;
+  line-height: 1;
   color: #fff;
 }
 .sprintReady {
@@ -2249,22 +2265,30 @@
 .itemText {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 3px;
   min-width: 0;
 }
 .itemText strong {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   font-size: 13px;
+  line-height: 22px;
 }
 .itemText strong kbd {
-  padding: 1px 6px;
+  display: inline-grid;
+  place-items: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
   border-radius: 6px;
-  border: 1px solid rgba(255, 255, 255, 0.22);
+  border: 1px solid rgba(255, 255, 255, 0.24);
   border-bottom-width: 2px;
+  background: rgba(255, 255, 255, 0.06);
   font-family: var(--font-sans);
   font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
 }
 .itemText small {
   font-size: 11px;

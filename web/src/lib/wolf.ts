@@ -59,7 +59,7 @@ export type GameEvent =
   | { e: "hide"; i: number; l: number } | { e: "out"; i: number; l: number; forced: boolean } | { e: "reveal" }
   | { e: "sprint"; i: number } | { e: "board"; k: number; s: 0 | 1 | 2 } | { e: "breaking"; i: number; k: number } | { e: "stun"; i: number }
   | { e: "got"; i: number; k: ItemKind } | { e: "item"; i: number; k: ItemKind; d: number } | { e: "exthit"; i: number }
-  | { e: "slip"; i: number; x: number; y: number } | { e: "alarm"; x: number; y: number } | { e: "charm"; i: number; w: number };
+  | { e: "slip"; i: number; x: number; y: number } | { e: "swing"; i: number; d: number; hit: boolean } | { e: "alarm"; x: number; y: number } | { e: "charm"; i: number; w: number };
 
 export type MapInfo = {
   id: string; name: string; w: number; h: number; solid: string[];

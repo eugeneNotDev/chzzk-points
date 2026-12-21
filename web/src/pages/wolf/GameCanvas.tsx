@@ -323,6 +323,8 @@ export function GameCanvas({ assets, onEvent }: Props) {
       pg.fillStyle = grd;
       pg.fillRect(0, 0, 64, 64);
     }
+    // 늑대가 휘두른 발톱 자국(0.25초)
+    const swings: { x: number; y: number; ang: number; at: number; hit: boolean }[] = [];
     // 부적이 깨질 때 번쩍이는 빛
     const flashes: { x: number; y: number; at: number; color: string }[] = [];
     let sprintKey = "";
@@ -369,6 +371,19 @@ export function GameCanvas({ assets, onEvent }: Props) {
         const volAt = (x: number, y: number, base = 1) =>
           myRow ? base * Math.max(0.2, 1 - Math.hypot(x - myRow[1] / 100, y - myRow[2] / 100) / 22) : base * 0.6;
         if (e.e === "got" && e.i === st.you) playSfx("item-get", 0.9);
+        else if (e.e === "swing") {
+          const r = rowOf(e.i);
+          if (r) {
+            swings.push({ x: r[1] / 100, y: r[2] / 100, ang: [0, -Math.PI / 2, Math.PI, Math.PI / 2][e.d] ?? 0, at: now, hit: e.hit });
+            if (!e.hit) playSfx("swing", volAt(r[1] / 100, r[2] / 100, 0.8));
+          }
+        } else if (e.e === "catch") {
+          // 잡힌 자리에서 붉게 번쩍 — 잡힌 사람과 늑대 화면은 흔들림
+          const r = rowOf(e.i);
+          if (r) flashes.push({ x: r[1] / 100, y: r[2] / 100 - 0.5, at: now, color: "255,70,85" });
+          const wr = lastRows?.find((x) => x[4] & F.wolf);
+          if (e.i === st.you || (wr && wr[0] === st.you)) shakeUntil = now + 420;
+        }
         else if (e.e === "item") {
           const r = rowOf(e.i);
           if (r) {
@@ -560,6 +575,8 @@ export function GameCanvas({ assets, onEvent }: Props) {
       const iAmWolf = !!me && (me.flags & F.wolf) !== 0;
       const iAmGhost = !!me && (me.flags & F.ghost) !== 0;
       const byIdx = new Map(st.players.map((p) => [p.i, p]));
+      // 방송 관전 화면(OBS 1920×1080)에선 이름표·표시를 크게
+      const udpr = dpr * (st.watch ? 1.7 : 1);
       const done = new Set(st.done);
 
       // 카메라 — 내 캐릭터 중심. 관전이면 맵 전체가 보이게
@@ -867,6 +884,34 @@ export function GameCanvas({ assets, onEvent }: Props) {
         }
         g.restore();
       }
+      // 늑대 발톱 자국 — 바라보는 쪽으로 세 줄 호가 빠르게 그어졌다 사라짐(잡으면 붉게)
+      for (let i = swings.length - 1; i >= 0; i--) {
+        const sw = swings[i];
+        const k = (now - sw.at) / 260;
+        if (k >= 1) {
+          swings.splice(i, 1);
+          continue;
+        }
+        const cx0 = sw.x * TILE + Math.cos(sw.ang) * TILE * 0.55;
+        const cy0 = (sw.y - 0.5) * TILE + Math.sin(sw.ang) * TILE * 0.55;
+        const draw = Math.min(1, k / 0.35); // 앞 35% 동안 그어짐
+        g.save();
+        g.lineCap = "round";
+        g.globalAlpha = 1 - Math.max(0, (k - 0.35) / 0.65);
+        for (let j = -1; j <= 1; j++) {
+          const off = j * 7;
+          const nx = -Math.sin(sw.ang) * off, ny = Math.cos(sw.ang) * off;
+          const a0 = sw.ang - 1.0, a1 = sw.ang - 1.0 + 2.0 * draw;
+          g.strokeStyle = sw.hit ? "rgba(255,90,100,0.95)" : "rgba(255,255,255,0.9)";
+          g.shadowColor = sw.hit ? "rgba(255,40,60,0.9)" : "rgba(200,220,255,0.7)";
+          g.shadowBlur = 8;
+          g.lineWidth = 3 - Math.abs(j) * 0.8;
+          g.beginPath();
+          g.arc(cx0 + nx - Math.cos(sw.ang) * 10, cy0 + ny - Math.sin(sw.ang) * 10, 16, a0, a1);
+          g.stroke();
+        }
+        g.restore();
+      }
       // 부적이 깨지는 빛 — 하늘색으로 번쩍 퍼짐
       for (let i = flashes.length - 1; i >= 0; i--) {
         const fl = flashes[i];
@@ -939,12 +984,12 @@ export function GameCanvas({ assets, onEvent }: Props) {
           for (let j = 0; j < 2; j++) {
             const k = (t * 1.3 + j * 0.5) % 1;
             g.strokeStyle = `rgba(255,214,90,${0.9 * (1 - k)})`;
-            g.lineWidth = 2.5 * dpr;
+            g.lineWidth = 2.5 * udpr;
             g.beginPath();
-            g.arc(sx, sy, (8 + 30 * k) * dpr, 0, Math.PI * 2);
+            g.arc(sx, sy, (8 + 30 * k) * udpr, 0, Math.PI * 2);
             g.stroke();
           }
-          drawEmoji(g, "⏰", sx, sy, 16 * dpr);
+          drawEmoji(g, "⏰", sx, sy, 16 * udpr);
         }
       }
 
@@ -964,7 +1009,7 @@ export function GameCanvas({ assets, onEvent }: Props) {
       }
 
       // 이름표 — 보이는 범위 안의 사람만(관전은 전부)
-      g.font = `600 ${Math.round(11 * dpr)}px Pretendard Variable, Pretendard, sans-serif`;
+      g.font = `600 ${Math.round(11 * udpr)}px Pretendard Variable, Pretendard, sans-serif`;
       g.textAlign = "center";
       g.textBaseline = "middle";
       for (const p of list) {
@@ -976,19 +1021,19 @@ export function GameCanvas({ assets, onEvent }: Props) {
         if (!rp) continue;
         const [sx, sy] = toScreen(p.x, p.y - 1.95);
         const wolf = (p.flags & F.wolf) !== 0;
-        nameTag(g, rp.n, sx, sy, dpr, wolf ? "wolf" : ghost ? "ghost" : p.idx === st.you ? "me" : "sheep");
+        nameTag(g, rp.n, sx, sy, udpr, wolf ? "wolf" : ghost ? "ghost" : p.idx === st.you ? "me" : "sheep");
         // 방송 관전 화면: 들고 있는 아이템을 이름표 위에 작게
-        if (watch && !ghost) {
+        if (st.watch && !ghost) {
           const code = snap.p.find((r) => r[0] === p.idx)?.[6] ?? 0;
-          if (code > 0) drawEmoji(g, ITEM_INFO[ITEMS[code - 1]].icon, sx, sy - 17 * dpr, 14 * dpr);
+          if (code > 0) drawEmoji(g, ITEM_INFO[ITEMS[code - 1]].icon, sx, sy - 17 * udpr, 14 * udpr);
         }
         // 남이 임무 중이면 이름표 아래 얇은 진행선
         if (p.flags & F.task && p.idx !== st.you) {
-          const w = 30 * dpr;
+          const w = 30 * udpr;
           g.fillStyle = "rgba(10,12,20,0.7)";
-          g.fillRect(sx - w / 2, sy + 11 * dpr, w, 3 * dpr);
+          g.fillRect(sx - w / 2, sy + 11 * udpr, w, 3 * udpr);
           g.fillStyle = "#ffd27a";
-          g.fillRect(sx - w / 2, sy + 11 * dpr, w * (p.prog / 100), 3 * dpr);
+          g.fillRect(sx - w / 2, sy + 11 * udpr, w * (p.prog / 100), 3 * udpr);
         }
       }
 

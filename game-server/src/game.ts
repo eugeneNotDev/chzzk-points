@@ -54,6 +54,13 @@ export function slide(p: { x: number; y: number }, mx: number, my: number, r: nu
 
 // 늑대 연습 때 세워 두는 가만히 있는 양(접속 없음)
 export const DUMMY_ID = "__dummy";
+// 늑대 연습 판의 연습용 양들(첫째는 DUMMY_ID)
+export const DUMMY_IDS = Array.from({ length: RULES.practiceDummies }, (_, i) => (i === 0 ? DUMMY_ID : `${DUMMY_ID}${i + 1}`));
+const DUMMY_LOOKS = [
+  { body: 2, eyes: 1, outfit: 12, hair: 30, acc: -1 },
+  { body: 4, eyes: 3, outfit: 40, hair: 77, acc: -1 },
+  { body: 1, eyes: 5, outfit: 95, hair: 140, acc: -1 },
+];
 
 export type Player = {
   idx: number; // 상태 전송용 짧은 번호
@@ -305,6 +312,13 @@ export class Game {
     const p = this.players.get(id);
     if (!p) return;
     if (!on) return this.stopTask(p);
+    // 늑대: E = 휘두르기. 닿는 거리에 네루가 있으면 잡고, 없으면 닫힌 문 부수기, 그것도 아니면 헛손질
+    if (p.role === "wolf") {
+      if (this.wolfStrike(p)) return;
+      if (this.boardAct(p)) return;
+      this.wolfSwing(p, false);
+      return;
+    }
     if (p.taskIdx < 0 && this.boardAct(p)) return;
     if (p.role !== "sheep" || this.phase !== "play" || p.locker >= 0 || p.taskIdx >= 0) return;
     const best = this.nearTask(p);
@@ -312,6 +326,41 @@ export class Game {
     p.acting = true;
     p.taskIdx = best;
     p.taskProg = p.partial.get(best) ?? 0;
+  }
+
+  private wolfReady(p: Player) {
+    return this.phase === "play" && this.t >= p.catchReadyAt && this.t >= p.stunUntil && p.breakBoard < 0;
+  }
+
+  // 닿는 거리(문 너머 제외)에서 가장 가까운 네루를 잡음
+  private wolfStrike(w: Player) {
+    if (!this.wolfReady(w)) return false;
+    let best: Player | null = null;
+    let bd: number = RULES.catchDist;
+    for (const s of this.players.values()) {
+      if (s.role !== "sheep" || s.ghost || s.locker >= 0) continue;
+      const d = Math.hypot(s.x - w.x, s.y - w.y);
+      if (d <= bd && !this.doorBetween(w.x, w.y, s.x, s.y)) {
+        bd = d;
+        best = s;
+      }
+    }
+    if (!best) return false;
+    // 잡는 쪽을 바라봄
+    const dx = best.x - w.x, dy = best.y - w.y;
+    w.dir = Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? 0 : 2) : dy < 0 ? 1 : 3;
+    this.wolfSwing(w, true);
+    this.catchSheep(w, best);
+    return true;
+  }
+
+  // 휘두르는 모습(화면에 발톱 자국) — 헛손질이면 잠깐 다시 못 휘두름
+  private wolfSwing(w: Player, hit: boolean) {
+    if (!hit) {
+      if (!this.wolfReady(w)) return;
+      w.catchReadyAt = this.t + RULES.swingCooldownSec;
+    }
+    this.events.push({ e: "swing", i: w.idx, d: w.dir, hit });
   }
 
   // 하던 임무를 멈춤 — 진행도는 기억해 둠
@@ -434,9 +483,11 @@ export class Game {
       if (!o?.connected) return "not_enough";
       o.joined = true;
       this.wolfId = this.ownerId;
-      const d = this.join(DUMMY_ID, "연습용 양");
-      d.look = { body: 2, eyes: 1, outfit: 12, hair: 30, acc: -1 };
-      d.joined = true;
+      DUMMY_IDS.forEach((did, i) => {
+        const d = this.join(did, `연습용 양 ${i + 1}`);
+        d.look = DUMMY_LOOKS[i % DUMMY_LOOKS.length];
+        d.joined = true;
+      });
     }
     const joined = [...this.players.values()].filter((p) => p.joined && p.connected);
     if (practice && !wolfPractice) {
@@ -490,7 +541,7 @@ export class Game {
   abort() {
     if (this.phase === "lobby") return;
     this.phase = "lobby";
-    this.players.delete(DUMMY_ID);
+    for (const did of DUMMY_IDS) this.players.delete(did);
     for (const [id, p] of this.players) {
       p.role = null;
       if (!p.connected) this.players.delete(id);
@@ -584,17 +635,7 @@ export class Game {
         if (this.t >= a.ringAt && this.t - dt < a.ringAt) this.events.push({ e: "alarm", x: Math.round(a.x * 100), y: Math.round(a.y * 100) });
       }
       this.alarms = this.alarms.filter((a) => this.t < a.ringAt + RULES.alarmRingSec);
-      // 잡기 — 늑대 근처의 살아있는 네루(사물함 밖)
-      const wolf = [...this.players.values()].find((p) => p.role === "wolf");
-      if (wolf && this.t >= wolf.catchReadyAt && this.t >= wolf.stunUntil && wolf.breakBoard < 0) {
-        for (const s of this.players.values()) {
-          if (s.role !== "sheep" || s.ghost || s.locker >= 0) continue;
-          if (Math.hypot(s.x - wolf.x, s.y - wolf.y) <= RULES.catchDist && !this.doorBetween(wolf.x, wolf.y, s.x, s.y)) {
-            this.catchSheep(wolf, s);
-            break;
-          }
-        }
-      }
+      // 잡기는 늑대가 E를 눌러야 함(act → wolfStrike)
       const alive = [...this.players.values()].filter((p) => p.role === "sheep" && !p.ghost);
       if (alive.length === 0) this.finish("wolf");
       else if (this.timeLeft <= 0) this.finish("sheep");

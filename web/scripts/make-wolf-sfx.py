@@ -149,4 +149,10 @@ def ring(sec=3.8):
 save("alarm", ring())
 # 부적 깨짐 — 맑은 "챙" + 흩어지는 반짝임
 save("charm", mix((0, tone(1760, 1.0, bell, d=0.5)), (0, tone(2637, 0.8, bell, d=0.35) * 0.6), (0.05, noise(0.3) * env(int(SR * 0.3), 0.001, 0.08, 5) * 0.3), (0.12, tone(3520, 0.5, bell, d=0.2) * 0.4)))
+# 늑대 헛손질 — 짧고 날카로운 "휙"
+def swing(sec=0.22):
+    x = t(sec)
+    n = noise(sec) - noise(sec, lp=0.25) * 0.85
+    return n * np.sin(np.pi * np.clip(x / sec, 0, 1)) ** 2 * 0.9
+save("swing", swing())
 print("만듦:", sorted(os.listdir(OUT)))
