@@ -4,7 +4,7 @@
 // - 그 밖의 경로   → assets/ 폴더의 그림 파일(맵·캐릭터). 구매한 도트라 git에는 안 올리고 배포할 때만 같이 올림.
 // 방(판)은 하나뿐이라 Durable Object 하나("main")가 모든 연결과 판정을 맡음.
 import { DurableObject } from "cloudflare:workers";
-import { Game, type MapData } from "./game";
+import { Game, type MapData, type Result } from "./game";
 import { RULES } from "./rules";
 import { LOOK_LIMITS } from "./looks";
 import school from "./maps/school.json";
@@ -15,6 +15,8 @@ export interface Env {
   OWNER_ID: string; // 주인(유진 알파) channelId
   ALLOWED_ORIGINS: string; // 쉼표로 구분. 웹소켓을 열 수 있는 사이트 주소
   DEV_AUTH?: string; // "1"이면 로컬 테스트용 가짜 로그인 허용(배포에선 절대 켜지 말 것)
+  REWARD_URL: string; // 팬보드 wolf-reward 함수 주소 — 승리 보상 지급
+  REWARD_SECRET?: string; // wolf-reward 함수와 같은 비밀값(wrangler secret put REWARD_SECRET). 없으면 보상 안 보냄
 }
 
 export default {
@@ -89,6 +91,7 @@ export class Room extends DurableObject<Env> {
     const wasPhase = this.game.phase;
     this.game.tick(1 / RULES.tickHz);
     if (this.game.phase !== wasPhase) this.rosterDirty = true;
+    if (wasPhase !== "end" && this.game.phase === "end" && this.game.result) this.ctx.waitUntil(this.payRewards(this.game.result));
     if (this.rosterDirty) {
       this.rosterDirty = false;
       this.broadcast(this.game.roster());
@@ -96,6 +99,32 @@ export class Room extends DurableObject<Env> {
     if (this.game.phase !== "lobby") {
       this.broadcast(this.game.snapshot());
       if (this.tickCount % 5 === 0) this.sendPrivate();
+    }
+  }
+
+  // 네루 승리 보상 — 팬보드 wolf-reward 함수가 판 번호로 한 번만 지급함(두 번 보내도 중복 지급 없음)
+  async payRewards(result: Result) {
+    const rewards = result.players.filter((p) => p.reward > 0).map((p) => ({ id: p.id, amount: p.reward }));
+    if (!rewards.length) return;
+    if (!this.env.REWARD_SECRET) {
+      console.error("REWARD_SECRET이 없어 승리 보상을 보내지 않았어요");
+      return;
+    }
+    const body = JSON.stringify({ gameId: crypto.randomUUID(), rewards });
+    for (let i = 0; i < 3; i++) {
+      try {
+        const res = await fetch(this.env.REWARD_URL, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "x-wolf-secret": this.env.REWARD_SECRET },
+          body,
+        });
+        if (res.ok) return;
+        console.error(`승리 보상 실패 ${res.status}: ${await res.text()}`);
+        if (res.status < 500) return;
+      } catch (e) {
+        console.error("승리 보상 요청 오류", e);
+      }
+      await new Promise((r) => setTimeout(r, 1500 * (i + 1)));
     }
   }
 

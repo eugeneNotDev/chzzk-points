@@ -37,3 +37,6 @@ game-server/chars.zip
 # 내 PC에서만 쓰는 AI 도구 스킬(npx skills add로 설치) — 저장소에 안 올림
 .agents/
 skills-lock.json
+
+# 늑대와 양떼 승리 보상 비밀값(설정할 때 잠깐만 씀) — 저장소에 절대 안 올림
+game-server/reward-secret.txt

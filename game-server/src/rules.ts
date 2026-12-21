@@ -2,6 +2,8 @@
 export const RULES = {
   tickHz: 15, // 서버 판정·화면 갱신 횟수(초당)
   maxPlayers: 24, // 한 판 최대 인원(늑대 포함)
+  winReward: 500, // 네루(플레이어) 승리 시 끝까지 살아남은 사람 보상(P)
+  ghostReward: 250, // 네루 승리 시 잡혀서 유령이 된 사람 보상(P) — 절반
   releaseSec: 10, // 시작 후 네루가 먼저 흩어지는 시간(늑대는 못 움직임)
   gameSec: 300, // 기본 제한 시간(5분)
   endShowSec: 12, // 결과 화면 시간 → 끝나면 대기실로

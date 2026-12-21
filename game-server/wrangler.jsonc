@@ -12,6 +12,7 @@
   "assets": { "directory": "./assets" },
   "vars": {
     "ME_URL": "https://azowisiuyeohhfxxmewb.supabase.co/functions/v1/me",
+    "REWARD_URL": "https://azowisiuyeohhfxxmewb.supabase.co/functions/v1/wolf-reward",
     "OWNER_ID": "37a1acfaa35d56311bf428dc96142e9f",
     "ALLOWED_ORIGINS": "https://eugene4lpha.com"
   }

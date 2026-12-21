@@ -117,3 +117,6 @@ verify_jwt = false
 
 [functions.xmas-letters]
 verify_jwt = false
+
+[functions.wolf-reward]
+verify_jwt = false

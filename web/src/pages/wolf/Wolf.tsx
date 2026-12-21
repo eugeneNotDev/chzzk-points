@@ -555,6 +555,7 @@ function ResultBox() {
   const r = st.result!;
   const sheep = r.players.filter((p) => p.role === "sheep");
   const alive = sheep.filter((p) => p.survived).length;
+  const myReward = r.players.find((p) => p.id === st.myId)?.reward ?? 0;
   return (
     <section className={`${styles.result} ${r.winner === "wolf" ? styles.resultWolf : ""}`}>
       <div className={styles.resultHead}>
@@ -562,6 +563,8 @@ function ResultBox() {
         <span>
           살아남은 네루 <b className="num">{alive}</b> / {sheep.length}
         </span>
+        {myReward > 0 && <span className={styles.resultReward}>승리 보상 +{fmt(myReward)}P를 받았어요</span>}
+        {r.practice && <span>연습 판이라 보상은 없어요</span>}
       </div>
       <ul>
         {[...sheep]
@@ -571,6 +574,7 @@ function ResultBox() {
               <span>{p.name}</span>
               <small>
                 {p.survived ? "생존" : "잡힘"} · 임무 {p.tasks}
+                {p.reward ? ` · +${fmt(p.reward)}P` : ""}
               </small>
             </li>
           ))}
@@ -889,7 +893,7 @@ function Hud({ role, total, cutFlash }: { role: "sheep" | "wolf" | null; total: 
 
 // 방송용 대기·결과 화면(OBS, 1920×1080) — 맵을 흐리게 깐 무대에 참가자들이 줄지어 서 있음
 // 방송 대기 화면 문구 — 플레이어 승리 보상(지급은 아직 서버에 없음), 참가 경로(베타 동안은 베타 주소)
-const WIN_REWARD = 500;
+const WIN_REWARD = 500; // 게임 서버 RULES.winReward와 같게 (잡혀서 유령이 된 사람은 절반)
 const JOIN_PATH = import.meta.env.MODE === "live" ? "유진 팬보드 → 미니게임 → 늑대와 양떼 → 참가하기" : "eugene4lpha.com/beta → 늑대와 양떼 → 참가하기";
 
 function WatchLobby() {
@@ -932,6 +936,7 @@ function WatchLobby() {
                   <small>
                     {p.survived ? "생존" : "잡힘"} · 임무 {p.tasks}
                   </small>
+                  {!!p.reward && <b className={`${styles.wlGain} num`}>+{fmt(p.reward)}P</b>}
                 </li>
               ))}
           </ul>
@@ -999,7 +1004,10 @@ function WatchLobby() {
               </ol>
             </div>
             <div className={styles.wlReward}>
-              <span>플레이어 승리 보상</span>
+              <span>
+                플레이어 승리 보상
+                <small>잡혀서 유령이 되면 절반 (+{fmt(WIN_REWARD / 2)}P)</small>
+              </span>
               <b className="num">+{fmt(WIN_REWARD)}P</b>
             </div>
           </aside>

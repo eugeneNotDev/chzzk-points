@@ -2152,3 +2152,19 @@
   padding: 6px 14px;
   font-size: 18px;
 }
+.wlReward span small {
+  display: block;
+  margin-top: 4px;
+  font-size: 17px;
+  font-weight: 500;
+  color: rgba(255, 227, 163, 0.7);
+}
+.wlGain {
+  color: #ffd166;
+  font-size: 20px;
+  font-weight: 800;
+}
+.resultHead .resultReward {
+  color: var(--c-gold);
+  font-weight: 700;
+}

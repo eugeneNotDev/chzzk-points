@@ -52,7 +52,9 @@ export type Player = {
 
 export type Result = {
   winner: "sheep" | "wolf";
-  players: { id: string; name: string; role: "sheep" | "wolf"; survived: boolean; tasks: number }[];
+  practice: boolean;
+  // reward: 네루가 이겼을 때 받는 포인트(살아남음 500 · 유령 250). 연습 판·늑대 승리면 0.
+  players: { id: string; name: string; role: "sheep" | "wolf"; survived: boolean; tasks: number; reward: number }[];
 };
 
 export class Game {
@@ -66,6 +68,7 @@ export class Game {
   nextReveal = 0; // 마지막 1분 위치 공개 다음 시각
   wolfId: string | null = null; // 늑대로 정해진 사람(기본은 주인)
   result: Result | null = null;
+  practice = false;
   events: unknown[] = []; // 이번 틱에 일어난 일(잡힘, 임무 완료 등) — 상태와 같이 보내고 비움
   private nextIdx = 1;
 
@@ -292,6 +295,7 @@ export class Game {
         p.y = s[1] + 0.5 + (Math.random() - 0.5) * 0.4;
       }
     }
+    this.practice = practice;
     this.t = 0;
     this.timeLeft = RULES.gameSec;
     this.ghostCut = 0;
@@ -453,11 +457,20 @@ export class Game {
   private finish(winner: "sheep" | "wolf") {
     this.phase = "end";
     this.phaseUntil = this.t + RULES.endShowSec;
+    const paid = winner === "sheep" && !this.practice;
     this.result = {
       winner,
+      practice: this.practice,
       players: [...this.players.values()]
         .filter((p) => p.role)
-        .map((p) => ({ id: p.id, name: p.name, role: p.role!, survived: p.role === "wolf" || !p.ghost, tasks: p.taskCount })),
+        .map((p) => ({
+          id: p.id,
+          name: p.name,
+          role: p.role!,
+          survived: p.role === "wolf" || !p.ghost,
+          tasks: p.taskCount,
+          reward: paid && p.role === "sheep" ? (p.ghost ? RULES.ghostReward : RULES.winReward) : 0,
+        })),
     };
     this.events.push({ e: "end", winner });
   }

@@ -47,8 +47,12 @@ assert(g.phase === "end" && g.result?.winner === "wolf", "전부 잡히면 늑�
 run(g, RULES.endShowSec + 0.5); assert(g.phase === "lobby", "결과 뒤 대기실로");
 // 시간 다 되면 네루 승
 assert(g.start() === null, "다시 시작");
-run(g, RULES.releaseSec + 0.1); g.timeLeft = 0.05; run(g, 0.2);
+run(g, RULES.releaseSec + 0.1); b.ghost = true; g.timeLeft = 0.05; run(g, 0.2);
 assert(g.result?.winner === "sheep", "시간 끝나면 네루 승리");
+{
+  const rw = new Map(g.result!.players.map((p) => [p.id, p.reward]));
+  assert(rw.get("a") === RULES.winReward && rw.get("b") === RULES.ghostReward && rw.get("OWNER") === 0, "네루 승리 보상: 생존 500 · 유령 250 · 늑대 0");
+}
 const s = g.snapshot(); assert(Array.isArray(s.p) && s.p.length === 3, "상태 전송 형식");
 // 혼자 연습: 늑대 없이 주인도 네루로, 혼자서도 시작됨
 run(g, RULES.endShowSec + 0.5);
@@ -91,5 +95,12 @@ run(g2, RULES.releaseSec + 5); assert(g2.phase === "play", "늑대 없어도 판
   o.ghost = true; g5.ghostCut = RULES.ghostCutMaxSec - 0.5;
   o.x = 2.5; o.y = 3.2; const tl = g5.timeLeft; g5.act("OWNER", true); run(g5, RULES.taskSec * RULES.ghostTaskSlow + 0.5);
   assert(o.taskCount === 1 && tl - g5.timeLeft < 0.5 + RULES.taskSec * RULES.ghostTaskSlow + 0.6, "유령 임무는 한도까지만 시간을 줄임");
+}
+// 연습 판은 네루가 이겨도 보상 없음
+{
+  const g6 = new Game(map as MapData, "OWNER");
+  g6.join("OWNER", "유진"); g6.setJoined("OWNER", true); g6.start(true); run(g6, RULES.releaseSec + 0.2);
+  g6.timeLeft = 0.05; run(g6, 0.2);
+  assert(g6.result?.winner === "sheep" && g6.result.practice && g6.result.players.every((p) => p.reward === 0), "연습 판은 보상 없음");
 }
 console.log("모든 판정 테스트 통과");
