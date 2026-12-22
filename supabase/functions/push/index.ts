@@ -5,6 +5,7 @@
 //   POST { action: "unsubscribe", endpoint }                                        → { ok }
 //   POST { action: "status", endpoint }                                             → { subscribed }
 //   POST { action: "test" }  (관리자)  → 관리자 본인 기기로만 테스트 알림            → { sent, removed }
+//   POST { action: "wolf" }  (관리자)  → 늑대와 양떼 모집 알림(공개 전엔 관리자 기기로만) → { sent, removed, toAll }
 // DB 트리거(broadcast_sessions에 새 방송이 들어올 때, x-push-key 헤더)에서 부름:
 //   POST { action: "live", openDate }  → 알림 켠 모든 기기로 "방송 시작" 알림(방송마다 한 번)
 //
@@ -19,6 +20,9 @@ import { OWNER_CHANNEL_ID } from "../_shared/config.ts";
 import { sendPush, type VapidKeys } from "../_shared/webpush.ts";
 
 const PUSH_PUBLIC = true;
+// 늑대와 양떼가 베타에만 있는 동안은 false(모집 알림이 관리자 기기로만 감). 본 사이트에 열 때 true로
+const WOLF_PUBLIC = false;
+const WOLF_URL = `https://eugene4lpha.com${WOLF_PUBLIC ? "" : "/beta"}/wolf.html`;
 const MAX_PER_USER = 10; // 한 사람이 알림 켤 수 있는 기기 수
 const LIVE_URL = `https://chzzk.naver.com/live/${OWNER_CHANNEL_ID}`;
 
@@ -62,7 +66,7 @@ async function allSubscriptions(admin: Admin) {
 const validKey = (v: unknown, min: number, max: number) => typeof v === "string" && v.length >= min && v.length <= max && /^[A-Za-z0-9_-]+=*$/.test(v);
 
 // 여러 기기에 보내기 — 없어진 구독(404/410)은 지움
-async function deliver(admin: Admin, rows: { id: number; endpoint: string; p256dh: string; auth: string }[], payload: unknown) {
+async function deliver(admin: Admin, rows: { id: number; endpoint: string; p256dh: string; auth: string }[], payload: unknown, opts: { ttl: number; topic: string } = { ttl: 1800, topic: "live" }) {
   const raw = await getSecret(admin, "vapid_keys");
   if (!raw) throw new Error("vapid_keys 없음");
   const keys = JSON.parse(raw) as VapidKeys;
@@ -72,7 +76,7 @@ async function deliver(admin: Admin, rows: { id: number; endpoint: string; p256d
   for (let i = 0; i < rows.length; i += 20) {
     await Promise.allSettled(rows.slice(i, i + 20).map(async (r) => {
       try {
-        const status = await sendPush(r, payload, keys, { ttl: 1800, urgency: "high", topic: "live" });
+        const status = await sendPush(r, payload, keys, { ...opts, urgency: "high" });
         if (status === 404 || status === 410) gone.push(r.id);
         else if (status >= 200 && status < 300) { sent++; ok.push(r.id); }
         else console.error(`push 실패 ${status} ${new URL(r.endpoint).host}`);
@@ -169,6 +173,26 @@ Deno.serve(async (req: Request) => {
         tag: "test",
       });
       return json({ ok: true, ...result });
+    }
+
+    if (body.action === "wolf") {
+      if (!isAdmin) return json({ error: "forbidden" }, 403);
+      const all = await allSubscriptions(admin);
+      let rows = all;
+      if (!WOLF_PUBLIC) {
+        const { data, error } = await admin.from("push_subscriptions").select("id").eq("channel_id", me);
+        if (error) throw new Error(`push_subscriptions 조회 실패: ${error.message}`);
+        const mine = new Set((data ?? []).map((r) => r.id));
+        rows = all.filter((r) => mine.has(r.id));
+      }
+      // 모집은 금방 끝나서 10분 안에 못 받은 기기엔 안 보냄
+      const result = await deliver(admin, rows, {
+        title: "늑대와 양떼 참가자 모집 중!",
+        body: "지금 들어오면 바로 같이 할 수 있어요.",
+        url: WOLF_URL,
+        tag: "wolf",
+      }, { ttl: 600, topic: "wolf" });
+      return json({ ok: true, ...result, toAll: WOLF_PUBLIC });
     }
 
     return json({ error: "invalid_action" }, 400);

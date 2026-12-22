@@ -170,6 +170,7 @@ export class Game {
   wolfId: string | null = null; // 늑대로 정해진 사람(기본은 주인)
   result: Result | null = null;
   practice = false;
+  autoJoined = false; // 연습 때문에 주인을 자동으로 참가시켰는지 — 끝나면 되돌림
   boards: number[] = []; // 문 상태: 0 열림, 1 닫힘(유령 빼고 다 막힘), 2 부서짐(계속 열림)
   private doorReadyAt: number[] = []; // 문마다 다시 여닫을 수 있는 시각
   private boardAt = new Map<number, number>(); // 칸(y*w+x) → 문 번호
@@ -376,6 +377,12 @@ export class Game {
   setLook(id: string, look: Look) {
     const p = this.players.get(id);
     if (p) p.look = look;
+  }
+
+  // 메뉴에 "진행 중"을 띄울지 — 대기실이면 주인이 참가를 눌렀을 때, 판이면 연습이 아니고 보고 있는 사람이 있을 때
+  isLive(ownerId: string, anyone: boolean) {
+    if (this.phase === "lobby") return !!this.players.get(ownerId)?.joined;
+    return anyone && !this.practice;
   }
 
   joinedCount() {
@@ -656,14 +663,18 @@ export class Game {
   }
 
   // practice: 늑대 없이 참가자 전원이 네루로 — 혼자서 임무·사물함·스킬 체크를 시험해 볼 때(시간이 다 가면 끝)
+  // 연습은 둘 다 참가를 안 눌러도 주인이 자동으로 들어가고, 끝나면 원래대로(참가 안 한 상태로) 돌아감
   // wolfPractice: 주인이 늑대, 제자리에 가만히 서 있는 연습용 양 하나를 세워 둠 — 잡기·사물함 열기 시험용(보상 없음)
   start(practice = false, wolfPractice = false): string | null {
     if (this.phase !== "lobby") return "already";
-    if (wolfPractice) {
+    if (practice || wolfPractice) {
       practice = true;
       const o = this.players.get(this.ownerId);
       if (!o?.connected) return "not_enough";
+      this.autoJoined = !o.joined;
       o.joined = true;
+    }
+    if (wolfPractice) {
       this.wolfId = this.ownerId;
       DUMMY_IDS.forEach((did, i) => {
         const d = this.join(did, `연습용 양 ${i + 1}`);
@@ -743,6 +754,11 @@ export class Game {
   abort() {
     if (this.phase === "lobby") return;
     this.phase = "lobby";
+    if (this.autoJoined) {
+      this.autoJoined = false;
+      const o = this.players.get(this.ownerId);
+      if (o) o.joined = false;
+    }
     for (const did of DUMMY_IDS) this.players.delete(did);
     for (const [id, p] of this.players) {
       p.role = null;

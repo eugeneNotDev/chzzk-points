@@ -43,5 +43,5 @@ const doTask = (g: Game, a: ReturnType<typeof mk>["a"], i: number) => {
     ok(a.quest!.st === "done", "문 3번 닫기"); } }
 { const { g, a, w } = mk("task2"); a.x = 12.5; a.y = 3.5; w.x = 14.6; w.y = 3.5; for (let i = 0; i < 3; i++) { w.catchReadyAt = 0; (g as any).wolfSwing(w, false); } ok(a.stats.dodge === 3, "헛손질 피하기 " + a.stats.dodge); }
 { const { g, w, end } = mk("task2"); for (const id of ["a1", "a2"]) { g.players.get(id)!.item = null; (g as any).catchSheep(w, g.players.get(id)); } ok(end().stats.last, "혼자 남아 승리"); }
-{ const g = new Game(map as MapData, "OWNER"); g.join("a0", "x"); g.setJoined("a0", true); g.start(true); run(g, 11); const a = g.players.get("a0")!; a.quest = { id: "nohide", n: 0, st: "on" }; g.timeLeft = 0; run(g, 0.2); ok(g.result!.players[0].bonus === 0, "연습 판은 보너스 없음"); }
+{ const g = new Game(map as MapData, "OWNER"); g.join("OWNER", "u"); g.join("a0", "x"); g.setJoined("a0", true); g.start(true); run(g, 11); const a = g.players.get("a0")!; a.quest = { id: "nohide", n: 0, st: "on" }; g.timeLeft = 0; run(g, 0.2); ok(g.result!.players.find((p) => p.id === "a0")!.bonus === 0, "연습 판은 보너스 없음"); }
 void QUEST_GOALS;

@@ -6,6 +6,7 @@ import { ALL_NAV_ITEMS, MOBILE_TABS, NAV_GROUPS, type NavItem } from "../../nav"
 import { preloadPages } from "../../routes";
 import { useHasNewNotice } from "../../lib/notices";
 import { usePredictionLive, useQuizPeek } from "../../lib/quiz";
+import { useWolfLive } from "../../lib/wolf";
 import { logout, startLogin, useAuth } from "../../lib/auth";
 import { useMe } from "../../lib/queries";
 import { useTheme } from "../../lib/theme";
@@ -35,6 +36,7 @@ function NavList({ onNavigate }: { onNavigate?: () => void }) {
   const quizLive = !!quizPeek?.active; // "진행 중" 배지는 진행 중일 때만
   const quizShown = quizLive || !!quizPeek?.recent; // 발표 직후 30분은 결과 보러 들어올 수 있게 메뉴만 남김
   const predictLive = !!usePredictionLive().data;
+  const wolfLive = !!useWolfLive().data;
   return (
     <nav aria-label="사이트 메뉴" className={styles.nav}>
       {NAV_GROUPS.map((g, gi) => {
@@ -54,7 +56,7 @@ function NavList({ onNavigate }: { onNavigate?: () => void }) {
                 <item.icon size={18} strokeWidth={2} aria-hidden="true" />
                 <span>{item.label}</span>
                 {item.path === "notice.html" && newNotice && <span className={styles.newDot} aria-label="새 공지" />}
-                {((item.quiz && quizLive) || (item.path === "predict.html" && predictLive)) && <span className={styles.liveTag}>진행 중</span>}
+                {((item.quiz && quizLive) || (item.path === "predict.html" && predictLive) || (item.path === "wolf.html" && wolfLive)) && <span className={styles.liveTag}>진행 중</span>}
               </NavLink>
             ))}
           </div>
@@ -149,6 +151,7 @@ function MoreSheet({ onClose }: { onClose: () => void }) {
   const quizLive = !!quizPeek?.active; // "진행 중" 배지는 진행 중일 때만
   const quizShown = quizLive || !!quizPeek?.recent; // 발표 직후 30분은 결과 보러 들어올 수 있게 메뉴만 남김
   const predictLive = !!usePredictionLive().data;
+  const wolfLive = !!useWolfLive().data;
   const items = ALL_NAV_ITEMS.filter((i) => !MOBILE_TABS.includes(i.path) && (!i.adminOnly || isAdmin) && (!i.quiz || quizShown || isAdmin));
   return (
     <div className={styles.sheetBackdrop} onClick={onClose}>
@@ -161,7 +164,7 @@ function MoreSheet({ onClose }: { onClose: () => void }) {
               <span className={styles.sheetIcon}>
                 <it.icon size={22} aria-hidden="true" />
                 {it.path === "notice.html" && newNotice && <span className={styles.newDot} aria-label="새 공지" />}
-                {((it.quiz && quizLive) || (it.path === "predict.html" && predictLive)) && <span className={styles.newDot} aria-label="진행 중" />}
+                {((it.quiz && quizLive) || (it.path === "predict.html" && predictLive) || (it.path === "wolf.html" && wolfLive)) && <span className={styles.newDot} aria-label="진행 중" />}
               </span>
               <span>{it.label}</span>
             </NavLink>

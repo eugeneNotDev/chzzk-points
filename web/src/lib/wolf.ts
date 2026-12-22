@@ -331,6 +331,27 @@ export type WolfStats = {
   ach?: { got: string[]; n: Record<string, number> }; // 업적
 };
 export const MAP_SHORT: Record<string, string> = { school: "학교", hospital: "병원", jail: "감옥", mansion: "저택" };
+// 메뉴 "진행 중" — 주인이 참가를 눌러 모집 중이거나 판이 도는 중인지(로그인 없이)
+export function useWolfLive() {
+  return useQuery({
+    queryKey: ["wolf", "live"],
+    enabled: WOLF_ENABLED,
+    staleTime: 10_000,
+    refetchInterval: 30_000,
+    retry: false,
+    queryFn: async () => {
+      const res = await fetch(`${WOLF_HTTP}/live`);
+      if (!res.ok) throw new Error(String(res.status));
+      return ((await res.json()) as { live: boolean }).live;
+    },
+  });
+}
+
+// 모집 알림 보내기(관리자) — toAll이 false면 아직 공개 전이라 관리자 기기에만 간 것
+export function sendWolfPush() {
+  return apiFetch<{ sent: number; total: number; toAll: boolean }>(API.push, { body: { action: "wolf" } });
+}
+
 export function useWolfStats(enabled: boolean) {
   const { channelId } = useAuth();
   return useQuery({

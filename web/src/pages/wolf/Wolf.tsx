@@ -2,7 +2,9 @@
 // 주소 뒤에 ?watch=1을 붙이면 방송 화면(OBS)용 관전 화면(주인 계정만, 사이드바 없이 맵 전체).
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 import { BookOpen, ChevronLeft, ChevronRight, Eye, EyeOff, Ghost, HandHelping, LightbulbOff, RotateCw, Search, Settings as Gear, Shirt, Target, TriangleAlert, Trophy } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "../../lib/auth";
+import { confirmDialog } from "../../lib/dialog";
 import { fmt } from "../../lib/format";
 import { LoginNeeded, Modal, PageHead } from "../../components/ui";
 import { useSkelAlign } from "../../components/Skeleton";
@@ -25,6 +27,7 @@ import {
   DEFAULT_LOOK,
   type GameEvent,
   type Look,
+  sendWolfPush,
 } from "../../lib/wolf";
 import { GameCanvas } from "./GameCanvas";
 import { characterSheetUrl, DYES, loadAssets, MAP_IDS, partUrl, PARTS, SHEET_H, SHEET_W, thumbSheetUrl, useCharLoads, type AnyPart, type Assets, type Part } from "./sprites";
@@ -298,6 +301,24 @@ function AdminBar() {
   const st = useWolf();
   const running = st.phase === "release" || st.phase === "play";
   const [copied, setCopied] = useState(false);
+  const [push, setPush] = useState({ busy: false, text: "", error: false });
+  // 내가 참가를 누르거나 판이 시작·끝나면 메뉴의 "진행 중"도 바로 바뀌게
+  const qc = useQueryClient();
+  const mine = st.players.some((p) => p.id === st.myId && p.j);
+  useEffect(() => {
+    void qc.invalidateQueries({ queryKey: ["wolf", "live"] });
+  }, [qc, mine, st.phase]);
+  async function recruit() {
+    if (!(await confirmDialog("알림을 켠 분들에게 참가자 모집 알림을 보낼까요?", { okText: "보내기" }))) return;
+    setPush({ busy: true, text: "보내는 중…", error: false });
+    try {
+      const d = await sendWolfPush();
+      const who = d.toAll ? "모집 알림을 보냈어요" : "베타라서 내 기기에만 보냈어요";
+      setPush({ busy: false, text: d.total ? `${who} (기기 ${d.sent}/${d.total})` : "알림을 켠 기기가 없어요. 마이페이지에서 켤 수 있어요.", error: !d.sent });
+    } catch {
+      setPush({ busy: false, text: "모집 알림을 보내지 못했어요. 잠시 후 다시 눌러 주세요.", error: true });
+    }
+  }
   const watchUrl = st.watchKey ? `${location.origin}${location.pathname}?watch=1&key=${st.watchKey}` : "";
   return (
     <section className={styles.admin} aria-label="진행 (관리자만 보여요)">
@@ -307,6 +328,9 @@ function AdminBar() {
       <div className={styles.adminBtns}>
         <button type="button" className="btn btn-primary btn-sm" disabled={running} onClick={() => send({ t: "admin", cmd: "start" })}>
           판 시작
+        </button>
+        <button type="button" className="btn btn-sm" disabled={running || push.busy} onClick={() => void recruit()}>
+          모집 알림
         </button>
         <button type="button" className="btn btn-danger btn-sm" disabled={!running} onClick={() => send({ t: "admin", cmd: "abort" })}>
           판 중단
@@ -335,6 +359,11 @@ function AdminBar() {
           {copied ? "복사했어요" : "관전 주소 복사"}
         </button>
       </div>
+      {push.text && (
+        <p className={`status ${push.error ? "error" : "ok"} ${styles.adminNote}`} role="status">
+          {push.text}
+        </p>
+      )}
     </section>
   );
 }

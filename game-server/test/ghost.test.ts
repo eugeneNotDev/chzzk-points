@@ -30,3 +30,18 @@ run(g, RULES.lightsShared); g.useItem("b"); ok(!b.lights && (g.snapshot() as any
   ok(!(q.snapshot() as any).p.some((r: number[]) => r[0] === L.idx), "이번 판엔 안 들어감");
   q.timeLeft = 0; run(q, 0.2); ok(q.result!.players.length === 2, "결과에도 없음"); run(q, RULES.endShowSec + 0.5); q.start(); ok(q.players.get("late")!.role === "sheep", "다음 판엔 자동으로 들어감");
 }
+{ // 메뉴 "진행 중" — 주인이 참가를 눌렀거나 판이 도는 중(연습 제외)
+  const q = new Game(map as MapData, "OWNER"); for (const id of ["OWNER", "a"]) q.join(id, id);
+  q.setJoined("a", true); ok(!q.isLive("OWNER", true), "시청자만 참가하면 안 뜸");
+  q.setJoined("OWNER", true); ok(q.isLive("OWNER", true), "주인이 참가하면 뜸");
+  q.start(); ok(q.isLive("OWNER", true) && !q.isLive("OWNER", false), "판 중엔 뜨고, 모두 나가면 안 뜸");
+  const r = new Game(map as MapData, "OWNER"); r.join("OWNER", "u"); r.setJoined("OWNER", true); r.start(true); ok(!r.isLive("OWNER", true), "연습은 안 뜸");
+  const s = new Game(map as MapData, "OWNER"); s.join("OWNER", "u"); s.setJoined("OWNER", true); s.disconnect("OWNER"); s.pruneAway(Date.now() + RULES.awayKeepSec * 1000 + 1); ok(!s.isLive("OWNER", false), "나간 뒤 시간이 지나면 꺼짐");
+}
+for (const wolf of [false, true]) { // 연습은 참가를 안 눌러도 시작되고, 끝나면 참가 안 한 상태로
+  const n = wolf ? "늑대 연습" : "플레이어 연습";
+  const q = new Game(map as MapData, "OWNER"); q.join("OWNER", "u"); const o = q.players.get("OWNER")!;
+  ok(q.start(!wolf, wolf) === null && o.role === (wolf ? "wolf" : "sheep") && !q.isLive("OWNER", true), `${n}: 참가 안 눌러도 시작, 메뉴엔 안 뜸`);
+  run(q, 11); q.abort(); ok(!o.joined && !q.isLive("OWNER", true), `${n}: 끝나면 참가 안 한 상태`);
+  q.setJoined("OWNER", true); q.start(!wolf, wolf); run(q, 1); q.abort(); ok(o.joined, `${n}: 미리 참가했으면 그대로`);
+}

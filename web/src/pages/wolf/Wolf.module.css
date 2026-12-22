@@ -677,7 +677,10 @@
   flex-wrap: wrap;
   gap: 6px;
 }
-
+.adminNote {
+  width: 100%;
+  margin: 0;
+}
 
 /* 결과 */
 /* 판 결과 — 승리 제목·요약 + 내 보상, 아래에 플레이어 카드(생존 먼저) */

@@ -1,6 +1,7 @@
 // 늑대와 양떼 게임 서버 (Cloudflare Worker + Durable Object).
 // - GET /ws        → 웹소켓. 연결 후 첫 메시지로 {t:"auth", token} 을 보내야 함(팬보드 로그인 토큰)
 // - GET /health    → "ok"
+// - GET /live      → {live} 주인이 참가를 눌러 모집 중이거나 판이 진행 중인지(사이트 메뉴의 "진행 중" 표시용, 로그인 없이)
 // - 그 밖의 경로   → assets/ 폴더의 그림 파일(맵·캐릭터). 구매한 도트라 git에는 안 올리고 배포할 때만 같이 올림.
 // 방(판)은 하나뿐이라 Durable Object 하나("main")가 모든 연결과 판정을 맡음.
 import { DurableObject } from "cloudflare:workers";
@@ -26,6 +27,10 @@ export default {
   async fetch(req: Request, env: Env): Promise<Response> {
     const url = new URL(req.url);
     if (url.pathname === "/health") return new Response("ok");
+    if (url.pathname === "/live") {
+      const live = await env.ROOM.get(env.ROOM.idFromName("main")).live();
+      return Response.json({ live }, { headers: { "Access-Control-Allow-Origin": "*", "Cache-Control": "no-store" } });
+    }
     if (url.pathname === "/ws") {
       if (req.headers.get("Upgrade") !== "websocket") return new Response("websocket only", { status: 426 });
       const origin = req.headers.get("Origin") ?? "";
@@ -77,6 +82,13 @@ export class Room extends DurableObject<Env> {
     server.addEventListener("error", onClose);
     this.startLoop();
     return new Response(null, { status: 101, webSocket: client });
+  }
+
+  // 메뉴 "진행 중" — 주인이 참가를 눌러 둔 상태(모집 중)이거나 판이 도는 중. 혼자 하는 연습은 빼고.
+  // 아무도 없으면 loop가 멈춰 있어서, 자리 비운 사람 정리를 여기서도 함
+  live(): boolean {
+    if (this.game.pruneAway()) this.rosterDirty = true;
+    return this.game.isLive(this.env.OWNER_ID, this.conns.size > 0);
   }
 
   startLoop() {
