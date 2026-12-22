@@ -367,7 +367,8 @@ export class Game {
 
   setJoined(id: string, joined: boolean) {
     const p = this.players.get(id);
-    if (!p || this.phase !== "lobby") return;
+    // 판이 진행 중이어도 그 판에 없는 사람(늦게 온 사람)은 다음 판을 미리 신청할 수 있음
+    if (!p || (this.phase !== "lobby" && p.role)) return;
     if (joined && !p.joined && this.joinedCount() >= RULES.maxPlayers) return;
     p.joined = joined;
   }

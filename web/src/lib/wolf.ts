@@ -121,12 +121,13 @@ type State = {
   newAch: string[]; // 방금 끝난 판에서 새로 달성한 업적(다음 판이 시작되면 비움)
   xrayIn: number; // 투시 안경 남은 초(sprintAt 기준)
   watchKey: string | null; // 방송용 관전 주소 열쇠(주인에게만 옴)
+  spec: string | null; // 구경 중이면 따라가는 플레이어(판에 없는 사람만)
   followId: string | null; // 방송 화면이 따라갈 사람(주인)
 };
 
 const initial: State = {
   status: "idle", error: null, you: null, myId: null, admin: false, watch: false, phase: "lobby", map: "school", wolf: null, players: [],
-  result: null, rules: null, done: [], lockersLeft: 0, sprintIn: 0, sprintAt: 0, item: null, lights: null, quest: null, newAch: [], xrayIn: 0, practice: false, watchKey: null, followId: null,
+  result: null, rules: null, done: [], lockersLeft: 0, sprintIn: 0, sprintAt: 0, item: null, lights: null, quest: null, newAch: [], xrayIn: 0, practice: false, watchKey: null, spec: null, followId: null,
 };
 
 let state: State = initial;
@@ -268,6 +269,10 @@ function subscribe(cb: () => void) {
 }
 export function useWolf() {
   return useSyncExternalStore(subscribe, () => state);
+}
+// 구경 — 서버는 모두에게 같은 상태를 보내니 화면만 그 사람을 따라가게 함
+export function spectate(id: string | null) {
+  if (state.spec !== id) set({ spec: id });
 }
 export function wolfState() {
   return state;

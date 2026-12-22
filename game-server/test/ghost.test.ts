@@ -23,3 +23,10 @@ g.useItem("b"); ok(b.lights, "15초 안엔 다른 유령도 못 끄고 충전은
 run(g, RULES.lightsShared); g.useItem("b"); ok(!b.lights && (g.snapshot() as any).lo === 1, "15초 뒤엔 가능");
 { const q = new Game(map as MapData, "OWNER"); q.join("OWNER", "u"); q.setJoined("OWNER", true); q.start(true); run(q, 11); q.giveTest("OWNER", "ghost"); run(q, 1); ok(q.phase === "play" && q.players.get("OWNER")!.ghost, "유령 체험 중 판이 안 끝남"); q.useItem("OWNER"); ok(q.lightsUntil > 0, "체험에서 바로 불 끄기"); }
 { const q = new Game(map as MapData, "OWNER"); q.join("OWNER", "u"); q.setJoined("OWNER", true); q.start(false, true); run(q, 11); q.giveTest("OWNER", "lights"); q.giveTest("OWNER", "fake"); ok((q.snapshot() as any).lo === 1 && (q.snapshot() as any).p.some((r: number[]) => r[4] & 16), "늑대 연습에서 방해 체험"); q.giveTest("OWNER", "ext"); ok(!q.players.get("OWNER")!.item, "늑대는 아이템 못 받음"); }
+{ // 늦게 온 사람 — 판 중에도 다음 판을 신청할 수 있고, 판에 있는 사람은 못 바꿈
+  const q = new Game(map as MapData, "OWNER"); for (const id of ["OWNER", "a"]) { q.join(id, id); q.setJoined(id, true); }
+  q.start(); run(q, 11); q.join("late", "늦은이"); q.setJoined("late", true); q.setJoined("a", false);
+  const L = q.players.get("late")!; ok(L.joined && !L.role && q.players.get("a")!.joined, "늦게 온 사람만 다음 판 신청");
+  ok(!(q.snapshot() as any).p.some((r: number[]) => r[0] === L.idx), "이번 판엔 안 들어감");
+  q.timeLeft = 0; run(q, 0.2); ok(q.result!.players.length === 2, "결과에도 없음"); run(q, RULES.endShowSec + 0.5); q.start(); ok(q.players.get("late")!.role === "sheep", "다음 판엔 자동으로 들어감");
+}

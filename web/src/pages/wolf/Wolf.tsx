@@ -1,7 +1,7 @@
 // 늑대와 양떼 — 베타 전용 시참 게임. 유진(늑대)이 네루(양)를 쫓고, 네루는 임무를 끝내 시간을 줄이며 버팀.
 // 주소 뒤에 ?watch=1을 붙이면 방송 화면(OBS)용 관전 화면(주인 계정만, 사이드바 없이 맵 전체).
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
-import { BookOpen, Eye, EyeOff, Ghost, HandHelping, LightbulbOff, RotateCw, Search, Settings as Gear, Shirt, Target, TriangleAlert, Trophy } from "lucide-react";
+import { BookOpen, ChevronLeft, ChevronRight, Eye, EyeOff, Ghost, HandHelping, LightbulbOff, RotateCw, Search, Settings as Gear, Shirt, Target, TriangleAlert, Trophy } from "lucide-react";
 import { useAuth } from "../../lib/auth";
 import { fmt } from "../../lib/format";
 import { LoginNeeded, Modal, PageHead } from "../../components/ui";
@@ -16,6 +16,7 @@ import {
   MAP_SHORT,
   saveLook,
   savedLook,
+  spectate,
   send,
   useWolf,
   useWolfStats,
@@ -30,7 +31,7 @@ import { characterSheetUrl, DYES, loadAssets, MAP_IDS, partUrl, PARTS, SHEET_H, 
 import { previewBgm, setBgm, setBgmNear, stopBgm } from "./bgm";
 import { playSfx, setSfxSilent, unlockSfx } from "./sfx";
 import { AchieveDialog, NewAchievements, QuestCard } from "./Goals";
-import { ACTIONS, canVibrate, DEFAULT_SETTINGS, getSettings, heartVibrate, keyLabel, setSettings, useSettings, type Action } from "./settings";
+import { ACTIONS, actionOf, canVibrate, DEFAULT_SETTINGS, getSettings, heartVibrate, keyLabel, setSettings, useSettings, type Action } from "./settings";
 import "@fontsource/hahmlet/800.css"; // 관전 대기 화면 제목 글꼴(함렛)
 import styles from "./Wolf.module.css";
 
@@ -72,12 +73,17 @@ export default function Wolf() {
   // 배경음악 — 참가한 사람의 대기실과 게임 화면에서만(구경만 하는 사람·관전 화면은 조용히). 마지막 1분 곡은 게임 화면이 바꿈
   const mine = st.players.find((p) => p.id === st.myId);
   const playingNow = st.phase !== "lobby" && st.phase !== "end" && mine?.r != null;
-  const scene = watch || !canEnter ? null : playingNow ? "play" : mine?.j ? "lobby" : null;
+  const scene = watch || !canEnter ? null : playingNow || st.spec ? "play" : mine?.j ? "lobby" : null;
   useEffect(() => {
     setBgmNear(0);
     setBgm(scene);
   }, [scene]);
   useEffect(() => () => stopBgm(), []);
+  // 구경은 그 판까지만 — 판이 끝나거나 내가 판에 들어가면 풂
+  const running = st.phase === "release" || st.phase === "play";
+  useEffect(() => {
+    if (!running || mine?.r) spectate(null);
+  }, [running, mine?.r]);
 
   if (!canEnter) {
     return (
@@ -92,7 +98,7 @@ export default function Wolf() {
   const inGame = st.phase !== "lobby" && st.phase !== "end";
   // 판이 진행 중일 때만 게임 화면(관전 화면도 판이 없으면 대기 화면)
   // 판이 시작되면 새 맵 그림이 올 때까지(보통 풀려나는 시간 안에 옴) 대기 화면
-  const showGame = assets && assets.info.id === st.map && inGame && (watch || me?.r != null);
+  const showGame = assets && assets.info.id === st.map && inGame && (watch || me?.r != null || st.spec != null);
 
   if (watch) {
     return (
@@ -127,6 +133,7 @@ function Lobby({ assets }: { assets: Assets | null }) {
   const me = st.players.find((p) => p.id === st.myId);
   const running = st.phase === "release" || st.phase === "play";
   const [guide, setGuide] = useState(false);
+  const firstAlive = st.players.find((p) => p.r === "sheep")?.id;
   const inGame = st.players.filter((p) => p.j || st.wolf === p.id);
   const watchers = st.players.filter((p) => !p.j && st.wolf !== p.id);
   const joinedCount = st.players.filter((p) => p.j).length;
@@ -149,7 +156,25 @@ function Lobby({ assets }: { assets: Assets | null }) {
             </span>
           </div>
           {running ? (
-            <p className={styles.heroNote}>이번 판이 끝나면 다음 판에 참가할 수 있어요.</p>
+            <div className={styles.heroCta}>
+              <button
+                type="button"
+                className={`btn btn-lg btn-primary ${styles.joinBtn}`}
+                disabled={!firstAlive}
+                onClick={() => {
+                  unlockSfx();
+                  // 아직 살아 있는 사람부터
+                  const rows = live.snaps[live.snaps.length - 1]?.p ?? [];
+                  spectate(st.players.find((p) => rows.some((r) => r[0] === p.i && !(r[4] & 10)))?.id ?? firstAlive ?? null);
+                }}
+              >
+                구경하기
+              </button>
+              <button type="button" className={`btn btn-lg ${styles.leaveBtn}`} onClick={() => send({ t: "join", on: !me?.j })}>
+                {me?.j ? "다음 판 신청 취소" : "다음 판 신청"}
+              </button>
+              <span className={styles.heroNote}>{me?.j ? "신청했어요. 다음 판이 시작되면 자동으로 들어가요." : "지금 판이 끝나면 다음 판에 들어갈 수 있어요."}</span>
+            </div>
           ) : (
             <div className={styles.heroCta}>
               <button
@@ -1059,7 +1084,7 @@ function GameView({ assets }: { assets: Assets }) {
     } else if (e.e === "empty") push("아무도 없었어요", { sub: "빈 숨는 곳", icon: "search" });
     else if (e.e === "hide" && mine) setTimeout(() => push("숨었어요", { sub: `숨기 남은 횟수 ${wolfState().lockersLeft}번`, icon: "hide" }), 450);
     else if (e.e === "out" && mine && e.forced) push("튕겨 나왔어요", { sub: "너무 오래 숨어 있었어요", tone: "red", icon: "warn" });
-    else if (e.e === "trapped" && !st.watch) {
+    else if (e.e === "trapped" && !st.watch && !st.spec) {
       const iAmWolf = st.players.find((p) => p.id === st.myId)?.r === "wolf";
       if (e.i === youRef.current) push("덫에 걸렸어요", { sub: `동료가 풀어 줄 수 있어요 · ${st.rules?.trapEscapeSec ?? 10}초 뒤 빠져나와요`, tone: "red", icon: "trap" });
       else if (iAmWolf) push("덫에 걸렸어요", { sub: `${n(e.i)} 님 · 위치가 보여요`, tone: "red", icon: "trap" });
@@ -1076,7 +1101,7 @@ function GameView({ assets }: { assets: Assets }) {
         tone: wolfSide ? "red" : "gold",
         icon: "lights",
       });
-    } else if (e.e === "reveal" && !st.watch) {
+    } else if (e.e === "reveal" && !st.watch && !st.spec) {
       const iAmWolf = st.players.find((p) => p.id === st.myId)?.r === "wolf";
       push(iAmWolf ? "플레이어 위치가 보여요" : "위치가 드러났어요", { sub: iAmWolf ? "마지막 1분 · 잠깐 동안" : "늑대에게 잠깐 보였어요", tone: "red", icon: "eye" });
     }
@@ -1085,6 +1110,7 @@ function GameView({ assets }: { assets: Assets }) {
   return (
     <div className={`${styles.game} ${st.watch ? styles.watchUi : ""}`}>
       <GameCanvas assets={assets} onEvent={onEvent} />
+      {st.spec && <SpecBar />}
       <Hud role={(st.watch ? st.players.find((p) => p.id === st.followId)?.r : me?.r) ?? null} total={assets.info.tasks.length} cutFlash={cutFlash} mapName={assets.info.name} />
       {banner && (
         <div key={banner.id} className={`${styles.banner2} ${styles["b_" + banner.tone]} ${banner.mine ? styles.bMine : ""}`}>
@@ -1101,7 +1127,7 @@ function GameView({ assets }: { assets: Assets }) {
         </div>
       )}
       {!st.watch && <SettingsButton className={styles.gameGear} />}
-      {!st.watch && me?.r && <RotateGate />}
+      {!st.watch && (me?.r || st.spec) && <RotateGate />}
       <div className={styles.toasts} aria-live="polite">
         {toasts.map((t) => (
           <div key={t.id} className={`${styles.toast} ${t.tone ? styles[t.tone] : ""}`}>
@@ -1152,6 +1178,70 @@ function GameView({ assets }: { assets: Assets }) {
           )}
         </div>
       )}
+    </div>
+  );
+}
+
+// 구경 중 아래쪽 막대 — 따라가는 플레이어 바꾸기(좌우 키도), 다음 판 신청, 나가기.
+// 살아 있는 플레이어만 따라감(늑대 눈으로는 못 봄). 보던 사람이 잡히면 잠깐 뒤 다음 사람으로
+function SpecBar() {
+  const st = useWolf();
+  const [alive, setAlive] = useState<string[]>([]);
+  useEffect(() => {
+    const read = () => {
+      const rows = live.snaps[live.snaps.length - 1]?.p ?? [];
+      const ids = wolfState()
+        .players.filter((p) => rows.some((r) => r[0] === p.i && !(r[4] & 10))) // 8 늑대 · 2 유령
+        .map((p) => p.id);
+      setAlive((a) => (a.join() === ids.join() ? a : ids));
+    };
+    read();
+    const t = window.setInterval(read, 400);
+    return () => window.clearInterval(t);
+  }, []);
+  const at = alive.indexOf(st.spec ?? "");
+  const step = (d: number) => {
+    if (alive.length) spectate(alive[(Math.max(0, at) + d + alive.length) % alive.length]);
+  };
+  const stepRef = useRef(step);
+  stepRef.current = step;
+  const gone = alive.length > 0 && at < 0;
+  useEffect(() => {
+    if (!gone) return;
+    const t = window.setTimeout(() => stepRef.current(0), 2500);
+    return () => window.clearTimeout(t);
+  }, [gone]);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (document.querySelector("dialog[open]")) return;
+      const a = actionOf(e.code);
+      if (a !== "left" && a !== "right") return;
+      e.preventDefault();
+      stepRef.current(a === "left" ? -1 : 1);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+  const p = st.players.find((x) => x.id === st.spec);
+  const me = st.players.find((x) => x.id === st.myId);
+  return (
+    <div className={styles.specBar}>
+      <button type="button" className={styles.specArrow} onClick={() => step(-1)} aria-label="이전 플레이어" disabled={alive.length < 2}>
+        <ChevronLeft />
+      </button>
+      <div className={styles.specWho}>
+        <small>{gone ? "잡혔어요" : `구경 중 ${at + 1}/${alive.length}`}</small>
+        <strong>{p?.n ?? "플레이어"}</strong>
+      </div>
+      <button type="button" className={styles.specArrow} onClick={() => step(1)} aria-label="다음 플레이어" disabled={alive.length < 2}>
+        <ChevronRight />
+      </button>
+      <button type="button" className={`${styles.specBtn} ${me?.j ? styles.specOn : ""}`} onClick={() => send({ t: "join", on: !me?.j })}>
+        {me?.j ? "다음 판 신청됨" : "다음 판 신청"}
+      </button>
+      <button type="button" className={styles.specBtn} onClick={() => spectate(null)}>
+        나가기
+      </button>
     </div>
   );
 }

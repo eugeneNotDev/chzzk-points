@@ -3704,3 +3704,81 @@
     top: 236px;
   }
 }
+
+/* 구경 중 막대 — 화면 아래 가운데 */
+.specBar {
+  position: absolute;
+  bottom: 14px;
+  left: 50%;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 16px;
+  background: linear-gradient(180deg, rgba(24, 26, 38, 0.92), rgba(10, 11, 20, 0.94));
+  color: #f1f4f6;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+.specBar button {
+  height: 40px;
+  border: 0;
+  border-radius: 11px;
+  background: rgba(255, 255, 255, 0.07);
+  color: inherit;
+  font: 700 13px var(--font-sans);
+  cursor: pointer;
+}
+.specBar button:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.14);
+}
+.specBar button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.specBar .specArrow {
+  display: grid;
+  place-items: center;
+  width: 40px;
+}
+.specWho {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 118px;
+  line-height: 1.25;
+}
+.specWho small {
+  color: rgba(241, 244, 246, 0.6);
+  font-size: 11px;
+}
+.specWho strong {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 14px;
+  text-overflow: ellipsis;
+}
+.specBar .specBtn {
+  padding: 0 14px;
+}
+.specBar .specOn {
+  background: rgba(0, 229, 160, 0.16);
+  color: #3dffc4;
+}
+@media (max-width: 480px) {
+  .specBar .specBtn {
+    padding: 0 10px;
+    font-size: 12px;
+  }
+  .specBar .specArrow {
+    width: 34px;
+  }
+  .specWho {
+    width: 82px;
+  }
+}
+.game .touchOff {
+  display: none !important;
+}

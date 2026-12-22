@@ -129,7 +129,7 @@ export function GameCanvas({ assets, onEvent }: Props) {
   const [roleUi, setRoleUi] = useState<"sheep" | "wolf" | "ghost">("sheep"); // 폰 버튼 이름·색
   const [emoteOpen, setEmoteOpen] = useState(false); // 폰 이모티콘 고르는 판
   const lightsNeed = wolfState().rules?.lightsTasks ?? 2;
-  const st0Watch = !!wolfState().watch; // 방송 관전 화면엔 이모티콘 버튼 없음
+  const st0Watch = !!wolfState().watch || !!wolfState().spec; // 방송 관전 화면엔 이모티콘 버튼 없음
   const emoteSentAt = useRef(0);
   const sendEmote = (k: number) => {
     const now = performance.now();
@@ -252,6 +252,7 @@ export function GameCanvas({ assets, onEvent }: Props) {
       // 설정 창 같은 팝업이 떠 있으면 게임 조작은 쉼
       if (document.querySelector("dialog[open]")) return;
       unlockSfx();
+      if (wolfState().spec) return; // 구경 중엔 조작 없음(좌우 키는 사람 바꾸기 — Wolf.tsx SpecBar)
       const a = actionOf(e.code);
       if (!a) {
         // 숫자키 1~8 — 이모티콘
@@ -642,7 +643,8 @@ export function GameCanvas({ assets, onEvent }: Props) {
       const { snap, pos } = frame;
       const sdt = lastDraw ? Math.min(0.1, (now - lastDraw) / 1000) : 0;
       lastDraw = now;
-      const followIdx = st.watch && st.followId ? st.players.find((p) => p.id === st.followId)?.i : undefined;
+      const viewId = st.watch ? st.followId : st.spec; // 내가 아니라 따라가는 사람(방송 관전 화면은 주인, 구경은 고른 플레이어)
+      const followIdx = viewId ? st.players.find((p) => p.id === viewId)?.i : undefined;
       for (const [i, p] of pos) {
         const o = smoothPos.get(i);
         if (!o || Math.abs(o.x - p.x) + Math.abs(o.y - p.y) > 1.5) {
@@ -661,7 +663,7 @@ export function GameCanvas({ assets, onEvent }: Props) {
       // 내 캐릭터 — 서버가 보낸 최신 위치를 기준으로, 화면에선 입력대로 먼저 움직임
       const meRow = st.you != null ? snap.p.find((r) => r[0] === st.you) : undefined;
       // 안내용 줄 — 방송 관전 화면이면 따라가는 주인의 줄(위치 예측은 하지 않고 서버 위치 그대로 씀)
-      const povIdx = st.you ?? (st.watch && st.followId ? st.players.find((p) => p.id === st.followId)?.i : undefined);
+      const povIdx = followIdx ?? st.you ?? undefined;
       const povRow = povIdx != null ? snap.p.find((r) => r[0] === povIdx) : undefined;
       let me: Pos | undefined;
       if (meRow) {
@@ -750,9 +752,9 @@ export function GameCanvas({ assets, onEvent }: Props) {
       }
 
       // 방송용 관전 화면은 주인 캐릭터 시점으로(주인이 판에 없으면 맵 전체)
-      const mine = st.you != null;
-      if (!me && st.watch && st.followId) {
-        const fi = st.players.find((p) => p.id === st.followId && p.r)?.i;
+      const mine = st.you != null && !st.spec;
+      if (!me && viewId) {
+        const fi = st.players.find((p) => p.id === viewId && p.r)?.i;
         if (fi != null) me = pos.get(fi);
       }
       const watch = !me;
@@ -1733,7 +1735,7 @@ export function GameCanvas({ assets, onEvent }: Props) {
               beatFill = 0;
               playSfx("heartbeat", 0.65 + 0.35 * k); // 설정의 심장 박동 크기가 한 번 더 곱해짐
               lastBeatAt = now;
-              heartVibrate(k); // 안드로이드 폰은 진동도 — 임무 소리에 묻혀도 손으로 느껴지게
+              if (!st.spec) heartVibrate(k); // 안드로이드 폰은 진동도 — 임무 소리에 묻혀도 손으로 느껴지게
             }
             drawDanger(g, canvas.width, canvas.height, k, now - lastBeatAt, t);
           }
@@ -1933,7 +1935,7 @@ export function GameCanvas({ assets, onEvent }: Props) {
       {skillOn && <SkillRing zone={skillOn.zone} needleRef={needleRef} />}
       {skillResult && !skillOn && <div className={`${styles.skillFlash} ${skillResult === "ok" ? styles.flashOk : styles.flashFail}`} />}
 
-      <div className={styles.touch} aria-hidden="true">
+      <div className={`${styles.touch} ${st0Watch ? styles.touchOff : ""}`} aria-hidden="true">
         <div
           ref={stickRef}
           className={`${styles.stick} ${knob ? styles.stickOn : ""}`}
