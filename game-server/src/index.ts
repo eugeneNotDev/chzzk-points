@@ -137,8 +137,17 @@ export class Room extends DurableObject<Env> {
   }
 
   sendPrivate() {
+    let owner: string | null | undefined; // 방송 관전 화면은 주인 시점 — 주인의 끝낸 임무·숨기 횟수 등을 같이 받음(HUD "내 임무"·안내 문구용)
     for (const c of this.conns) {
-      if (!c.id || c.watch) continue;
+      if (c.watch) {
+        if (owner === undefined) {
+          const st = this.game.privateState(this.env.OWNER_ID);
+          owner = st ? JSON.stringify(st) : null;
+        }
+        if (owner) this.send(c.ws, owner);
+        continue;
+      }
+      if (!c.id) continue;
       const st = this.game.privateState(c.id);
       if (st) this.send(c.ws, JSON.stringify(st));
     }

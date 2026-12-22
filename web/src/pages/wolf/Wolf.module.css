@@ -1663,42 +1663,170 @@
     right: 10px;
   }
 }
+/* 폰 조작 — 유리 느낌 조이스틱 + 아이콘 버튼. 쓸 수 있을 때(임무 앞·숨는 곳 앞) 버튼이 초록으로 빛남 */
 .stick {
   position: relative;
-  width: 120px;
-  height: 120px;
-  border: 2px solid rgba(255, 255, 255, 0.18);
+  width: 136px;
+  height: 136px;
   border-radius: 50%;
-  background: rgba(8, 10, 20, 0.35);
+  background: radial-gradient(circle at 50% 45%, rgba(30, 34, 52, 0.55), rgba(8, 10, 20, 0.6) 70%);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.14),
+    inset 0 0 0 14px rgba(255, 255, 255, 0.025),
+    inset 0 2px 10px rgba(0, 0, 0, 0.45),
+    0 8px 24px rgba(0, 0, 0, 0.35);
+  backdrop-filter: blur(6px);
   pointer-events: auto;
   touch-action: none;
+  transition: box-shadow 0.15s;
+}
+.stickOn {
+  box-shadow:
+    inset 0 0 0 1px rgba(0, 229, 160, 0.45),
+    inset 0 0 0 14px rgba(0, 229, 160, 0.05),
+    inset 0 2px 10px rgba(0, 0, 0, 0.45),
+    0 0 22px rgba(0, 229, 160, 0.18);
+}
+/* 네 방향 작은 화살촉 */
+.stickTicks,
+.stickTicks::before {
+  position: absolute;
+  inset: 9px;
+  pointer-events: none;
+  background:
+    linear-gradient(135deg, transparent 50%, rgba(255, 255, 255, 0.28) 50%) 50% 0 / 8px 8px no-repeat,
+    linear-gradient(-45deg, transparent 50%, rgba(255, 255, 255, 0.28) 50%) 50% 100% / 8px 8px no-repeat;
+  -webkit-mask: radial-gradient(circle, transparent 42%, #000 43%);
+  mask: radial-gradient(circle, transparent 42%, #000 43%);
+}
+.stickTicks::before {
+  content: "";
+  inset: 0;
+  transform: rotate(90deg);
 }
 .knob {
   position: absolute;
-  top: 35px;
-  left: 35px;
-  width: 50px;
-  height: 50px;
+  top: 40px;
+  left: 40px;
+  width: 56px;
+  height: 56px;
   border-radius: 50%;
-  background: rgba(241, 244, 246, 0.6);
+  background: radial-gradient(circle at 38% 32%, #ffffff 0%, #d9dee6 38%, #9aa3b2 100%);
+  box-shadow:
+    0 6px 14px rgba(0, 0, 0, 0.45),
+    inset 0 -3px 6px rgba(0, 0, 0, 0.18),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.6);
+  opacity: 0.9;
+  transition: transform 0.06s linear, background 0.15s;
+}
+.stickOn .knob {
+  background: radial-gradient(circle at 38% 32%, #e9fff7 0%, #6ff3c8 40%, #00b884 100%);
+  opacity: 1;
 }
 .touchBtns {
   display: flex;
+  align-items: flex-end;
   gap: 10px;
   pointer-events: auto;
 }
 .touchBtn {
-  width: 72px;
-  height: 72px;
-  border: 2px solid rgba(255, 255, 255, 0.22);
+  --ring: rgba(255, 255, 255, 0.16);
+  --glow: 0, 229, 160;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  width: 68px;
+  height: 68px;
+  padding: 0;
+  border: 0;
   border-radius: 50%;
-  background: rgba(8, 10, 20, 0.5);
+  background: radial-gradient(circle at 50% 30%, rgba(40, 45, 66, 0.72), rgba(10, 12, 22, 0.78));
+  box-shadow:
+    inset 0 0 0 1px var(--ring),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    0 8px 20px rgba(0, 0, 0, 0.4);
+  backdrop-filter: blur(8px);
   color: #f1f4f6;
-  font: 700 15px var(--font-sans);
   touch-action: none;
+  transition: transform 0.08s, box-shadow 0.15s, background 0.15s;
+}
+.touchBtn svg {
+  width: 24px;
+  height: 24px;
+  stroke-width: 2.2;
+}
+.touchBtn small {
+  font: 700 11px var(--font-sans);
+  letter-spacing: -0.01em;
+  opacity: 0.85;
 }
 .touchBtn:active {
-  background: rgba(0, 229, 160, 0.35);
+  transform: scale(0.93);
+  background: radial-gradient(circle at 50% 30%, rgba(var(--glow), 0.5), rgba(var(--glow), 0.22));
+}
+.btnAct {
+  width: 78px;
+  height: 78px;
+}
+.btnAct svg {
+  width: 28px;
+  height: 28px;
+}
+/* 지금 쓸 수 있음 — 초록 테두리 + 은은한 숨쉬기 */
+.btnReady {
+  --ring: rgba(var(--glow), 0.85);
+  background: radial-gradient(circle at 50% 30%, rgba(var(--glow), 0.34), rgba(10, 12, 22, 0.8) 75%);
+  animation: btnBreath 1.4s ease-in-out infinite;
+}
+@keyframes btnBreath {
+  50% {
+    box-shadow:
+      inset 0 0 0 1px var(--ring),
+      inset 0 1px 0 rgba(255, 255, 255, 0.14),
+      0 0 0 6px rgba(var(--glow), 0.14),
+      0 8px 20px rgba(0, 0, 0, 0.4);
+  }
+}
+.btnLive {
+  --ring: rgba(var(--glow), 0.85);
+  background: radial-gradient(circle at 50% 30%, rgba(var(--glow), 0.5), rgba(var(--glow), 0.18));
+}
+/* 질주 쿨타임 — 남은 만큼 테두리가 줄어듦 */
+.btnCool {
+  color: rgba(241, 244, 246, 0.6);
+}
+.btnCool::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: conic-gradient(rgba(255, 255, 255, 0.55) calc((1 - var(--p, 0)) * 360deg), transparent 0);
+  -webkit-mask: radial-gradient(circle, transparent 62%, #000 64%);
+  mask: radial-gradient(circle, transparent 62%, #000 64%);
+}
+.btnCount {
+  font: 800 20px var(--font-sans);
+  line-height: 1;
+}
+.btnEmoji {
+  font-size: 24px;
+  line-height: 1;
+}
+.btnItem small {
+  max-width: 60px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.touchWolf .touchBtn {
+  --glow: 255, 77, 90;
+}
+.touchWolf .btnAct {
+  --ring: rgba(255, 77, 90, 0.55);
+  background: radial-gradient(circle at 50% 30%, rgba(255, 77, 90, 0.32), rgba(10, 12, 22, 0.8) 75%);
 }
 /* 스킬 체크가 뜨면 화면 아무 데나 눌러도 됨(폰) */
 .skillTap {
@@ -2607,8 +2735,8 @@
   }
 }
 
-/* 폰을 가로로 눕히면(높이가 낮음) 게임이 화면 전체를 씀 — 위 메뉴·아래 탭에 가려 조작 버튼이 안 보이던 문제 */
-@media (pointer: coarse) and (orientation: landscape) and (max-height: 520px) {
+/* 폰에선 판 중에 게임이 화면 전체를 씀(세로·가로 모두) — 위 메뉴·아래 탭에 가려 시야·조작 버튼이 좁아지던 문제 */
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 520px), (pointer: coarse) and (orientation: portrait) and (max-width: 600px) {
   .game:not(.watchUi) {
     position: fixed;
     inset: 0;
@@ -2620,6 +2748,8 @@
   .game:not(.watchUi) .touch {
     padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
   }
+}
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 520px) {
   .game:not(.watchUi) .hint,
   .game:not(.watchUi) .task {
     bottom: 140px;
@@ -3000,5 +3130,55 @@
   .heroBtns {
     top: 14px;
     right: 14px;
+  }
+}
+
+/* 폰 세로 — 조이스틱과 버튼이 한 줄에 안 들어가서 버튼은 오른쪽 아래 2줄로(임무는 엄지가 닿는 오른쪽 아래), 판 중단은 설정 버튼과 안 겹치게 왼쪽으로 */
+@media (pointer: coarse) and (orientation: portrait) and (max-width: 600px) {
+  .game:not(.watchUi) .touchBtns {
+    display: grid;
+    grid-template-columns: 68px 78px;
+    grid-template-areas:
+      "item sprint"
+      "hide act";
+    gap: 10px 12px;
+    align-items: center;
+    justify-items: center;
+  }
+  .game:not(.watchUi) .btnAct {
+    grid-area: act;
+  }
+  .game:not(.watchUi) .btnHide {
+    grid-area: hide;
+  }
+  .game:not(.watchUi) .btnSprint {
+    grid-area: sprint;
+  }
+  .game:not(.watchUi) .btnItem {
+    grid-area: item;
+  }
+  .game:not(.watchUi) .abort {
+    top: 132px;
+    right: auto;
+    left: 12px;
+  }
+}
+/* 폰에선 연습용 아이템 줄(관리자 연습 판만)이 조작 버튼을 가려서 왼쪽 위로, 아이템 설명은 역할 표시와 안 겹치게 */
+@media (pointer: coarse) {
+  .game:not(.watchUi) .testItems {
+    top: 122px;
+    right: auto;
+    bottom: auto;
+    left: 12px;
+    white-space: nowrap;
+  }
+}
+@media (pointer: coarse) and (orientation: portrait) and (max-width: 600px) {
+  .game:not(.watchUi) .itemSlot {
+    top: 178px;
+    left: 12px;
+  }
+  .game:not(.watchUi) .testItems {
+    top: 240px;
   }
 }

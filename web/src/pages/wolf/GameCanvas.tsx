@@ -3,7 +3,8 @@
 // 누르고 0.1~0.2초 뒤에야 움직여서 답답함. 판정(잡기·임무)은 여전히 서버가 함.
 // 그리는 순서: 맵 → 임무 지점 빛 → 캐릭터(아래쪽이 앞) → 어둠(내 주변만 밝음) → 이름표·경고 표시.
 // 임무 안내·진행 막대·스킬 체크는 캔버스 위에 겹친 HTML(TaskOverlay).
-import { useEffect, useRef, useState, type PointerEvent as RPointerEvent } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as RPointerEvent } from "react";
+import { DoorClosed, DoorOpen, EyeOff, Hammer, Hand, Search, Wrench, Zap } from "lucide-react";
 import { F, ITEM_INFO, ITEMS, live, send, wolfState, type GameEvent, type ItemKind, type MapInfo, type Row, type Rules, type Snap } from "../../lib/wolf";
 import { animRect, characterSheet, frameRect, FRAME_H, FRAME_W, TILE, type Assets } from "./sprites";
 import { playSfx, unlockSfx } from "./sfx";
@@ -105,6 +106,7 @@ export function GameCanvas({ assets, onEvent }: Props) {
   const touchVec = useRef<{ x: number; y: number } | null>(null);
   const sprint = useRef({ until: 0, readyAt: 0, sentAt: 0 });
   const [sprintUi, setSprintUi] = useState<{ left: number; active: boolean } | null>(null);
+  const [roleUi, setRoleUi] = useState<"sheep" | "wolf" | "ghost">("sheep"); // 폰 버튼 이름·색
   const [itemUi, setItemUi] = useState<ItemKind | null>(null);
   const xrayUntil = useRef(0); // 투시 안경이 끝나는 시각(performance.now)
   const myDir = useRef(3); // 내가 바라보는 방향(소화기 뿌리는 쪽)
@@ -346,6 +348,7 @@ export function GameCanvas({ assets, onEvent }: Props) {
     // 부적이 깨질 때 번쩍이는 빛
     const flashes: { x: number; y: number; at: number; color: string }[] = [];
     let sprintKey = "";
+    let roleKey = "";
     const draw = (now: number) => {
       raf = requestAnimationFrame(draw);
       const dt = Math.min(0.05, (now - last) / 1000);
@@ -364,6 +367,13 @@ export function GameCanvas({ assets, onEvent }: Props) {
       }
       {
         const row = live.snaps[live.snaps.length - 1]?.p.find((x) => x[0] === st.you);
+        if (row) {
+          const r = row[4] & F.wolf ? "wolf" : row[4] & F.ghost ? "ghost" : "sheep";
+          if (r !== roleKey) {
+            roleKey = r;
+            setRoleUi(r);
+          }
+        }
         const can = !!row && !(row[4] & (F.wolf | F.ghost)) && (st.phase === "play" || st.phase === "release") && !!rules?.sprintSec;
         const ui = can ? { left: Math.max(0, Math.ceil((sprint.current.readyAt - now) / 1000)), active: now < sprint.current.until } : null;
         const key = ui ? `${ui.left}:${ui.active}` : "";
@@ -375,6 +385,13 @@ export function GameCanvas({ assets, onEvent }: Props) {
       if (st.xrayIn > 0) xrayUntil.current = Math.max(xrayUntil.current, st.sprintAt + st.xrayIn * 1000);
       {
         const row = live.snaps[live.snaps.length - 1]?.p.find((x) => x[0] === st.you);
+        if (row) {
+          const r = row[4] & F.wolf ? "wolf" : row[4] & F.ghost ? "ghost" : "sheep";
+          if (r !== roleKey) {
+            roleKey = r;
+            setRoleUi(r);
+          }
+        }
         const it = row && !(row[4] & (F.wolf | F.ghost)) && st.phase === "play" ? st.item : null;
         if ((it ?? "") !== itemKey) {
           itemKey = it ?? "";
@@ -510,7 +527,9 @@ export function GameCanvas({ assets, onEvent }: Props) {
       const rage = snap.ph === "play" && snap.tl <= (rules?.rageSec ?? 60);
 
       // 내 캐릭터 — 서버가 보낸 최신 위치를 기준으로, 화면에선 입력대로 먼저 움직임
-      const meRow = st.you != null ? snap.p.find((r) => r[0] === st.you) : undefined;
+      // 내 줄 — 방송 관전 화면이면 따라가는 주인의 줄(사물함 안내 등)
+      const povIdx = st.you ?? (st.watch && st.followId ? st.players.find((p) => p.id === st.followId)?.i : undefined);
+      const meRow = povIdx != null ? snap.p.find((r) => r[0] === povIdx) : undefined;
       let me: Pos | undefined;
       if (meRow) {
         const sx = meRow[1] / 100;
@@ -615,6 +634,9 @@ export function GameCanvas({ assets, onEvent }: Props) {
         cy = info.h / 2;
       } else {
         zoom = Math.max(cssW / (20 * TILE), cssH / (13 * TILE));
+        // 세로로 긴 화면(폰 세로)에선 시야 지름(+여유 1칸)이 가로로 다 들어오게 축소 — 높이에 맞추면 양옆 시야가 잘림
+        const viewR = iAmWolf ? VIEW.wolf : iAmGhost ? VIEW.ghost : VIEW.sheep;
+        if (cssH > cssW) zoom = Math.min(zoom, cssW / ((Math.min(viewR, 6) * 2 + 1) * TILE));
         cx = me!.x;
         cy = me!.y;
       }
@@ -1175,9 +1197,11 @@ export function GameCanvas({ assets, onEvent }: Props) {
       }
 
       // ── 겹쳐 그리는 안내 ──
-      const myTask = mine && !!me && (me.flags & F.task) !== 0;
+      // 방송 관전 화면도 주인 시점 안내(E 임무 등)를 똑같이 보여줌
+      const pov = mine || (st.watch && !!me);
+      const myTask = pov && !!me && (me.flags & F.task) !== 0;
       const inLocker = !!meRow && (meRow[4] & F.locker) !== 0;
-      if (!mine || (!me && !inLocker)) setHintOnce(null);
+      if (!pov || (!me && !inLocker)) setHintOnce(null);
       else if (inLocker) {
         const left = Math.max(0, Math.ceil((rules?.lockerMaxSec ?? 12) - (now - lockerAt) / 1000));
         setHintOnce({ kind: "inLocker", text: lockerAt ? `사물함에 숨어 있어요 · ${left}초 뒤 밖으로 튕겨 나가요` : "사물함에 숨어 있어요" });
@@ -1322,32 +1346,67 @@ export function GameCanvas({ assets, onEvent }: Props) {
       <div className={styles.touch} aria-hidden="true">
         <div
           ref={stickRef}
-          className={styles.stick}
+          className={`${styles.stick} ${knob ? styles.stickOn : ""}`}
           onPointerDown={onStick}
           onPointerMove={onStick}
           onPointerUp={onStick}
           onPointerCancel={onStick}
         >
-          <span className={styles.knob} style={knob ? { transform: `translate(${knob.x * 34}px, ${knob.y * 34}px)` } : undefined} />
+          <i className={styles.stickTicks} />
+          <span className={styles.knob} style={knob ? { transform: `translate(${knob.x * 38}px, ${knob.y * 38}px)` } : undefined} />
         </div>
-        <div className={styles.touchBtns}>
-          <button type="button" className={styles.touchBtn} onPointerDown={toggleTask}>
-            임무
-          </button>
-          <button type="button" className={styles.touchBtn} onPointerDown={() => send({ t: "locker" })}>
-            숨기
-          </button>
-          {sprintUi && (
-            <button type="button" className={styles.touchBtn} onPointerDown={trySprint} disabled={sprintUi.left > 0}>
-              {sprintUi.left > 0 ? sprintUi.left : "질주"}
-            </button>
-          )}
-          {itemUi && itemUi !== "charm" && (
-            <button type="button" className={styles.touchBtn} onPointerDown={fireItem}>
-              {ITEM_INFO[itemUi].icon}
-            </button>
-          )}
-        </div>
+        {(() => {
+          const wolf = roleUi === "wolf";
+          const actReady = !!hint && (hint.kind === "task" || hint.kind === "board" || hint.kind === "break");
+          const hideReady = !!hint && (hint.kind === "locker" || hint.kind === "inLocker" || hint.kind === "open");
+          const door = hint?.kind === "board";
+          const act = wolf
+            ? hint?.kind === "break"
+              ? { icon: <Hammer />, label: "부수기" }
+              : { icon: <Hand />, label: "잡기" }
+            : door
+              ? { icon: hint!.text === "문 닫기" ? <DoorClosed /> : <DoorOpen />, label: "문" }
+              : { icon: <Wrench />, label: "임무" };
+          const hide = wolf
+            ? { icon: <Search />, label: "열어보기" }
+            : hint?.kind === "inLocker"
+              ? { icon: <DoorOpen />, label: "나오기" }
+              : { icon: <EyeOff />, label: "숨기" };
+          const cool = sprintUi && sprintUi.left > 0;
+          const coolP = cool ? sprintUi!.left / (wolfState().rules?.sprintCooldown ?? 20) : 0;
+          return (
+            <div className={`${styles.touchBtns} ${wolf ? styles.touchWolf : ""}`}>
+              {itemUi && itemUi !== "charm" && roleUi === "sheep" && (
+                <button type="button" className={`${styles.touchBtn} ${styles.btnItem}`} onPointerDown={fireItem}>
+                  <span className={styles.btnEmoji}>{ITEM_INFO[itemUi].icon}</span>
+                  <small>{ITEM_INFO[itemUi].name}</small>
+                </button>
+              )}
+              {sprintUi && (
+                <button
+                  type="button"
+                  className={`${styles.touchBtn} ${styles.btnSprint} ${sprintUi.active ? styles.btnLive : ""} ${cool ? styles.btnCool : ""}`}
+                  style={cool ? ({ "--p": coolP } as CSSProperties) : undefined}
+                  onPointerDown={trySprint}
+                  disabled={!!cool}
+                >
+                  {cool ? <b className={styles.btnCount}>{sprintUi.left}</b> : <Zap />}
+                  <small>질주</small>
+                </button>
+              )}
+              {roleUi !== "ghost" && (
+                <button type="button" className={`${styles.touchBtn} ${styles.btnHide} ${hideReady ? styles.btnReady : ""}`} onPointerDown={() => send({ t: "locker" })}>
+                  {hide.icon}
+                  <small>{hide.label}</small>
+                </button>
+              )}
+              <button type="button" className={`${styles.touchBtn} ${styles.btnAct} ${actReady ? styles.btnReady : ""}`} onPointerDown={toggleTask}>
+                {act.icon}
+                <small>{act.label}</small>
+              </button>
+            </div>
+          );
+        })()}
       </div>
       {itemUi && (
         <div className={styles.itemSlot} key={itemUi} aria-live="polite">
