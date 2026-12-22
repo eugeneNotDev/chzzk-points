@@ -589,8 +589,12 @@ export function GameCanvas({ assets, onEvent }: Props) {
             const slow = wolf && flags & F.ext ? (rules.extSlowMul ?? 1) : 1;
             const speed = wolf ? (rage ? rules.wolfRageSpeed : rules.wolfSpeed) * slow : ghost ? rules.ghostSpeed : rules.sheepSpeed * (sprinting ? (rules.sprintMul ?? 1) : 1);
             // 닫힌 문 칸은 유령 빼고 다 막힘(서버와 같게)
+            const bx = pred.x, by = pred.y;
             move(pred, mx * speed * dt, my * speed * dt, rules.radius, ghost, ghost ? undefined : (x, y) => boardTile.get(y * info.w + x) !== undefined && (snap.b ?? "")[boardTile.get(y * info.w + x)!] === "1");
-            pred.dir = Math.abs(mx) >= Math.abs(my) ? (mx > 0 ? 0 : 2) : my < 0 ? 1 : 3;
+            // 바라보는 방향은 실제로 움직인 쪽(벽에 비스듬히 밀며 미끄러질 때 뒷걸음질 안 하게) — 막혀서 못 움직이면 누르는 쪽
+            const vx = pred.x - bx, vy = pred.y - by;
+            const [fx, fy] = Math.hypot(vx, vy) > 0.0005 ? [vx, vy] : [mx, my];
+            pred.dir = Math.abs(fx) >= Math.abs(fy) ? (fx > 0 ? 0 : 2) : fy < 0 ? 1 : 3;
             myDir.current = pred.dir;
           }
           // 서버 위치와 차이 맞추기 — 많이 어긋나면 바로. 서버 쪽도 멈춘 뒤에만 부드럽게 맞춤

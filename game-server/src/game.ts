@@ -140,7 +140,8 @@ export class Game {
   timeLeft: number = RULES.gameSec;
   phaseUntil = 0;
   ghostCut = 0; // 이번 판에 유령 임무로 줄어든 시간 합계
-  nextReveal = 0; // 마지막 1분 위치 공개 다음 시각
+  nextReveal = 0;
+  private movedAt = new Map<Player, number>(); // 마지막으로 실제로 움직인 시각(바라보는 방향용) // 마지막 1분 위치 공개 다음 시각
   wolfId: string | null = null; // 늑대로 정해진 사람(기본은 주인)
   result: Result | null = null;
   practice = false;
@@ -585,6 +586,7 @@ export class Game {
     this.timeLeft = RULES.gameSec;
     this.ghostCut = 0;
     this.nextReveal = 0;
+    this.movedAt.clear();
     this.result = null;
     this.phase = "release";
     this.phaseUntil = RULES.releaseSec;
@@ -663,6 +665,7 @@ export class Game {
       if (moving && p.taskIdx >= 0) this.stopTask(p); // 임무 중에 움직이면 임무가 멈춤(진행도는 기억)
       // 이동 허용량: 속도의 1.3배까지 쌓임(전송이 몰려 와도 받아들이게), 최대 0.6초어치
       p.budget = Math.min(p.budget + speed * dt * 1.3, speed * 0.6);
+      const ox = p.x, oy = p.y;
       if (this.t - p.wantAt < 0.5) {
         // 화면이 보낸 위치를 씀 — 너무 멀리 뛰었거나 벽을 지나가면 무시(그 화면은 서버 위치로 되돌아감)
         if (p.want) {
@@ -673,7 +676,18 @@ export class Game {
         // 위치를 안 보내는 화면(예전 화면 등) — 서버가 직접 움직임
         this.move(p, p.dx * speed * dt, p.dy * speed * dt);
       }
-      if (moving) p.dir = Math.abs(p.dx) >= Math.abs(p.dy) ? (p.dx > 0 ? 0 : 2) : p.dy < 0 ? 1 : 3;
+      // 바라보는 방향 — 실제로 움직인 쪽 기준(벽에 비스듬히 밀며 옆으로 미끄러질 때 등을 보이며 뒷걸음질하던 문제).
+      // 거의 안 움직였으면(벽에 막힘) 누르는 쪽
+      if (moving) {
+        const mx = p.x - ox, my = p.y - oy;
+        // 화면이 위치를 보내는 틱 사이엔 안 움직인 걸로 보이니까, 0.3초 안에 움직였으면 그 방향을 유지
+        if (Math.hypot(mx, my) > 0.01) {
+          this.movedAt.set(p, this.t);
+          p.dir = Math.abs(mx) >= Math.abs(my) ? (mx > 0 ? 0 : 2) : my < 0 ? 1 : 3;
+        } else if (this.t - (this.movedAt.get(p) ?? -1) > 0.3) {
+          p.dir = Math.abs(p.dx) >= Math.abs(p.dy) ? (p.dx > 0 ? 0 : 2) : p.dy < 0 ? 1 : 3;
+        }
+      }
       if (p.role === "sheep") this.doTask(p, moving, dt);
     }
 
