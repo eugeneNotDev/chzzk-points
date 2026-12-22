@@ -9,8 +9,8 @@ export const RULES = {
   endShowSec: 12, // 결과 화면 시간 → 끝나면 대기실로
   sheepSpeed: 3.1, // 칸/초
   wolfSpeed: 3.5,
-  wolfRageSpeed: 4.0, // 마지막 1분 늑대 속도
-  rageSec: 60, // 남은 시간이 이 아래면 늑대 위치 공개 + 빨라짐
+  wolfRageSpeed: 4.5, // 마지막 1분 늑대 속도(평소보다 약 30% 빠름)
+  rageSec: 60, // 남은 시간이 이 아래면 늑대가 빨라짐(네루 심장 소리는 더 멀리서부터)
   practiceDummies: 3, // 늑대 연습 판에 세워 두는 연습용 양 수
   sprintMul: 1.6, // 질주(네루만) 속도 배수
   sprintSec: 2, // 질주 시간

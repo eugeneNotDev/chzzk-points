@@ -15,6 +15,7 @@ type Props = { assets: Assets; onEvent: (e: GameEvent) => void };
 
 // 시야 반지름(칸)
 const VIEW = { sheep: 5, ghost: 9, wolf: 6 }; // 시야(칸) — 늑대가 조금 더 멀리 봄(네루는 질주·문·사물함으로 버팀)
+const DANGER_RANGE_RAGE = 15; // 마지막 1분
 const DANGER_RANGE = 11; // 늑대가 이 거리(칸) 안이면 심장 소리·붉은 테두리 — 시야(5칸)보다 넉넉히 멀리서부터 알려줌
 const TOUCH = typeof matchMedia !== "undefined" && matchMedia("(pointer: coarse)").matches;
 const SKILL_MS = 1150; // 바늘이 한 바퀴 도는 시간
@@ -1305,7 +1306,7 @@ export function GameCanvas({ assets, onEvent }: Props) {
       // 위치 공개 표시 — 두 가지를 모양·색으로 구분
       //  · 마지막 1분 공개(늑대 화면): 붉은 파동 + 화면 밖이면 붉은 화살표
       //  · 스킬 체크 실패(3초): 노란 "!" 표식 + 3초 줄어드는 고리, 화면 밖이면 가장자리에 노란 "!" 핀
-      //  · 네루 화면: 마지막 1분엔 늑대 위치(붉은 파동)
+      //  · 네루 화면: 투시 안경 쓴 동안만 늑대 위치(화면 밖이면 이름표)
       let pinShown = false;
       for (const p of list) {
         const xray = now < xrayUntil.current;
@@ -1313,7 +1314,7 @@ export function GameCanvas({ assets, onEvent }: Props) {
         if (pinged) {
           if (!pingAt.has(p.idx)) pingAt.set(p.idx, now);
         } else pingAt.delete(p.idx);
-        const show = pinged || (!iAmWolf && !watch && (rage || xray) && p.flags & F.wolf && p.idx !== st.you);
+        const show = pinged || (!iAmWolf && !watch && xray && p.flags & F.wolf && p.idx !== st.you);
         if (!show) continue;
         const fail = pinged && !rage;
         const left = fail ? Math.max(0, 1 - (now - (pingAt.get(p.idx) ?? now)) / 3000) : 1;
@@ -1467,8 +1468,10 @@ export function GameCanvas({ assets, onEvent }: Props) {
         const wolf = list.find((p) => p.flags & F.wolf);
         if (wolf) {
           const d = Math.hypot(wolf.x - me.x, wolf.y - me.y);
-          if (d < DANGER_RANGE) {
-            const k = 1 - d / DANGER_RANGE;
+          // 마지막 1분엔 더 멀리서부터 들림(늑대 위치를 안 보여주는 대신)
+          const range = rage ? DANGER_RANGE_RAGE : DANGER_RANGE;
+          if (d < range) {
+            const k = 1 - d / range;
             // 가까울수록 빠르고 크게 두근
             dangerK = k;
             if (now >= nextBeatAt) {
