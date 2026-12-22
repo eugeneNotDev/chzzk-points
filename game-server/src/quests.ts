@@ -1,5 +1,5 @@
 // 늑대와 양떼 — 판마다 플레이어가 하나씩 받는 퀘스트(글자·아이콘은 web/src/pages/wolf/Goals.tsx와 이름을 맞출 것)
-// 숫자는 채워야 하는 수. 깨면 이기든 지든 RULES.questReward를 받고, 깨기 전에 잡히면 실패
+// 숫자는 채워야 하는 수. 깨고 플레이어가 이기면 RULES.questReward를 받음(깬 뒤 잡혀도 됨). 깨기 전에 잡히면 실패
 export const QUEST_GOALS = {
   task2: 2, // 임무 끝내기
   hide2: 2, // 숨기

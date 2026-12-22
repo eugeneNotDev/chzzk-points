@@ -1,7 +1,7 @@
 // 늑대와 양떼 — 베타 전용 시참 게임. 유진(늑대)이 네루(양)를 쫓고, 네루는 임무를 끝내 시간을 줄이며 버팀.
 // 주소 뒤에 ?watch=1을 붙이면 방송 화면(OBS)용 관전 화면(주인 계정만, 사이드바 없이 맵 전체).
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
-import { BookOpen, Eye, EyeOff, HandHelping, RotateCw, Search, Settings as Gear, Shirt, Target, TriangleAlert, Trophy } from "lucide-react";
+import { BookOpen, Eye, EyeOff, Ghost, HandHelping, LightbulbOff, RotateCw, Search, Settings as Gear, Shirt, Target, TriangleAlert, Trophy } from "lucide-react";
 import { useAuth } from "../../lib/auth";
 import { fmt } from "../../lib/format";
 import { LoginNeeded, Modal, PageHead } from "../../components/ui";
@@ -478,7 +478,7 @@ function Guide({ open, onClose }: { open: boolean; onClose: () => void }) {
             </li>
             <li>
               <b>결과·보상</b>
-              <span>이기면 포인트가 바로 들어와요. 내 퀘스트를 깨면 져도 +{rules?.questReward ?? 100}P</span>
+              <span>이기면 포인트가 바로 들어와요. 내 퀘스트까지 깼으면 +{rules?.questReward ?? 100}P 더</span>
             </li>
           </ol>
         </section>
@@ -547,6 +547,10 @@ function Guide({ open, onClose }: { open: boolean; onClose: () => void }) {
             </li>
             <li>
               잡히면 유령이 돼요. 느리지만 임무를 도울 수 있고, 한 번에 {rules?.ghostTaskCutSec ?? 1}초씩(한 판 최대 {rules?.ghostCutMaxSec ?? 40}초) 줄어요.
+            </li>
+            <li>
+              유령은 {key("sprint", "가짜 신호")} <b>가짜 신호</b>로 늑대에게 엉뚱한 곳을 표시하고({rules?.fakeCooldown ?? 25}초마다), 임무 {rules?.lightsTasks ?? 2}개를 끝낼 때마다{" "}
+              {key("item", "불 끄기")} <b>불 끄기</b>로 늑대 시야를 {rules?.lightsSec ?? 3}초 동안 좁힐 수 있어요.
             </li>
             <li>맵은 판마다 학교·병원·감옥·저택 중 하나가 무작위로 나와요.</li>
           </ul>
@@ -1003,8 +1007,8 @@ const SKIN_FREE_UNTIL = Date.parse("2026-12-22T15:00:00Z");
 const skinFree = () => Date.now() < SKIN_FREE_UNTIL;
 
 // ── 게임 화면 + 위에 겹치는 표시들 ─────────────────────
-type Toast = { id: number; title: string; sub?: string; tone?: "red" | "gold"; icon?: "trap" | "free" | "eye" | "hide" | "search" | "warn" | "quest" };
-const TOAST_ICON = { trap: Target, free: HandHelping, eye: Eye, hide: EyeOff, search: Search, warn: TriangleAlert, quest: Trophy };
+type Toast = { id: number; title: string; sub?: string; tone?: "red" | "gold"; icon?: "trap" | "free" | "eye" | "hide" | "search" | "warn" | "quest" | "ghost" | "lights" };
+const TOAST_ICON = { trap: Target, free: HandHelping, eye: Eye, hide: EyeOff, search: Search, warn: TriangleAlert, quest: Trophy, ghost: Ghost, lights: LightbulbOff };
 // 화면 위 가운데에 크게 뜨는 알림(임무 완료·잡힘·늑대 출발)
 type Banner = { id: number; tone: "gold" | "red" | "plain"; label: string; title: string; cut?: number; mine?: boolean };
 
@@ -1042,12 +1046,12 @@ function GameView({ assets }: { assets: Assets }) {
     if (e.e === "quest") {
       if (mine && !st.watch) {
         playSfx("item-get", 1);
-        push("퀘스트 완료", { sub: st.practice ? "연습 판은 보너스가 없어요" : `보너스 +${st.rules?.questReward ?? 100}P`, tone: "gold", icon: "quest" });
+        push("퀘스트 완료", { sub: st.practice ? "연습 판은 보너스가 없어요" : `이기면 보너스 +${st.rules?.questReward ?? 100}P`, tone: "gold", icon: "quest" });
       }
     } else if (e.e === "start") show({ tone: "plain", label: "판 시작", title: "늑대가 곧 풀려나요. 흩어지세요!" }, 3000);
     else if (e.e === "hunt") show({ tone: "red", label: "사냥 시작", title: "늑대가 풀려났어요" });
     else if (e.e === "catch")
-      show({ tone: "red", label: mine ? "잡혔어요" : "플레이어가 잡혔어요", title: mine ? "유령이 되어 남은 임무를 도와요" : `${n(e.i)} 님` }, 3000);
+      show({ tone: "red", label: mine ? "잡혔어요" : "플레이어가 잡혔어요", title: mine ? "유령이 되어 임무를 돕고 늑대를 방해해요" : `${n(e.i)} 님` }, 3000);
     else if (e.e === "task") {
       const task = assets.info.tasks[e.k]?.name ?? "임무";
       show({ tone: "gold", label: mine ? "임무 완료!" : `${n(e.i)} 님 임무 완료`, title: task, cut: e.cut, mine });
@@ -1063,6 +1067,15 @@ function GameView({ assets }: { assets: Assets }) {
     } else if (e.e === "freed" && !st.watch) {
       if (e.i === youRef.current) push("풀려났어요", { sub: e.by >= 0 ? `${n(e.by)} 님이 구해 줬어요` : "혼자 빠져나왔어요", tone: "gold", icon: "free" });
       else if (e.by === youRef.current) push("구해 줬어요", { sub: `${n(e.i)} 님`, tone: "gold", icon: "free" });
+    } else if (e.e === "fake" && e.i === youRef.current) {
+      push("가짜 신호를 보냈어요", { sub: "늑대 화면에 여기가 표시돼요", tone: "gold", icon: "ghost" });
+    } else if (e.e === "lights") {
+      const wolfSide = st.players.find((p) => p.id === (st.watch ? st.followId : st.myId))?.r === "wolf";
+      push(e.i === youRef.current ? "불을 껐어요" : wolfSide ? "불이 꺼졌어요" : `${n(e.i)} 님이 불을 껐어요`, {
+        sub: wolfSide ? "유령이 방해하고 있어요" : `늑대 앞이 ${st.rules?.lightsSec ?? 3}초 동안 잘 안 보여요`,
+        tone: wolfSide ? "red" : "gold",
+        icon: "lights",
+      });
     } else if (e.e === "reveal" && !st.watch) {
       const iAmWolf = st.players.find((p) => p.id === st.myId)?.r === "wolf";
       push(iAmWolf ? "플레이어 위치가 보여요" : "위치가 드러났어요", { sub: iAmWolf ? "마지막 1분 · 잠깐 동안" : "늑대에게 잠깐 보였어요", tone: "red", icon: "eye" });
@@ -1116,11 +1129,27 @@ function GameView({ assets }: { assets: Assets }) {
       {st.admin && !st.watch && st.practice && st.phase === "play" && (
         <div className={styles.testItems} aria-label="연습용 아이템 받기">
           <small>연습용</small>
-          {ITEMS.map((k) => (
-            <button key={k} type="button" title={ITEM_INFO[k].name} onClick={() => send({ t: "admin", cmd: "give", k })}>
-              {ITEM_INFO[k].icon}
-            </button>
-          ))}
+          {me?.r === "wolf" ? (
+            <>
+              <button type="button" title="불 꺼짐 보기" onClick={() => send({ t: "admin", cmd: "give", k: "lights" })}>
+                💡
+              </button>
+              <button type="button" title="가짜 신호 보기" onClick={() => send({ t: "admin", cmd: "give", k: "fake" })}>
+                ❗
+              </button>
+            </>
+          ) : (
+            <>
+              {ITEMS.map((k) => (
+                <button key={k} type="button" title={ITEM_INFO[k].name} onClick={() => send({ t: "admin", cmd: "give", k })}>
+                  {ITEM_INFO[k].icon}
+                </button>
+              ))}
+              <button type="button" title="유령 체험" onClick={() => send({ t: "admin", cmd: "give", k: "ghost" })}>
+                👻
+              </button>
+            </>
+          )}
         </div>
       )}
     </div>
@@ -1512,7 +1541,7 @@ function WatchLobby() {
                 </li>
                 <li>
                   <span className={styles.wlKey}>잡히면</span>
-                  <p>유령이 되어 남은 플레이어의 임무를 도와요</p>
+                  <p>유령이 되어 임무를 돕고 늑대를 방해해요</p>
                 </li>
               </ol>
             </div>

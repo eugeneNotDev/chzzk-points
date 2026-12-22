@@ -40,6 +40,7 @@ export type Rules = {
   itemChance?: number; extRange?: number; extAngle?: number; extSec?: number; extSlowMul?: number; bananaSlipSec?: number;
   winReward?: number; ghostReward?: number; taskReward?: number; taskRewardMax?: number;
   questReward?: number;
+  fakeSec?: number; fakeCooldown?: number; lightsTasks?: number; lightsSec?: number; lightsView?: number;
   alarmDelay?: number; alarmRingSec?: number; xraySec?: number; charmStunSec?: number;
   lockerMaxSec: number; taskCutSec: number; ghostTaskCutSec: number; ghostCutMaxSec: number; rageRevealEvery: number;
   sheepSpeed: number; wolfSpeed: number; trapMax?: number; trapCooldown?: number; trapPlaceSec?: number; trapEscapeSec?: number; trapRescueSec?: number; trapRescueDist?: number; trapRadius?: number; wolfRageSpeed: number; ghostSpeed: number; radius: number; taskDist: number; taskBoxDist?: number; lockerDist: number;
@@ -61,7 +62,7 @@ export const ITEM_INFO: Record<ItemKind, { icon: string; name: string; desc: str
 };
 // b: 문 상태(번호 순서대로 한 글자씩 — 0 열림 · 1 닫힘 · 2 부서짐) · ba: 바나나 껍질 [x, y, …] · al: 알람시계 [x, y, 울리는중, …] (×100)
 // tr: 덫 6개씩 [x×100, y×100, 상태(0 까는 중·1 작동·2 걸림), 풀어 주는 진행 0~100, 혼자 빠져나오기까지 초×10, 걸린 사람 번호(-1)]
-export type Snap = { at: number; ph: Phase; tl: number; pu: number; p: Row[]; b?: string; ba?: number[]; al?: number[]; tr?: number[] };
+export type Snap = { at: number; ph: Phase; tl: number; pu: number; p: Row[]; b?: string; ba?: number[]; al?: number[]; tr?: number[]; lo?: boolean }; // lo: 유령이 불을 꺼서 늑대 시야가 좁은 동안
 // 이모티콘(소통) — 숫자키 1~8 · 폰은 말풍선 버튼. 순서는 게임 서버 RULES.emoteCount와 맞춤
 export const EMOTES = [
   { icon: "👋", text: "안녕" },
@@ -83,7 +84,7 @@ export type GameEvent =
   | { e: "slip"; i: number; x: number; y: number } | { e: "swing"; i: number; d: number; hit: boolean } | { e: "alarm"; x: number; y: number } | { e: "charm"; i: number; w: number }
   | { e: "emote"; i: number; k: number }
   | { e: "trap"; i: number; x: number; y: number } | { e: "trapped"; i: number } | { e: "freed"; i: number; by: number }
-  | { e: "quest"; i: number }
+  | { e: "quest"; i: number } | { e: "fake"; i: number } | { e: "lights"; i: number }
   | { e: "search"; i: number; l: number; found: boolean };
 
 export type MapInfo = {
@@ -115,6 +116,7 @@ type State = {
   sprintAt: number; // 위 값을 받은 시각(performance.now)
   item: ItemKind | null; // 들고 있는 아이템
   practice: boolean; // 지금 판이 연습 판인지
+  lights: { n: number; ready: boolean; wait: number } | null; // 유령: 불 끄기까지 끝낸 임무 수·쓸 수 있는지·기다릴 초
   quest: QuestState | null; // 이번 판 내 퀘스트
   newAch: string[]; // 방금 끝난 판에서 새로 달성한 업적(다음 판이 시작되면 비움)
   xrayIn: number; // 투시 안경 남은 초(sprintAt 기준)
@@ -124,7 +126,7 @@ type State = {
 
 const initial: State = {
   status: "idle", error: null, you: null, myId: null, admin: false, watch: false, phase: "lobby", map: "school", wolf: null, players: [],
-  result: null, rules: null, done: [], lockersLeft: 0, sprintIn: 0, sprintAt: 0, item: null, quest: null, newAch: [], xrayIn: 0, practice: false, watchKey: null, followId: null,
+  result: null, rules: null, done: [], lockersLeft: 0, sprintIn: 0, sprintAt: 0, item: null, lights: null, quest: null, newAch: [], xrayIn: 0, practice: false, watchKey: null, followId: null,
 };
 
 let state: State = initial;
@@ -231,7 +233,7 @@ function onMessage(data: string) {
       break;
     case "s": {
       const snap: Snap = { at: performance.now(), ph: m.ph as Phase, tl: m.tl as number, pu: m.pu as number, p: m.p as Row[], b: typeof m.b === "string" ? m.b : "",
-        ba: Array.isArray(m.ba) ? (m.ba as number[]) : [], al: Array.isArray(m.al) ? (m.al as number[]) : [], tr: Array.isArray(m.tr) ? (m.tr as number[]) : [] };
+        ba: Array.isArray(m.ba) ? (m.ba as number[]) : [], al: Array.isArray(m.al) ? (m.al as number[]) : [], tr: Array.isArray(m.tr) ? (m.tr as number[]) : [], lo: m.lo === 1 };
       live.snaps.push(snap);
       if (live.snaps.length > 6) live.snaps.shift();
       for (const e of m.ev as GameEvent[]) live.events.push(e);
@@ -240,6 +242,7 @@ function onMessage(data: string) {
     }
     case "me":
       set({ done: m.done as number[], lockersLeft: m.lockers as number, sprintIn: typeof m.sprintIn === "number" ? m.sprintIn : 0, sprintAt: performance.now(),
+        lights: Array.isArray(m.li) ? { n: m.li[0], ready: m.li[1] === 1, wait: m.li[2] } : null,
         quest: (m.quest as QuestState | null) ?? null,
         item: (m.item as ItemKind | null) ?? null, xrayIn: typeof m.xrayIn === "number" ? m.xrayIn : 0 });
       break;

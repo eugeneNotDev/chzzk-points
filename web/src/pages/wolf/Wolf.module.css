@@ -3654,3 +3654,53 @@
     display: none;
   }
 }
+
+/* 유령 "불 끄기" 칸 — 아이템 칸 자리에, 차가운 푸른색. 아직 못 쓸 땐 흐리게 */
+.lightsSlot {
+  border-color: rgba(140, 190, 255, 0.55);
+  box-shadow: 0 0 18px -4px rgba(120, 175, 255, 0.5);
+}
+.lightsSlot .itemIcon {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: rgba(120, 175, 255, 0.16);
+  color: #9cc8ff;
+}
+.lightsSlot .itemIcon svg {
+  width: 19px;
+  height: 19px;
+}
+.lightsWait {
+  border-color: rgba(255, 255, 255, 0.12);
+  box-shadow: none;
+}
+.lightsWait .itemIcon {
+  background: rgba(255, 255, 255, 0.07);
+  color: rgba(241, 244, 246, 0.55);
+}
+/* 폰 — 불 끄기는 버튼으로 보이니 설명 칸은 뺌. 가로 화면에선 아이템 칸이 퀘스트 카드와 안 겹치게 그 아래로 */
+@media (pointer: coarse) {
+  .game:not(.watchUi) .lightsSlot {
+    display: none;
+  }
+}
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 520px) {
+  .game:not(.watchUi) .itemSlot {
+    top: 106px;
+    left: 14px;
+    max-width: 230px;
+    padding: 5px 11px 5px 7px;
+  }
+  .game:not(.watchUi) .itemSlot .itemIcon {
+    font-size: 21px;
+  }
+  .game:not(.watchUi) .itemSlot small {
+    font-size: 11px;
+  }
+  .game:not(.watchUi) .testItems {
+    top: 236px;
+  }
+}

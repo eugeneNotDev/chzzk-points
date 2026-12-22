@@ -4,7 +4,7 @@
 // 그리는 순서: 맵 → 임무 지점 빛 → 캐릭터(아래쪽이 앞) → 어둠(내 주변만 밝음) → 이름표·경고 표시.
 // 임무 안내·진행 막대·스킬 체크는 캔버스 위에 겹친 HTML(TaskOverlay).
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as RPointerEvent } from "react";
-import { DoorClosed, DoorOpen, EyeOff, HandHelping, Hammer, Hand, MessageCircle, Search, Target, Wrench, Zap } from "lucide-react";
+import { DoorClosed, DoorOpen, EyeOff, HandHelping, Hammer, Hand, Ghost, LightbulbOff, MessageCircle, Search, Target, Wrench, Zap } from "lucide-react";
 import { EMOTES, F, ITEM_INFO, ITEMS, live, send, wolfState, type GameEvent, type ItemKind, type MapInfo, type Row, type Rules, type Snap } from "../../lib/wolf";
 import { animRect, characterSheet, frameRect, FRAME_H, FRAME_W, TILE, type Assets } from "./sprites";
 import { setBgm, setBgmNear } from "./bgm";
@@ -128,6 +128,7 @@ export function GameCanvas({ assets, onEvent }: Props) {
   const [sprintUi, setSprintUi] = useState<{ left: number; active: boolean; traps?: number } | null>(null);
   const [roleUi, setRoleUi] = useState<"sheep" | "wolf" | "ghost">("sheep"); // 폰 버튼 이름·색
   const [emoteOpen, setEmoteOpen] = useState(false); // 폰 이모티콘 고르는 판
+  const lightsNeed = wolfState().rules?.lightsTasks ?? 2;
   const st0Watch = !!wolfState().watch; // 방송 관전 화면엔 이모티콘 버튼 없음
   const emoteSentAt = useRef(0);
   const sendEmote = (k: number) => {
@@ -138,6 +139,7 @@ export function GameCanvas({ assets, onEvent }: Props) {
     setEmoteOpen(false);
   };
   const [itemUi, setItemUi] = useState<ItemKind | null>(null);
+  const [lightsUi, setLightsUi] = useState<{ n: number; ready: boolean; wait: number } | null>(null); // 유령: 불 끄기
   const xrayUntil = useRef(0); // 투시 안경이 끝나는 시각(performance.now)
   const myDir = useRef(3); // 내가 바라보는 방향(소화기 뿌리는 쪽)
   const inputVec = useRef({ x: 0, y: 0 }); // 지금 서버에 알린 방향(내 예측 이동에도 씀)
@@ -213,9 +215,16 @@ export function GameCanvas({ assets, onEvent }: Props) {
     const r = st.rules;
     if (!r?.sprintSec || st.you == null || (st.phase !== "play" && st.phase !== "release")) return;
     const row = live.snaps[live.snaps.length - 1]?.p.find((x) => x[0] === st.you);
-    if (!row || row[4] & (F.ghost | F.locker)) return;
+    if (!row || row[4] & F.locker) return;
     const now = performance.now();
     if (now < sprint.current.readyAt) return;
+    if (row[4] & F.ghost) {
+      // 유령은 같은 키로 "가짜 신호"
+      if (st.phase !== "play") return;
+      sprint.current = { until: 0, readyAt: now + (r.fakeCooldown ?? 25) * 1000, sentAt: now };
+      send({ t: "sprint" });
+      return;
+    }
     if (row[4] & F.wolf) {
       // 늑대는 같은 키로 "덫 놓기"(판 중에만, 못 움직일 땐 안 됨, 최대 개수까지)
       const trs = live.snaps[live.snaps.length - 1]?.tr ?? [];
@@ -232,7 +241,7 @@ export function GameCanvas({ assets, onEvent }: Props) {
   // 아이템 쓰기 — 서버가 판정하고, 결과(소리·그림)는 서버 알림으로 받음
   function fireItem() {
     const st = wolfState();
-    if (st.phase !== "play" || !st.item) return;
+    if (st.phase !== "play" || !(st.item || st.lights?.ready)) return;
     send({ t: "item", d: myDir.current });
   }
 
@@ -314,6 +323,9 @@ export function GameCanvas({ assets, onEvent }: Props) {
     if (import.meta.env.VITE_WOLF_DEV === "1") (window as unknown as Record<string, unknown>).__wolfPred = pred;
     let last = performance.now();
     const sentPos = { x: 0, y: 0, at: 0 };
+    let lightsKey = "";
+    let lightsAt = -1e9; // 불이 꺼진 시각
+    let lightsK = 0; // 늑대 시야가 좁아진 정도(0 평소 ~ 1 가장 좁음)
     let beatFill = 1; // 다음 박동까지 채워진 정도(1이면 뜀) — 범위에 들어오면 바로 한 번
     let lastBeatAt = 0;
     let wasFrozen = false;
@@ -437,7 +449,7 @@ export function GameCanvas({ assets, onEvent }: Props) {
             setRoleUi(r);
           }
         }
-        const can = !!row && !(row[4] & F.ghost) && (row[4] & F.wolf ? st.phase === "play" && !!rules?.trapCooldown : st.phase === "play" || st.phase === "release") && !!rules?.sprintSec;
+        const can = !!row && (row[4] & F.ghost ? st.phase === "play" : row[4] & F.wolf ? st.phase === "play" && !!rules?.trapCooldown : st.phase === "play" || st.phase === "release") && !!rules?.sprintSec;
         const trapsLeft = row && row[4] & F.wolf ? Math.max(0, (rules?.trapMax ?? 3) - (live.snaps[live.snaps.length - 1]?.tr?.length ?? 0) / 6) : undefined;
         const ui = can ? { left: Math.max(0, Math.ceil((sprint.current.readyAt - now) / 1000)), active: now < sprint.current.until, traps: trapsLeft } : null;
         const key = ui ? `${ui.left}:${ui.active}:${ui.traps}` : "";
@@ -457,6 +469,13 @@ export function GameCanvas({ assets, onEvent }: Props) {
           }
         }
         const it = row && !(row[4] & (F.wolf | F.ghost)) && st.phase === "play" ? st.item : null;
+        const li = row && row[4] & F.ghost && st.phase === "play" ? st.lights : null;
+        const lk = li ? `${li.n}:${li.ready}:${li.wait}` : "";
+        if (lk !== lightsKey) {
+          if (li?.ready && lightsKey.includes("false")) playSfx("item-get", 0.9);
+          lightsKey = lk;
+          setLightsUi(li);
+        }
         if ((it ?? "") !== itemKey) {
           itemKey = it ?? "";
           setItemUi(it);
@@ -469,6 +488,19 @@ export function GameCanvas({ assets, onEvent }: Props) {
         // 내 위치에서 멀수록 작게(최소 0.2)
         const volAt = (x: number, y: number, base = 1) =>
           myRow ? base * Math.max(0.2, 1 - Math.hypot(x - myRow[1] / 100, y - myRow[2] / 100) / 22) : base * 0.6;
+        if (e.e === "lights") {
+          lightsAt = now;
+          playSfx("lights-out", 0.9);
+        } else if (e.e === "fake" && e.i === st.you) playSfx("signal", 0.7);
+        // 늑대 — 플레이어가 스킬 체크를 실패하면 그쪽에서 나는 실패 소리(멀수록 작게) + "!" 신호 알림음.
+        // 유령의 가짜 신호도 똑같이(소리로 구분되면 안 됨). 유령이 임무하다 실패한 건 신호가 안 뜨니 소리도 없음
+        if ((e.e === "fail" || e.e === "fake") && myRow && myRow[4] & F.wolf) {
+          const r = rowOf(e.i);
+          if (r && (e.e === "fake" || !(r[4] & F.ghost))) {
+            playSfx("skill-fail", volAt(r[1] / 100, r[2] / 100, 0.8));
+            playSfx("signal", 0.85);
+          }
+        }
         if (e.e === "got" && e.i === st.you) playSfx("item-get", 0.9);
         else if (e.e === "swing") {
           const r = rowOf(e.i);
@@ -1390,6 +1422,15 @@ export function GameCanvas({ assets, onEvent }: Props) {
         radius = iAmWolf ? VIEW.wolf : iAmGhost ? VIEW.ghost : VIEW.sheep;
         // 소화기 맞은 늑대는 바로 앞만 보임
         if (iAmWolf && me.flags & F.ext) radius = 1.6;
+        else if (iAmWolf) {
+          // 불이 꺼지면 파직 깜빡이다가 좁아지고, 켜질 땐 부드럽게 돌아옴
+          const e = now - lightsAt;
+          const flick = e < 420 ? (Math.floor(e / 70) % 2 ? 0.25 : 1) : 1;
+          lightsK += ((snap.lo ? flick : 0) - lightsK) * Math.min(1, sdt * (snap.lo ? 26 : 5));
+          // 꺼져 있는 동안 손전등이 불안하게 떨림
+          const shiver = 1 + 0.05 * Math.sin(now / 47) * Math.sin(now / 131) + (Math.sin(now / 173) * Math.sin(now / 61) > 0.86 ? -0.16 : 0);
+          radius += ((rules?.lightsView ?? 2.2) * shiver - radius) * lightsK;
+        }
         const [mx, my] = toScreen(me.x, me.y - 0.4);
         const R = radius * TILE * s;
         dg.globalCompositeOperation = "destination-out";
@@ -1402,6 +1443,16 @@ export function GameCanvas({ assets, onEvent }: Props) {
         dg.fill();
       }
       g.drawImage(dark, 0, 0);
+      {
+        // 불이 꺼진 순간 — 모두의 화면이 잠깐 파직거리고, 늑대 화면은 꺼져 있는 동안 차갑고 어둡게
+        const e = now - lightsAt;
+        const blink = e < 420 ? (Math.floor(e / 70) % 2 ? 0.12 : 0.55) * (iAmWolf ? 1 : 0.7) : 0;
+        const cold = iAmWolf ? lightsK * 0.3 : 0;
+        if (blink + cold > 0.01) {
+          g.fillStyle = `rgba(3,5,16,${Math.min(0.8, blink + cold)})`;
+          g.fillRect(0, 0, canvas.width, canvas.height);
+        }
+      }
 
       // 바나나 껍질 — 시야 안이면 어둠 위에 한 번 더 그려서(빛 가장자리에서도) 또렷하게 보이게
       if (me) {
@@ -1521,11 +1572,12 @@ export function GameCanvas({ assets, onEvent }: Props) {
         const [sx, sy] = toScreen(p.x, p.y - 0.5);
         const k = (t * 1.6) % 1;
         const m = 34 * dpr;
-        const off = sx < m || sy < m || sx > canvas.width - m || sy > canvas.height - m;
+        const mt = (watch || st.watch ? 170 : TOUCH ? 74 : 112) * dpr; // 위쪽 시간판에 안 가리게
+        const off = sx < m || sy < mt || sx > canvas.width - m || sy > canvas.height - m;
         if (off) {
           const ccx = canvas.width / 2, ccy = canvas.height / 2;
           const ang = Math.atan2(sy - ccy, sx - ccx);
-          const sc = Math.min((ccx - m) / Math.max(1e-3, Math.abs(Math.cos(ang))), (ccy - m) / Math.max(1e-3, Math.abs(Math.sin(ang))));
+          const sc = Math.min((ccx - m) / Math.max(1e-3, Math.abs(Math.cos(ang))), (ccy - (sy < ccy ? mt : m)) / Math.max(1e-3, Math.abs(Math.sin(ang))));
           const ex = ccx + Math.cos(ang) * sc, ey = ccy + Math.sin(ang) * sc;
           g.save();
           g.translate(ex, ey);
@@ -1930,8 +1982,14 @@ export function GameCanvas({ assets, onEvent }: Props) {
                   onPointerDown={trySprint}
                   disabled={!!cool}
                 >
-                  {cool ? <b className={styles.btnCount}>{sprintUi.left}</b> : wolf ? <Target /> : <Zap />}
-                  <small>{wolf ? `덫 ${sprintUi.traps ?? 0}` : "질주"}</small>
+                  {cool ? <b className={styles.btnCount}>{sprintUi.left}</b> : wolf ? <Target /> : roleUi === "ghost" ? <Ghost /> : <Zap />}
+                  <small>{wolf ? `덫 ${sprintUi.traps ?? 0}` : roleUi === "ghost" ? "가짜 신호" : "질주"}</small>
+                </button>
+              )}
+              {lightsUi && (
+                <button type="button" className={`${styles.touchBtn} ${styles.btnHide} ${lightsUi.ready && !lightsUi.wait ? styles.btnReady : ""}`} onPointerDown={fireItem} disabled={!lightsUi.ready || lightsUi.wait > 0}>
+                  <LightbulbOff />
+                  <small>{lightsUi.ready ? (lightsUi.wait > 0 ? `${lightsUi.wait}초` : "불 끄기") : `임무 ${lightsUi.n}/${lightsNeed}`}</small>
                 </button>
               )}
               {roleUi !== "ghost" && (
@@ -1962,9 +2020,34 @@ export function GameCanvas({ assets, onEvent }: Props) {
           </span>
         </div>
       )}
+      {lightsUi && (
+        <div className={`${styles.itemSlot} ${styles.lightsSlot} ${lightsUi.ready ? "" : styles.lightsWait}`} key={lightsUi.ready ? "on" : "off"} aria-live="polite">
+          <span className={styles.itemIcon} aria-hidden>
+            <LightbulbOff />
+          </span>
+          <span className={styles.itemText}>
+            <strong>
+              {lightsUi.ready && !TOUCH && <kbd>{keyLabel(getSettings().keys.item)}</kbd>}
+              불 끄기
+              {!lightsUi.ready && (
+                <span className="num">
+                  {lightsUi.n}/{lightsNeed}
+                </span>
+              )}
+            </strong>
+            <small>
+              {!lightsUi.ready
+                ? `임무 ${lightsNeed}개를 끝내면 쓸 수 있어요`
+                : lightsUi.wait > 0
+                  ? `방금 꺼졌어요 · ${lightsUi.wait}초 뒤에`
+                  : `늑대 눈앞을 ${wolfState().rules?.lightsSec ?? 3}초 동안 어둡게 해요`}
+            </small>
+          </span>
+        </div>
+      )}
       {sprintUi && (
         <div className={`${styles.sprint} ${sprintUi.active ? styles.sprintOn : sprintUi.left === 0 ? styles.sprintReady : ""}`} aria-live="polite">
-          <kbd>{TOUCH ? "질주" : keyLabel(getSettings().keys.sprint)}</kbd>
+          <kbd>{TOUCH ? (roleUi === "ghost" ? "유령" : "질주") : keyLabel(getSettings().keys.sprint)}</kbd>
           <span>
             {roleUi === "wolf"
               ? sprintUi.active
@@ -1974,6 +2057,10 @@ export function GameCanvas({ assets, onEvent }: Props) {
                   : sprintUi.left > 0
                     ? `덫 놓기 ${sprintUi.left}초 · 남은 ${sprintUi.traps}개`
                     : `덫 놓기 · 남은 ${sprintUi.traps}개`
+              : roleUi === "ghost"
+                ? sprintUi.left > 0
+                  ? `가짜 신호 ${sprintUi.left}초`
+                  : "가짜 신호 · 늑대에게 여기를 표시"
               : sprintUi.active
                 ? "질주 중!"
                 : sprintUi.left > 0

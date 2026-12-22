@@ -116,6 +116,8 @@ export type Player = {
   breakUntil: number;
   item: ItemKind | null; // 들고 있는 아이템(네루)
   slowUntil: number; // 늑대: 소화기 맞아서 느리고 앞이 안 보이는 시각까지
+  lightN: number; // 유령: 불 끄기까지 끝낸 임무 수
+  lights: boolean; // 유령: 불 끄기를 쓸 수 있는지
   quest: Quest | null; // 이번 판 퀘스트(플레이어만)
   stats: Stats; // 업적용 이번 판 기록
   lockerNear: boolean; // 숨어 있는 동안 늑대가 바로 앞까지 왔는지
@@ -175,6 +177,9 @@ export class Game {
   private nextIdx = 1;
   bananas: { x: number; y: number; by: Player }[] = []; // 바닥에 놓인 바나나 껍질
   alarms: { x: number; y: number; ringAt: number }[] = []; // 놓인 알람시계(ringAt부터 울림)
+  private fakeReadyAt = 0; // 유령 전체 가짜 신호 쿨타임
+  private lightsReadyAt = 0; // 유령 전체 불 끄기 쿨타임
+  lightsUntil = 0; // 늑대 시야가 좁아져 있는 시각까지
   private charmGiven = false; // 이번 판에 부적이 나왔는지
 
   constructor(map: MapData | MapData[], readonly ownerId: string) {
@@ -329,7 +334,7 @@ export class Game {
       idx: this.nextIdx++, id, name, look: { body: 0, eyes: 0, outfit: 0, hair: 0, acc: -1, skin: -1, oc: 0, hc: 0, ac: 0 }, joined: false, role: null,
       x: 0, y: 0, dir: 3, dx: 0, dy: 0, trapUntil: 0, rescueIdx: -1, rescueProg: 0, ghost: false, locker: -1, lockerSince: 0, lockerUses: 0, lockerReadyAt: 0,
       acting: false, taskIdx: -1, taskProg: 0, partial: new Map(), doneTasks: new Set(), want: null, wantAt: -99, budget: 0, taskCount: 0, caughtAt: null, catchReadyAt: 0,
-      pingUntil: 0, sprintUntil: 0, sprintReadyAt: 0, stunUntil: 0, stunImmuneUntil: 0, breakBoard: -1, breakUntil: 0, item: null, slowUntil: 0, xrayUntil: 0, quest: null, stats: emptyStats(), lockerNear: false, connected: true, awayAt: 0, trail: [],
+      pingUntil: 0, sprintUntil: 0, sprintReadyAt: 0, stunUntil: 0, stunImmuneUntil: 0, breakBoard: -1, breakUntil: 0, item: null, slowUntil: 0, xrayUntil: 0, lightN: 0, lights: false, quest: null, stats: emptyStats(), lockerNear: false, connected: true, awayAt: 0, trail: [],
     };
     this.players.set(id, p);
     return p;
@@ -533,12 +538,31 @@ export class Game {
   sprint(id: string) {
     const p = this.players.get(id);
     if (p?.role === "wolf") return this.placeTrap(p);
+    if (p?.ghost) return this.fakeSignal(p);
     if (!p || p.role !== "sheep" || p.ghost || p.locker >= 0) return;
     if (this.phase !== "release" && this.phase !== "play") return;
     if (this.t < p.sprintReadyAt) return;
     p.sprintUntil = this.t + RULES.sprintSec;
     p.sprintReadyAt = this.t + RULES.sprintCooldown;
     this.events.push({ e: "sprint", i: p.idx });
+  }
+
+  // 유령 "가짜 신호" — 질주 키
+  private fakeSignal(p: Player) {
+    if (this.phase !== "play" || this.t < p.sprintReadyAt || this.t < this.fakeReadyAt) return;
+    p.sprintReadyAt = this.t + RULES.fakeCooldown;
+    this.fakeReadyAt = this.t + RULES.fakeShared;
+    p.pingUntil = this.t + RULES.fakeSec;
+    this.events.push({ e: "fake", i: p.idx });
+  }
+
+  // 유령 "불 끄기" — 아이템 키
+  private lightsOut(p: Player) {
+    if (this.phase !== "play" || !p.lights || this.t < this.lightsReadyAt) return;
+    p.lights = false;
+    this.lightsReadyAt = this.t + RULES.lightsShared;
+    this.lightsUntil = this.t + RULES.lightsSec;
+    this.events.push({ e: "lights", i: p.idx });
   }
 
   // 늑대 스킬 "덫 놓기" — 질주 키. 발밑에 덫(모두에게 보임). 까는 1초 동안 제자리
@@ -665,7 +689,7 @@ export class Game {
       Object.assign(p, {
         role: null, ghost: false, locker: -1, lockerUses: 0, lockerReadyAt: 0, acting: false, taskIdx: -1, taskProg: 0,
         taskCount: 0, caughtAt: null, catchReadyAt: 0, pingUntil: 0, sprintUntil: 0, sprintReadyAt: 0, stunUntil: 0, stunImmuneUntil: 0, breakBoard: -1, breakUntil: 0, item: null, slowUntil: 0, xrayUntil: 0, dx: 0, dy: 0, dir: 3, trapUntil: 0, rescueIdx: -1, rescueProg: 0,
-        quest: null, stats: emptyStats(), lockerNear: false,
+        quest: null, stats: emptyStats(), lockerNear: false, lightN: 0, lights: false,
       });
       p.doneTasks = new Set();
       p.partial = new Map();
@@ -703,6 +727,7 @@ export class Game {
       this.cutPerTask = Math.round(Math.min(RULES.taskCutSec, Math.max(RULES.taskCutMin, RULES.taskCutBudget / Math.max(1, n))) * 10) / 10;
     }
     this.nextReveal = 0;
+    this.fakeReadyAt = this.lightsReadyAt = this.lightsUntil = 0;
     this.movedAt.clear();
     this.emoteAt.clear();
     this.traps = [];
@@ -885,7 +910,7 @@ export class Game {
       this.alarms = this.alarms.filter((a) => this.t < a.ringAt + RULES.alarmRingSec);
       // 잡기는 늑대가 E를 눌러야 함(act → wolfStrike)
       const alive = [...this.players.values()].filter((p) => p.role === "sheep" && !p.ghost);
-      if (alive.length === 0) this.finish("wolf");
+      if (alive.length === 0 && w0) this.finish("wolf"); // 늑대 없는 연습 판(유령 체험)은 안 끝남
       else if (this.timeLeft <= 0) this.finish("sheep");
     }
   }
@@ -926,6 +951,7 @@ export class Game {
     }
     s.ghost = true;
     s.caughtAt = this.t;
+    s.sprintReadyAt = this.t + 3; // 유령이 되자마자 실수로 가짜 신호를 쓰지 않게
     this.questFail(s);
     this.stopTask(s);
     s.pingUntil = 0;
@@ -940,7 +966,13 @@ export class Game {
     if (p.taskProg >= 1) {
       p.doneTasks.add(p.taskIdx);
       p.taskCount++;
-      if (p.ghost) p.stats.ghostTasks++;
+      if (p.ghost) {
+        p.stats.ghostTasks++;
+        if (!p.lights && ++p.lightN >= RULES.lightsTasks) {
+          p.lightN = 0;
+          p.lights = true;
+        }
+      }
       else {
         this.questAdd(p, "task2");
         this.questAdd(p, "clean3");
@@ -1030,7 +1062,7 @@ export class Game {
           tasks: p.taskCount,
           reward: paid && p.role === "sheep" ? (p.ghost ? RULES.ghostReward : RULES.winReward) + RULES.taskReward * Math.min(RULES.taskRewardMax, p.taskCount) : 0,
           quest: p.quest?.st === "done" ? p.quest.id : null,
-          bonus: !this.practice && p.quest?.st === "done" ? RULES.questReward : 0,
+          bonus: paid && p.quest?.st === "done" ? RULES.questReward : 0,
           stats: p.stats,
         })),
     };
@@ -1052,13 +1084,36 @@ export class Game {
   // 연습 판에서 주인이 시험해 보려고 아이템을 바로 받음(살아있는 네루일 때만)
   giveTest(id: string, k: string) {
     const p = this.players.get(id);
-    if (!this.practice || this.phase !== "play" || !p || p.role !== "sheep" || p.ghost) return;
+    if (!this.practice || this.phase !== "play" || !p) return;
+    if (p.role === "wolf") {
+      // 늑대 연습 — 유령에게 방해받는 느낌 보기(연습용 양이 대신 씀)
+      const d = [...this.players.values()].find((q) => q.role === "sheep");
+      if (k === "lights") {
+        this.lightsUntil = this.t + RULES.lightsSec;
+        this.events.push({ e: "lights", i: d?.idx ?? p.idx });
+      } else if (k === "fake" && d) {
+        d.pingUntil = this.t + RULES.fakeSec;
+        this.events.push({ e: "fake", i: d.idx });
+      }
+      return;
+    }
+    if (p.role !== "sheep") return;
+    if (k === "ghost" && !p.ghost && p.locker < 0) {
+      // 유령 체험 — 바로 불 끄기까지 써 볼 수 있게
+      this.stopTask(p);
+      p.item = null;
+      p.ghost = p.lights = true;
+      p.sprintReadyAt = 0;
+      return;
+    }
+    if (p.ghost) return;
     if ((ITEMS as readonly string[]).includes(k)) this.giveItem(p, k as ItemKind);
   }
 
   // 아이템 쓰기(F) — 부적은 들고만 있으면 저절로 발동하니까 눌러도 아무 일 없음
   useItem(id: string, dir?: number) {
     const p = this.players.get(id);
+    if (p?.role === "sheep" && p.ghost) return this.lightsOut(p);
     if (!p || p.role !== "sheep" || p.ghost || p.locker >= 0 || !p.item || this.phase !== "play") return;
     const k = p.item;
     if (k === "charm") return;
@@ -1125,6 +1180,7 @@ export class Game {
       rows.push([p.idx, Math.round(p.x * 100), Math.round(p.y * 100), p.dir, flags, Math.round(p.taskProg * 100), p.item ? ITEMS.indexOf(p.item) + 1 : 0]);
     }
     return { t: "s", ph: this.phase, tl: Math.max(0, Math.round(this.timeLeft * 10) / 10), pu: Math.round((this.phaseUntil - this.t) * 10) / 10, p: rows, b: this.boards.join(""),
+      lo: this.t < this.lightsUntil ? 1 : undefined, // 불이 꺼져 늑대 시야가 좁은 동안
       ba: this.bananas.flatMap((b) => [Math.round(b.x * 100), Math.round(b.y * 100)]),
       al: this.alarms.flatMap((a) => [Math.round(a.x * 100), Math.round(a.y * 100), this.t >= a.ringAt ? 1 : 0]),
       // 덫 [x, y, 상태(0 까는 중 · 1 작동 · 2 누가 걸림), 풀어 주는 진행(0~100), 혼자 빠져나오기까지 남은 초×10, 걸린 사람 번호(-1), …] 6개씩
@@ -1158,7 +1214,9 @@ export class Game {
       t: "me",
       done: [...p.doneTasks],
       lockers: RULES.lockerUses - p.lockerUses,
-      sprintIn: Math.max(0, Math.round((p.sprintReadyAt - this.t) * 10) / 10), // 질주 다시 쓰기까지 남은 초
+      sprintIn: Math.max(0, Math.round((Math.max(p.sprintReadyAt, p.ghost ? this.fakeReadyAt : 0) - this.t) * 10) / 10), // 질주(유령은 가짜 신호) 다시 쓰기까지 남은 초
+      // 유령: 불 끄기 [모은 임무 수, 쓸 수 있는지(0/1), 다시 끌 수 있기까지 남은 초]
+      li: p.ghost ? [p.lightN, p.lights ? 1 : 0, Math.max(0, Math.ceil(this.lightsReadyAt - this.t))] : undefined,
       quest: p.quest && { id: p.quest.id, n: Math.floor(p.quest.n), st: p.quest.st },
       item: p.item, // 들고 있는 아이템
       xrayIn: Math.max(0, Math.round((p.xrayUntil - this.t) * 10) / 10), // 투시 안경 남은 초

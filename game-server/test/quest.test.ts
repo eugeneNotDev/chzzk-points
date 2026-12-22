@@ -29,7 +29,7 @@ const doTask = (g: Game, a: ReturnType<typeof mk>["a"], i: number) => {
 { const { g, a, w } = mk("task2"); doTask(g, a, 0); doTask(g, a, 1);
   for (const id of ["a0", "a1", "a2"]) (g as any).catchSheep(w, g.players.get(id)); a.item = null; run(g, 0.2);
   for (const id of ["a0"]) if (!g.players.get(id)!.ghost) (g as any).catchSheep(w, g.players.get(id)); run(g, 0.2);
-  const r = g.result!.players.find((p) => p.id === "a0")!; ok(g.result!.winner === "wolf" && r.bonus === 100 && r.reward === 0, "져도 보너스"); }
+  const r = g.result!.players.find((p) => p.id === "a0")!; ok(g.result!.winner === "wolf" && r.bonus === 0 && r.reward === 0 && r.quest === "task2", "지면 보너스 없음(깬 기록은 남음)"); }
 { const { g, a, w } = mk("task2"); doTask(g, a, 0); a.item = null; (g as any).catchSheep(w, a); ok(a.quest!.st === "fail", "잡히면 실패"); doTask(g, a, 1); ok(a.quest!.n === 1 && a.stats.ghostTasks === 1, "유령 임무는 퀘스트에 안 셈"); }
 { const { g, a } = mk("combo6"); a.taskIdx = 0; for (let i = 0; i < 5; i++) g.skill("a0", true); g.skill("a0", false); ok(a.quest!.n === 0, "실패하면 연속 초기화"); for (let i = 0; i < 6; i++) g.skill("a0", true); ok(a.quest!.st === "done", "연속 6번"); }
 { const { a, end } = mk("nohide"); const r = end(); ok(r.quest === "nohide" && a.stats.hide === 0, "안 숨고 생존"); }

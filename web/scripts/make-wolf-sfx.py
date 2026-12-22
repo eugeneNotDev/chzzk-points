@@ -172,3 +172,15 @@ save("locker-search", mix((0, creak() * 0.7), (0.28, boom * 0.55), (0.28, noise(
 # 덫 — 깔 때 "철컥"(쇠 맞물림), 걸릴 때 "쾅!"(쇠 이빨이 닫힘 + 낮은 충격)
 save("trap-set", mix((0, clank(420) * 0.9), (0.07, clank(300) * 0.7), (0, noise(0.04) * env(int(SR * 0.04), 0.0005, 0.01, 5) * 0.5)))
 save("trap-snap", mix((0, noise(0.06) * env(int(SR * 0.06), 0.0005, 0.012, 5) * 1.0), (0, clank(520) * 1.0), (0.004, clank(380) * 0.9), (0, boom * 0.8)))
+# 유령이 불을 끌 때 — "파직, 파직" 전기 튀는 소리 뒤에 "부우웅" 힘이 빠지며 꺼짐
+def zap(sec=0.07):
+    x = t(sec)
+    return (np.sign(np.sin(2 * np.pi * 120 * x)) * 0.4 + noise(sec) * 0.8) * env(len(x), 0.0005, 0.02, 4)
+def power_down(sec=0.9):
+    x = t(sec)
+    f = 40 + 210 * np.exp(-x / 0.28)
+    p = 2 * np.pi * np.cumsum(f) / SR
+    return (np.sin(p) + 0.5 * np.sin(2 * p) + 0.3 * np.sign(np.sin(p))) * np.clip(x / 0.01, 0, 1) * np.exp(-x / 0.32) * 0.7
+save("lights-out", mix((0, zap()), (0.14, zap() * 0.8), (0.28, zap() * 0.9), (0.33, power_down())))
+# 늑대 화면에 위치 신호("!")가 뜰 때 — 낮은 "둥" 위로 불길하게 올라가는 두 음 "띠-링"
+save("signal", mix((0, tone(110, 0.35, ((1, 1), (2, 0.4)), a=0.003, d=0.1) * 0.6), (0, tone(988, 0.3, bell, d=0.12) * 0.7), (0.11, tone(1397, 0.55, bell, d=0.22) * 0.9), (0.115, tone(1480, 0.5, bell, d=0.16) * 0.25)))

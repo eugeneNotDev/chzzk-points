@@ -6,7 +6,7 @@ export const RULES = {
   ghostReward: 150, // 네루 승리 시 잡혀서 유령이 된 사람 기본 보상(P) — 절반
   taskReward: 30, // 네루 승리 시 끝낸 임무 하나당 더 받는 보상(P, 유령일 때 끝낸 것도). 지면 없음
   taskRewardMax: 8, // 임무 보상은 한 판에 이 개수까지
-  questReward: 100, // 판마다 받는 퀘스트를 깨면(이기든 지든) 받는 보너스(P)
+  questReward: 100, // 판마다 받는 퀘스트를 깨고 이기면 받는 보너스(P)
   dangerRange: 11, // 늑대가 이 거리(칸) 안이면 심장 소리가 들림 — 화면 GameCanvas.tsx DANGER_RANGE와 같게
   dangerRangeRage: 15, // 마지막 1분
   releaseSec: 10, // 시작 후 네루가 먼저 흩어지는 시간(늑대는 못 움직임)
@@ -39,6 +39,15 @@ export const RULES = {
   alarmRingSec: 4, // 울리는 시간 — 그동안 늑대 화면에 위치가 표시됨
   xraySec: 5, // 투시 안경: 늑대 위치가 보이는 시간
   charmStunSec: 1.5, // 부적: 잡힐 때 대신 깨지고 늑대가 이 시간 동안 튕겨서 못 움직임
+  // 유령의 방해 — 가짜 신호(질주 키): 유령이 있는 곳에 스킬 체크 실패와 똑같은 표시를 늑대에게 띄움
+  fakeSec: 3,
+  fakeCooldown: 25, // 한 사람이 다시 쓰기까지
+  fakeShared: 8, // 유령이 많아도 누가 쓰면 이 시간 동안은 아무도 못 씀
+  // 불 끄기(아이템 키): 유령이 임무를 lightsTasks개 끝낼 때마다 1회(한 번에 하나만 모아 둠). 늑대 시야가 잠깐 좁아짐
+  lightsTasks: 2,
+  lightsSec: 3,
+  lightsView: 2.2, // 그동안 늑대 시야(칸, 평소 6)
+  lightsShared: 15, // 한 번 꺼지면 다시 끌 수 있기까지(유령 전체)
   ghostSpeed: 3.6,
   radius: 0.3, // 캐릭터 충돌 반지름(칸)
   catchDist: 1.3, // 늑대가 E를 눌렀을 때 이 거리 안의 플레이어를 잡음(가로, 칸) — 앞으로 튀어 나가는 모션만큼 넉넉히

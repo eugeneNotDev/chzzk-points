@@ -1,0 +1,25 @@
+import { Game, type MapData } from "../src/game";
+import { RULES } from "../src/rules";
+import map from "./test-map.json";
+const ok = (c: unknown, m: string) => console.log(c ? "ok - " + m : "FAIL - " + m);
+const run = (g: Game, sec: number) => { const n = Math.round(sec * RULES.tickHz); for (let i = 0; i < n; i++) g.tick(1 / RULES.tickHz); };
+const g = new Game(map as MapData, "OWNER");
+for (const id of ["OWNER", "a", "b", "c"]) { g.join(id, id); g.setJoined(id, true); }
+g.start(); run(g, RULES.releaseSec + 0.2);
+const w = g.players.get("OWNER")!, a = g.players.get("a")!, b = g.players.get("b")!;
+const flag = (p: { idx: number }) => (g.snapshot() as any).p.find((r: number[]) => r[0] === p.idx)[4];
+g.sprint("a"); ok(a.pingUntil === 0, "살아 있으면 질주(가짜 신호 아님)");
+a.item = b.item = null; (g as any).catchSheep(w, a); (g as any).catchSheep(w, b);
+g.sprint("a"); ok(a.pingUntil === 0, "잡힌 직후 3초는 못 씀"); run(g, 3.1);
+g.sprint("a"); ok(flag(a) & 16, "가짜 신호가 늑대에게 보임"); g.sprint("b"); ok(!(flag(b) & 16), "다른 유령은 8초 동안 못 씀");
+ok((g.privateState("b") as any).sprintIn > 7, "남은 시간은 전체 쿨타임까지 알려 줌");
+run(g, 3.2); ok(!(flag(a) & 16), "3초 뒤 사라짐"); run(g, 5); g.sprint("a"); ok(!(flag(a) & 16), "본인은 25초 쿨타임"); g.sprint("b"); ok(flag(b) & 16, "8초 지나면 다른 유령은 가능");
+g.useItem("a"); ok(g.lightsUntil === 0, "임무 전엔 불 못 끔");
+const task = (p: typeof a, i: number) => { const t = (map as MapData).tasks[i]; p.x = t.x + 0.5; p.y = t.y + 0.5; p.want = null; p.dx = p.dy = 0; p.taskIdx = i; p.acting = true; p.taskProg = 0.9999; run(g, 0.2); };
+task(a, 0); ok(!a.lights && a.lightN === 1, "임무 1/2"); task(a, 1); ok(a.lights && a.lightN === 0, "임무 2개면 충전"); task(a, 2); ok(a.lightN === 0, "하나만 모아 둠");
+task(b, 0); task(b, 1);
+g.useItem("a"); const s = g.snapshot() as any; ok(s.lo === 1 && !a.lights && s.ev.some((e: any) => e.e === "lights"), "불 꺼짐");
+g.useItem("b"); ok(b.lights, "15초 안엔 다른 유령도 못 끄고 충전은 남음"); run(g, RULES.lightsSec + 0.2); ok((g.snapshot() as any).lo === undefined, "3초 뒤 켜짐");
+run(g, RULES.lightsShared); g.useItem("b"); ok(!b.lights && (g.snapshot() as any).lo === 1, "15초 뒤엔 가능");
+{ const q = new Game(map as MapData, "OWNER"); q.join("OWNER", "u"); q.setJoined("OWNER", true); q.start(true); run(q, 11); q.giveTest("OWNER", "ghost"); run(q, 1); ok(q.phase === "play" && q.players.get("OWNER")!.ghost, "유령 체험 중 판이 안 끝남"); q.useItem("OWNER"); ok(q.lightsUntil > 0, "체험에서 바로 불 끄기"); }
+{ const q = new Game(map as MapData, "OWNER"); q.join("OWNER", "u"); q.setJoined("OWNER", true); q.start(false, true); run(q, 11); q.giveTest("OWNER", "lights"); q.giveTest("OWNER", "fake"); ok((q.snapshot() as any).lo === 1 && (q.snapshot() as any).p.some((r: number[]) => r[4] & 16), "늑대 연습에서 방해 체험"); q.giveTest("OWNER", "ext"); ok(!q.players.get("OWNER")!.item, "늑대는 아이템 못 받음"); }
