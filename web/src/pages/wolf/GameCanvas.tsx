@@ -15,7 +15,7 @@ type Props = { assets: Assets; onEvent: (e: GameEvent) => void };
 
 // 시야 반지름(칸)
 const VIEW = { sheep: 5, ghost: 9, wolf: 6 }; // 시야(칸) — 늑대가 조금 더 멀리 봄(네루는 질주·문·사물함으로 버팀)
-const DANGER_RANGE = 7; // 늑대가 이 거리 안이면 화면 가장자리가 붉어짐
+const DANGER_RANGE = 11; // 늑대가 이 거리(칸) 안이면 심장 소리·붉은 테두리 — 시야(5칸)보다 넉넉히 멀리서부터 알려줌
 const TOUCH = typeof matchMedia !== "undefined" && matchMedia("(pointer: coarse)").matches;
 const SKILL_MS = 1150; // 바늘이 한 바퀴 도는 시간
 const SKILL_ZONE = 46; // 성공 구간 크기(도)
