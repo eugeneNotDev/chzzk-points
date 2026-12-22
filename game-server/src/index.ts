@@ -9,6 +9,9 @@ import { RULES } from "./rules";
 import { DYE_COUNT, LOOK_LIMITS } from "./looks";
 import { MAPS } from "./maps";
 
+// 스페셜 외형 무료 개방 끝나는 시각(2026-12-23 00:00 한국 시간)
+const SKIN_FREE_UNTIL = Date.parse("2026-12-22T15:00:00Z");
+
 export interface Env {
   ROOM: DurableObjectNamespace<Room>;
   ME_URL: string; // 팬보드 me 함수 주소 — 로그인 토큰 확인용
@@ -210,7 +213,8 @@ export class Room extends DurableObject<Env> {
           return Number.isInteger(v) && v >= 0 && v < DYE_COUNT ? v : 0;
         };
         // 스페셜 외형은 아직 판매 전 — 관리자만 입을 수 있음(판매를 열면 산 사람인지 확인하는 걸로 바꿈)
-        const skin = conn.admin ? pick("skin", -1) : -1;
+        // 12/22 방송 특별 개방: 이날 자정(한국 시간)까지는 누구나 입을 수 있음
+        const skin = conn.admin || Date.now() < SKIN_FREE_UNTIL ? pick("skin", -1) : -1;
         this.game.setLook(id, { body: pick("body"), eyes: pick("eyes"), outfit: pick("outfit"), hair: pick("hair"), acc: pick("acc", -1), skin, oc: dye("oc"), hc: dye("hc"), ac: dye("ac") });
         this.rosterDirty = true;
         break;

@@ -651,7 +651,7 @@ function Closet({
           {colorTab && <ClosetColors assets={assets} look={look} onPick={onPick} />}
           {skinTab && (
             <p className={styles.skinNote}>
-              {admin ? "관리자는 스페셜 외형을 모두 입을 수 있어요." : "스페셜 외형은 곧 포인트로 열 수 있어요."} 스페셜 외형을 입으면 머리·옷·액세서리 대신 이 모습으로 나와요.
+              {admin ? "관리자는 스페셜 외형을 모두 입을 수 있어요." : skinFree() ? "오늘 방송 특별 개방! 오늘 자정까지 스페셜 외형을 누구나 입을 수 있어요." : "스페셜 외형은 곧 포인트로 열 수 있어요."} 스페셜 외형을 입으면 머리·옷·액세서리 대신 이 모습으로 나와요.
             </p>
           )}
 
@@ -674,7 +674,7 @@ function Closet({
                 ? styles_.map(([st, idxs]) => ({ key: st, i: styleRep(idxs), on: st === curStyle && (look.skin ?? -1) < 0, colors: idxs.map((k) => items[k].c) }))
                 : items.map((_, i) => ({ key: i, i, on: cur === i && (skinTab || (look.skin ?? -1) < 0), colors: [] as string[] }))
               ).map((it) => {
-                const locked = skinTab && !admin;
+                const locked = skinTab && !admin && !skinFree();
                 return (
                   <li key={it.key}>
                     <button
@@ -948,6 +948,10 @@ function RotateGate() {
     </div>
   );
 }
+
+// 스페셜 외형 무료 개방(2026-12-23 00:00 한국 시간까지) — 게임 서버도 같은 시각으로 막음
+const SKIN_FREE_UNTIL = Date.parse("2026-12-22T15:00:00Z");
+const skinFree = () => Date.now() < SKIN_FREE_UNTIL;
 
 // ── 게임 화면 + 위에 겹치는 표시들 ─────────────────────
 type Toast = { id: number; text: string; tone?: "red" | "gold" };
