@@ -47,10 +47,16 @@ export function setSfxSilent(on: boolean) {
   silent = on;
 }
 
+// 늑대가 가까우면 심장 소리가 묻히지 않게 다른 효과음을 줄임(0 그대로 ~ 1 가장 많이 줄임)
+let duck = 0;
+export function setSfxDuck(k: number) {
+  duck = Math.max(0, Math.min(1, k));
+}
+
 export function playSfx(name: SfxName, volume = 1) {
   if (silent) return;
   const st = getSettings();
-  const v = volume * st.sfx * (name === "heartbeat" ? st.heartbeat : 1);
+  const v = volume * st.sfx * (name === "heartbeat" ? st.heartbeat : 1 - 0.6 * duck);
   if (v <= 0) return;
   const c = ensure();
   const buf = buffers.get(name);

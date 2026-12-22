@@ -7,7 +7,7 @@ import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as R
 import { DoorClosed, DoorOpen, EyeOff, Hammer, Hand, Search, Wrench, Zap } from "lucide-react";
 import { F, ITEM_INFO, ITEMS, live, send, wolfState, type GameEvent, type ItemKind, type MapInfo, type Row, type Rules, type Snap } from "../../lib/wolf";
 import { animRect, characterSheet, frameRect, FRAME_H, FRAME_W, TILE, type Assets } from "./sprites";
-import { playSfx, unlockSfx } from "./sfx";
+import { playSfx, setSfxDuck, unlockSfx } from "./sfx";
 import { actionOf, getSettings, keyLabel } from "./settings";
 import styles from "./Wolf.module.css";
 
@@ -272,6 +272,7 @@ export function GameCanvas({ assets, onEvent }: Props) {
     let last = performance.now();
     const sentPos = { x: 0, y: 0, at: 0 };
     let nextBeatAt = 0;
+    let lastBeatAt = 0;
     let wasFrozen = false;
     let shakeUntil = 0; // 사물함에서 튕겨 나올 때 화면 흔들림
     // 다른 사람 위치를 부드럽게 따라가게(위치를 초당 10번 받아서 생기는 미세한 끊김을 메움)
@@ -1409,6 +1410,7 @@ export function GameCanvas({ assets, onEvent }: Props) {
       }
 
       // 위험 신호 — 살아있는 네루에게 늑대가 가까우면 화면 가장자리가 붉게 뜀
+      let dangerK = 0;
       if (me && !iAmWolf && !iAmGhost && snap.ph === "play") {
         const wolf = list.find((p) => p.flags & F.wolf);
         if (wolf) {
@@ -1416,9 +1418,13 @@ export function GameCanvas({ assets, onEvent }: Props) {
           if (d < DANGER_RANGE) {
             const k = 1 - d / DANGER_RANGE;
             // 가까울수록 빠르고 크게 두근
+            dangerK = k;
             if (now >= nextBeatAt) {
               playSfx("heartbeat", 0.55 + 0.45 * k); // 설정의 심장 박동 크기가 한 번 더 곱해짐
               nextBeatAt = now + 1150 - 700 * k;
+              lastBeatAt = now;
+              // 폰은 진동도(안드로이드) — 임무 소리에 묻혀도 손으로 느껴지게
+              if (TOUCH && k > 0.15) navigator.vibrate?.(k > 0.6 ? [45, 90, 35] : [30]);
             }
             // 멀리 있어도 확실히 보이게 최소 세기를 두고, 화면 테두리 쪽을 진하게
             const beat = 0.55 + 0.45 * Math.abs(Math.sin(t * (2 + 4 * k)));
@@ -1436,6 +1442,33 @@ export function GameCanvas({ assets, onEvent }: Props) {
             g.strokeRect(bw / 2, bw / 2, canvas.width - bw, canvas.height - bw);
           }
         }
+      }
+
+      setSfxDuck(dangerK);
+      // 내 캐릭터 가슴의 작은 심장 — 쿵·쿵(두 번) 뛰고, 늑대가 가까울수록 빨라지고 커짐
+      if (dangerK > 0 && me) {
+        const [hx, hy] = toScreen(me.x, me.y - 0.12);
+        const dt = now - lastBeatAt;
+        const pop = Math.exp(-dt / 100) + (dt > 170 ? 0.75 * Math.exp(-(dt - 170) / 100) : 0);
+        const size = (4 + 2.5 * dangerK) * (1 + 0.6 * Math.min(1, pop)) * zoom * dpr;
+        g.save();
+        g.translate(hx, hy);
+        g.globalAlpha = 0.55 + 0.45 * Math.max(dangerK, pop);
+        g.shadowColor = "rgba(255,40,60,0.9)";
+        g.shadowBlur = (6 + 14 * pop) * dpr;
+        g.fillStyle = "#ff3b4e";
+        g.beginPath();
+        g.moveTo(0, size * 0.35);
+        g.bezierCurveTo(-size * 1.1, -size * 0.35, -size * 0.45, -size * 1.05, 0, -size * 0.45);
+        g.bezierCurveTo(size * 0.45, -size * 1.05, size * 1.1, -size * 0.35, 0, size * 0.35);
+        g.closePath();
+        g.fill();
+        g.shadowBlur = 0;
+        g.fillStyle = "rgba(255,255,255,0.55)";
+        g.beginPath();
+        g.arc(-size * 0.38, -size * 0.52, size * 0.14, 0, Math.PI * 2);
+        g.fill();
+        g.restore();
       }
 
       // ── 겹쳐 그리는 안내 ──
