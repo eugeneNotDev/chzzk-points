@@ -3,10 +3,11 @@
 맵 하나 = tools/maps/<id>.py 의 build(kit) 함수. 공통 뼈대(쪼갠 구조):
   위 방(y2~8) / 벽 9~10 / 큰 복도(11~14) / 벽 15~16 / 가운데 방(17~23) / 벽 24~25 / 아래 방(26~31)
   세로 복도 두 줄(x21~22, x43~44)이 큰 복도에서 맨 아래까지 내려감.
-가로벽은 2칸 두께(앞면이 보이게), 세로벽은 1칸. 가로벽 윗칸은 지나갈 수 있음(캐릭터가 벽 뒤로 살짝 들어가 가려짐).
+가로벽은 2칸 두께(앞면이 보이게), 세로벽은 1칸. 벽은 윗칸까지 다 막힘(기둥과 높이가 같아야 벽을 따라 걸을 때 안 걸림).
 
 가구 놓기: put(시트, 픽셀 박스, 왼쪽 칸 x, 맨 아래 칸 y, 막히는 줄 수)
-  - 그림의 아랫변을 칸 y의 아랫변에 맞춰 놓음. 막히는 칸 = 그림이 실제로 덮는 칸들의 아래쪽 '막히는 줄 수' 줄.
+  - 막히는 물건은 그림 둘레의 투명한 여백을 잘라 내고 아랫변을 칸 y의 아랫변에 맞춰 놓음.
+  - 이동은 칸이 아니라 그림이 실제로 차지하는 네모(rects)로 막음 — 보이는 대로 막히고 보이는 대로 지나감.
   - 막히는 줄 수 0이면 벽 장식·바닥 깔개(안 막힘).
 check()가 문 앞 막힘, 그림이 문을 가림, 투명한데 막힌 칸, 못 가는 곳, 한 칸 막다른 틈을 잡아냄.
 """
@@ -76,49 +77,67 @@ class Kit:
         self.g[y][x] = "#"
 
     # ── 가구 ──
-    def put(self, sheet, box, tx, fy, solid=1, dx=0):
+    def put(self, sheet, box, tx, fy, solid=1, dx=0, foot=20):
+        """foot: 발치로 볼 높이(px) — 다리가 가늘거나 짧은 물건(커튼 등)은 크게 줌"""
         x0, y0, x1, y1 = box
+        if solid:  # 투명한 여백 잘라 내기(그림이 떠 보이거나 빈 곳이 막히지 않게)
+            bb = self.sheet(sheet).crop(box).getchannel("A").point(lambda v: 255 if v > 40 else 0).getbbox()
+            x0, y0, x1, y1 = x0 + bb[0], y0 + bb[1], x0 + bb[2], y0 + bb[3]
+            box = (x0, y0, x1, y1)
         w, h = x1 - x0, y1 - y0
-        tw = max(1, math.ceil(w / T - 0.05))
+        tw = max(1, math.ceil(w / T - 0.16))
         px = round(tx * T + (tw * T - w) / 2 + dx)
         py = round((fy + 1) * T - h)
-        f = {"sheet": sheet, "box": box, "px": px, "py": py, "w": w, "h": h, "fy": int(fy), "solid": solid}
+        if solid:  # 벽 밖으로 삐져나가지 않게 방 안으로 밀어 넣음
+            cx = int(tx)
+            if self.floor_at(cx, int(fy)):
+                lo = hi = cx
+                while self.floor_at(lo - 1, int(fy)):
+                    lo -= 1
+                while self.floor_at(hi + 1, int(fy)):
+                    hi += 1
+                if w <= (hi + 1 - lo) * T:
+                    px = min(max(px, lo * T), (hi + 1) * T - w)
+        f = {"sheet": sheet, "box": box, "px": px, "py": py, "w": w, "h": h, "fy": int(fy), "solid": solid, "foot": foot}
         self.furn.append(f)
         return f
 
-    def hide(self, sheet, box, tx, fy):
-        f = self.put(sheet, box, tx, fy, 1)
+    def hide(self, sheet, box, tx, fy, foot=20):
+        f = self.put(sheet, box, tx, fy, 1, foot=foot)
         self.hides.append(f)
         return f
 
     def task(self, x, y, name, obj=None):
         self.tasks.append({"x": x, "y": y, "name": name, "obj": obj})
 
-    def solid_tiles(self, f):
-        """그림이 실제로 덮는 칸 중 아래쪽 solid 줄. 칸 안에 그림 픽셀이 10% 넘게 있어야 막힘
-        (그림 가장자리 몇 픽셀이 옆 칸에 걸쳤다고 그 칸까지 막지 않게 — 한 칸짜리가 두 칸 먹는 일 방지)"""
+    def rect(self, f):
+        """가구가 실제로 막는 네모(칸 단위) — 아래쪽 solid 줄 높이 안에서, 발치(맨 아래 20px)에 그림이 있는 폭"""
         if f["solid"] <= 0:
+            return None
+        if "_rect" in f:
+            return f["_rect"]
+        a = self.piece(f).getchannel("A").load()
+        w, h = f["w"], f["h"]
+        foot = min(f["foot"], h)
+        cols = [x for x in range(w) if sum(a[x, y] > 40 for y in range(h - foot, h)) >= foot * 0.3]
+        xs = (min(cols), max(cols) + 1) if cols else (0, w)
+        top = max(0, h - f["solid"] * T)
+        inset = 3 if xs[1] - xs[0] > 16 else 1
+        f["_rect"] = [round(v / T, 3) for v in (f["px"] + xs[0] + inset, f["py"] + top + 2, f["px"] + xs[1] - inset, f["py"] + h)]
+        return f["_rect"]
+
+    def solid_tiles(self, f):
+        """가구가 3분의 1 넘게 차지하는 칸(시야·임무 자리·숨는 곳에서 나올 자리를 정할 때만 씀)"""
+        q = self.rect(f)
+        if not q:
             return []
-        if "_tiles" in f:
-            return f["_tiles"]
-        a = self.piece(f).getchannel("A").point(lambda v: 255 if v > 40 else 0)
         out = []
-        for y in range(f["fy"] - f["solid"] + 1, f["fy"] + 1):
-            for x in range(f["px"] // T - 1, (f["px"] + f["w"]) // T + 2):
-                box = (max(0, x * T - f["px"]), max(0, y * T - f["py"]), min(f["w"], (x + 1) * T - f["px"]), min(f["h"], (y + 1) * T - f["py"]))
-                if box[2] <= box[0] or box[3] <= box[1]:
-                    continue
-                n = sum(a.crop(box).histogram()[255:])
-                if n >= 0.10 * T * T:
+        for y in range(int(q[1]), math.ceil(q[3])):
+            for x in range(int(q[0]), math.ceil(q[2])):
+                area = (min(q[2], x + 1) - max(q[0], x)) * (min(q[3], y + 1) - max(q[1], y))
+                if area >= 0.33:
                     out.append((x, y))
-        # 한 줄 안에서는 왼쪽 끝~오른쪽 끝을 다 막음(식탁 의자 사이 같은 그림 틈에 끼지 않게)
-        filled = []
-        for y in sorted(set(t[1] for t in out)):
-            xs = [t[0] for t in out if t[1] == y]
-            filled += [(x, y) for x in range(min(xs), max(xs) + 1)]
-        out = filled
-        f["_tiles"] = out
-        return out
+        return out or [(int((q[0] + q[2]) / 2), f["fy"])]
 
     # ── 칸 판정 ──
     def is_wall(self, x, y):
@@ -129,16 +148,8 @@ class Kit:
             return self.g[y][x]
         return None
 
-    def _back_candidate(self, x, y):
-        return (0 <= x < self.W and 0 < y < self.H - 2 and self.is_wall(x, y) and self.is_wall(x, y + 1)
-                and self.floor_at(x, y - 1) is not None and self.floor_at(x, y + 2) is not None)
-
-    def wall_back(self, x, y):
-        """두 칸 가로벽의 윗칸 — 지나갈 수 있음(위쪽 방에서 내려오면 벽 뒤로 한 칸 들어감)"""
-        return self._back_candidate(x, y) and (self._back_candidate(x - 1, y) or self._back_candidate(x + 1, y))
-
     def solid_grid(self):
-        s = [["#" if self.is_wall(x, y) and not self.wall_back(x, y) else "." for x in range(self.W)] for y in range(self.H)]
+        s = [["#" if self.is_wall(x, y) else "." for x in range(self.W)] for y in range(self.H)]
         for f in self.furn:
             for x, y in self.solid_tiles(f):
                 if 0 <= x < self.W and 0 <= y < self.H:
@@ -192,25 +203,9 @@ class Kit:
         return out
 
     def build_front(self):
-        """캐릭터 앞에 그려질 수 있는 것(벽 앞면·가구)만 모은 투명 그림 + 조각 목록(base 아래로 선 캐릭터만 앞에 그려짐)"""
+        """캐릭터 앞에 그려질 수 있는 것(가구)만 모은 투명 그림 + 조각 목록(base 아래로 선 캐릭터만 앞에 그려짐)"""
         out = Image.new("RGBA", (self.W * T, self.H * T))
         pieces = []
-        for y in range(self.H):
-            x = 0
-            while x < self.W:
-                if not self.wall_back(x, y):
-                    x += 1
-                    continue
-                x0 = x
-                while x < self.W and self.wall_back(x, y):
-                    x += 1
-                for xx in range(x0, x):
-                    below = self.floor_at(xx, y + 2)
-                    out.paste(self.wall_face(below, 0), (xx * T, y * T))
-                    out.paste(self.wall_face(below, 1), (xx * T, (y + 1) * T))
-                pieces.append({"x": x0 * T, "y": y * T, "w": (x - x0) * T, "h": 2 * T, "base": y + 2})
-        for im, x, y in self.overlays:  # 벽에 겹친 그림(쇠창살 등)도 벽 앞면과 같이 가려야 함
-            out.alpha_composite(im, (x, y))
         for f in self.furn:
             out.alpha_composite(self.piece(f), (f["px"], f["py"]))
             pieces.append({"x": f["px"], "y": f["py"], "w": f["w"], "h": f["h"], "base": f["fy"] + 1})
@@ -266,6 +261,91 @@ class Kit:
         tiles.sort(key=lambda t: (solid[t[1] + 1][t[0]] == "#", abs(t[0] + 0.5 - cx)))
         return tiles[0]
 
+    # ── 걸어 보기 ──
+    def blocked(self, x, y, r=0.3):
+        for ty in range(math.floor(y - r), math.floor(y + r) + 1):
+            for tx in range(math.floor(x - r), math.floor(x + r) + 1):
+                if self.is_wall(tx, ty):
+                    return True
+        return any(x + r > q[0] and x - r < q[2] and y + r > q[1] and y - r < q[3] for q in self.rects_near(x, y))
+
+    def rects(self):
+        return [q for q in (self.rect(f) for f in self.furn) if q]
+
+    def rects_near(self, x, y):
+        if not hasattr(self, "_near"):
+            self._near = {}
+            for q in self.rects():
+                for ty in range(int(q[1]) - 1, int(q[3]) + 2):
+                    for tx in range(int(q[0]) - 1, int(q[2]) + 2):
+                        self._near.setdefault((tx, ty), []).append(q)
+        return self._near.get((int(x), int(y)), [])
+
+    def walk(self, start=None, within=None):
+        s = start or (self.spawns[0][0] * 10 + 5, self.spawns[0][1] * 10 + 5)
+        seen, stack = {s}, [s]
+        while stack:
+            a, b = stack.pop()
+            for n in ((a + 1, b), (a - 1, b), (a, b + 1), (a, b - 1)):
+                if n in seen or (within and not within(n[0] / 10, n[1] / 10)) or self.blocked(n[0] / 10, n[1] / 10, 0.295):
+                    continue
+                seen.add(n)
+                stack.append(n)
+        return seen
+
+    def tight_gaps(self, near):
+        """물건끼리·물건과 옆 벽 사이의 어정쩡한 틈 — 틈의 양쪽이 다 걸을 수 있는 곳일 때만(벽에 붙은 물건 사이는 지나갈 일이 없음)"""
+        open_v = lambda x0, x1, y0, y1: near((x0 + x1) / 2, y0 - 0.4, 0.3) and near((x0 + x1) / 2, y1 + 0.4, 0.3)
+        open_h = lambda x0, x1, y0, y1: near(x0 - 0.4, (y0 + y1) / 2, 0.3) and near(x1 + 0.4, (y0 + y1) / 2, 0.3)
+        out, rs = [], self.rects()
+        for i, q in enumerate(rs):
+            for p in rs[i + 1:]:
+                oy, ox = min(q[3], p[3]) - max(q[1], p[1]), min(q[2], p[2]) - max(q[0], p[0])
+                if oy > 0.3:
+                    g = max(p[0] - q[2], q[0] - p[2])
+                    through = 0.34 < g < 0.7 and open_v(min(q[2], p[2]), max(q[0], p[0]), max(q[1], p[1]), min(q[3], p[3]))
+                elif ox > 0.3:
+                    g = max(p[1] - q[3], q[1] - p[3])
+                    through = 0.34 < g < 0.7 and open_h(max(q[0], p[0]), min(q[2], p[2]), min(q[3], p[3]), max(q[1], p[1]))
+                else:
+                    continue
+                if through:
+                    out.append((tuple(q), tuple(p), g))
+            y = int((q[1] + q[3]) / 2)
+            left, right = int(q[0]), int(q[2])
+            while not self.is_wall(left, y):
+                left -= 1
+            while not self.is_wall(right, y):
+                right += 1
+            for g, side, a, b in ((q[0] - left - 1, "왼쪽 벽", left + 1, q[0]), (right - q[2], "오른쪽 벽", q[2], right)):
+                if 0.34 < g < 0.7 and open_v(a, b, q[1], q[3]):
+                    out.append((tuple(q), side, g))
+        return out
+
+    def split_rooms(self, seen):
+        """방마다 방 안에서만 걸었을 때 한 덩어리인지"""
+        out, done = [], set()
+        for y in range(self.H):
+            for x in range(self.W):
+                if not self.floor_at(x, y) or (x, y) in done:
+                    continue
+                c, comp, st = self.g[y][x], set(), [(x, y)]
+                while st:
+                    a, b = st.pop()
+                    if (a, b) in comp or self.floor_at(a, b) != c:
+                        continue
+                    comp.add((a, b))
+                    st += [(a + 1, b), (a - 1, b), (a, b + 1), (a, b - 1)]
+                done |= comp
+                pts = {p for p in seen if (p[0] // 10, p[1] // 10) in comp}
+                if not pts:
+                    continue
+                part = self.walk(next(iter(pts)), lambda u, v: (int(u), int(v)) in comp)
+                if len(part) < len(pts) * 0.97:
+                    other = next(iter(pts - part))
+                    out.append(f"방이 가구로 끊김: {(x, y)} 방 안에서 {next(iter(part))} ↮ {other}")
+        return out
+
     # ── 검사 ──
     def check(self, quiet=False):
         solid = self.solid_grid()
@@ -295,37 +375,31 @@ class Kit:
         for s in self.spawns + [self.wolf]:
             if solid[s[1]][s[0]] == "#":
                 bad.append(f"시작 칸 막힘 {s}")
-        # 갈 수 있는 곳(문 열림 기준) — 플레이어 시작에서 퍼져 나감
-        seen = set()
-        stack = [tuple(self.spawns[0])]
-        while stack:
-            x, y = stack.pop()
-            if (x, y) in seen or not (0 <= x < self.W and 0 <= y < self.H) or solid[y][x] == "#":
-                continue
-            seen.add((x, y))
-            stack += [(x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)]
+        # 실제 캐릭터 크기(반지름 0.3칸)로 0.1칸씩 걸어 보며 갈 수 있는 곳을 다 찾음(문 열림 기준)
+        seen = self.walk()
+        near = lambda x, y, r: any((a, b) in seen for a in range(round((x - r) * 10), round((x + r) * 10) + 1) for b in range(round((y - r) * 10), round((y + r) * 10) + 1))
         for t in self.tasks:
-            if (t["x"], t["y"]) not in seen:
+            if not near(t["x"] + 0.5, t["y"] + 0.5, 0.3):
                 bad.append(f"못 가는 임무 {t['name']}")
         for s in self.spawns + [self.wolf]:
-            if tuple(s) not in seen:
+            if (s[0] * 10 + 5, s[1] * 10 + 5) not in seen:
                 bad.append(f"못 가는 시작 칸 {s}")
         for f in self.hides:
             lx, ly = self.locker_tile(f, solid)
-            if not any((lx + ox, ly + oy) in seen for ox, oy in ((0, 1), (0, -1), (1, 0), (-1, 0))):
+            if not any(near(lx + 0.5 + ox * 1.1, ly + 0.5 + oy * 1.1, 0.35) for ox, oy in ((0, 1), (0, -1), (1, 0), (-1, 0))):
                 bad.append(f"숨는 곳 앞에 설 데가 없음 ({lx},{ly})")
-        lost = [(x, y) for y in range(self.H) for x in range(self.W) if solid[y][x] == "." and self.floor_at(x, y) and (x, y) not in seen]
+        lost = [(x, y) for y in range(self.H) for x in range(self.W) if solid[y][x] == "." and not near(x + 0.5, y + 0.5, 0.45)]
         if lost:
-            bad.append(f"갇힌 바닥 {len(lost)}칸 예: {lost[:6]}")
-        # 한 칸 막다른 틈(세 방향이 막힌 빈 칸) — 끼이기 쉬움
-        for (x, y) in seen:
-            if (x, y) in door_tiles or self.wall_back(x, y):
-                continue
-            nb = [(x + ox, y + oy) for ox, oy in ((0, 1), (0, -1), (1, 0), (-1, 0))]
-            n = sum(solid[b][a] == "#" for a, b in nb)
-            furn_sides = sum(solid[b][a] == "#" and not (self.is_wall(a, b) and not self.wall_back(a, b)) for a, b in nb)
-            if n >= 3 and furn_sides >= 2:
-                bad.append(f"막다른 한 칸 ({x},{y})")
+            bad.append(f"갇힌 바닥 {len(lost)}칸 예: {lost[:8]}")
+        # 눈에는 틈이 보이는데 못 지나가는 곳: 물건과 물건·벽 사이가 0.3~0.7칸
+        for a, b, g in self.tight_gaps(near):
+            bad.append(f"어정쩡한 틈 {g:.2f}칸 {a} ↔ {b}")
+        for f in self.furn:
+            if f["solid"] and (self.is_wall(int((f["px"] + 5) / T), f["fy"]) or self.is_wall(int((f["px"] + f["w"] - 5) / T), f["fy"])):
+                bad.append(f"벽 밖으로 삐져나감 {f['sheet']}{f['box']} 칸 {f['px'] / T:.1f},{f['fy']}")
+        # 방 안이 가구로 끊겨 멀리 돌아가야 하는 곳
+        for d in self.split_rooms(seen):
+            bad.append(d)
         if not quiet:
             for b in bad:
                 print("  !", b)
@@ -356,6 +430,8 @@ class Kit:
             "w": self.W,
             "h": self.H,
             "solid": ["".join(r) for r in solid],
+            "walls": ["".join("#" if self.is_wall(x, y) else "." for x in range(self.W)) for y in range(self.H)],
+            "rects": self.rects(),
             "sheepSpawns": self.spawns,
             "wolfSpawn": self.wolf,
             "tasks": [{"x": t["x"], "y": t["y"], "name": t["name"], "obj": o, **self.task_box(t)} for t, o in zip(self.tasks, objs[:nt])],

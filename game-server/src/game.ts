@@ -7,7 +7,9 @@ export type MapData = {
   name: string;
   w: number;
   h: number;
-  solid: string[]; // 줄마다 글자 하나가 한 칸: '#' 벽, '.' 바닥
+  solid: string[]; // 줄마다 글자 하나가 한 칸: '#' 벽·가구, '.' 바닥 (시야·나올 자리 찾기용)
+  walls?: string[]; // 벽만(이동 판정용)
+  rects?: number[][]; // 가구가 실제로 막는 네모 [x0,y0,x1,y1](칸 단위)
   sheepSpawns: [number, number][];
   wolfSpawn: [number, number];
   tasks: { x: number; y: number; name: string; box?: [number, number, number, number] }[];
@@ -18,39 +20,48 @@ export type MapData = {
 // acc·skin -1 = 없음. skin(스페셜 외형)이 있으면 그것만 통째로 입음. oc·hc·ac: 옷·머리·액세서리 물들이기(0 원래 색, 1~ DYES 순서)
 export type Look = { body: number; eyes: number; outfit: number; hair: number; acc: number; skin: number; oc: number; hc: number; ac: number };
 export type Phase = "lobby" | "release" | "play" | "end";
-// 벽에 막히면 축마다 따로 미끄러지고, 한 칸짜리 틈(책상 사이·가구와 벽 사이) 앞에서 살짝 어긋나 있으면
-// 틈 가운데 쪽으로 밀어 넣어 줌. 화면 쪽(web/src/pages/wolf/GameCanvas.tsx makeMover)과 똑같아야 함.
-export function slide(p: { x: number; y: number }, mx: number, my: number, r: number, solid: (x: number, y: number) => boolean) {
-  const blocked = (x: number, y: number) =>
-    solid(Math.floor(x - r), Math.floor(y - r)) || solid(Math.floor(x + r), Math.floor(y - r)) ||
-    solid(Math.floor(x - r), Math.floor(y + r)) || solid(Math.floor(x + r), Math.floor(y + r));
-  // 막힌 방향(axis)으로 가려 할 때, 옆 칸 가운데 줄(0.6칸 안)에 서면 지나갈 수 있으면 그쪽으로 조금 옮김
-  const nudge = (along: number, side: number, test: (c: number) => boolean) => {
-    const base = Math.floor(side);
-    let best: number | null = null;
-    for (const c of [base - 0.5, base + 0.5, base + 1.5]) {
-      const d = c - side;
-      if (Math.abs(d) > 0.7 || Math.abs(d) < 1e-6 || !test(c)) continue;
-      if (best === null || Math.abs(d) < Math.abs(best - side)) best = c;
+// 이동 — 가로·세로를 따로 움직이고, 모서리에 살짝(0.45칸 안) 걸리면 비켜 갈 수 있는 쪽으로 돌려 줌.
+// hit(x, y): 그 자리에 섰을 때 벽·가구·닫힌 문에 닿는지. 서버(game-server/src/game.ts)와 화면(web/src/pages/wolf/GameCanvas.tsx)이 똑같아야 함.
+export function slide(p: { x: number; y: number }, mx: number, my: number, hit: (x: number, y: number) => boolean) {
+  const axis = (m: number, other: number, at: (a: number, b: number) => boolean, go: (a: number, b: number) => void) => {
+    if (!m) return;
+    if (!at(m, 0)) return go(m, 0);
+    // 벽에 딱 붙을 때까지 조금씩
+    if (!at(m / 2, 0)) return go(m / 2, 0);
+    if (Math.abs(other) > Math.abs(m)) return;
+    const first = other < 0 ? -1 : 1;
+    for (let d = 0.05; d <= 0.451; d += 0.05) {
+      for (const s of [first, -first]) {
+        if (at(0, s * d) || at(m, s * d)) continue;
+        const step = Math.min(d, Math.abs(m));
+        if (!at(0, s * step)) go(0, s * step);
+        return;
+      }
     }
-    if (best === null) return side;
-    const d = best - side;
-    return side + Math.sign(d) * Math.min(Math.abs(d), Math.abs(along));
   };
-  if (mx) {
-    if (!blocked(p.x + mx, p.y)) p.x += mx;
-    else if (Math.abs(my) <= Math.abs(mx)) {
-      const ny = nudge(mx, p.y, (c) => !blocked(p.x + mx, c) && !blocked(p.x, c));
-      if (ny !== p.y && !blocked(p.x, ny)) p.y = ny;
-    }
-  }
-  if (my) {
-    if (!blocked(p.x, p.y + my)) p.y += my;
-    else if (Math.abs(mx) <= Math.abs(my)) {
-      const nx = nudge(my, p.x, (c) => !blocked(c, p.y + my) && !blocked(c, p.y));
-      if (nx !== p.x && !blocked(nx, p.y)) p.x = nx;
-    }
-  }
+  axis(mx, my, (a, b) => hit(p.x + a, p.y + b), (a, b) => { p.x += a; p.y += b; });
+  axis(my, mx, (a, b) => hit(p.x + b, p.y + a), (a, b) => { p.y += a; p.x += b; });
+}
+
+// 캐릭터(가로세로 2r 네모)가 벽 칸이나 가구에 닿는지. 가구는 칸이 아니라 그림이 실제로 차지하는 네모(rects)로 봄
+export function makeHit(m: { w: number; h: number; solid: string[]; walls?: string[]; rects?: number[][] }) {
+  const grid = m.walls ?? m.solid;
+  const near = new Map<number, number[][]>();
+  for (const q of m.rects ?? [])
+    for (let ty = Math.floor(q[1]); ty <= Math.floor(q[3]); ty++)
+      for (let tx = Math.floor(q[0]); tx <= Math.floor(q[2]); tx++) {
+        const k = ty * m.w + tx;
+        near.set(k, [...(near.get(k) ?? []), q]);
+      }
+  return (x: number, y: number, r: number, extra?: (tx: number, ty: number) => boolean) => {
+    for (let ty = Math.floor(y - r); ty <= Math.floor(y + r); ty++)
+      for (let tx = Math.floor(x - r); tx <= Math.floor(x + r); tx++) {
+        if (tx < 0 || ty < 0 || tx >= m.w || ty >= m.h || grid[ty][tx] === "#") return true;
+        if (extra?.(tx, ty)) return true;
+        for (const q of near.get(ty * m.w + tx) ?? []) if (x + r > q[0] && x - r < q[2] && y + r > q[1] && y - r < q[3]) return true;
+      }
+    return false;
+  };
 }
 
 // 늑대 연습 때 세워 두는 가만히 있는 양(접속 없음)
@@ -173,6 +184,31 @@ export class Game {
   }
 
   // 그 사람에게 막힌 칸인지 — 닫힌 문은 유령 빼고 다 막힘
+  hitFor(p: Player, x: number, y: number, r: number) {
+    if (this.hitMap !== this.map) {
+      this.hitMap = this.map;
+      this.hit = makeHit(this.map);
+    }
+    return this.hit(x, y, r, (tx, ty) => this.doorClosedAt(tx, ty));
+  }
+  // 벽·가구에 겹쳐 있으면(숨는 곳에서 나올 때, 문에 밀릴 때) 가장 가까운 빈자리로
+  private unstick(p: Player) {
+    const r = RULES.radius - 0.06;
+    if (p.ghost || p.locker >= 0 || !this.hitFor(p, p.x, p.y, r)) return;
+    for (let d = 0.1; d <= 1.6; d += 0.1)
+      for (let i = 0; i < 16; i++) {
+        const a = Math.PI / 2 + (i * Math.PI) / 8;
+        const x = p.x + Math.cos(a) * d, y = p.y + Math.sin(a) * d;
+        if (this.hitFor(p, x, y, RULES.radius)) continue;
+        p.x = x;
+        p.y = y;
+        p.want = null;
+        return;
+      }
+  }
+  private hitMap: MapData | null = null;
+  private hit: ReturnType<typeof makeHit> = () => false;
+
   solidFor(p: Player, tx: number, ty: number) {
     if (this.solid(tx, ty)) return true;
     if (p.ghost) return false;
@@ -749,6 +785,7 @@ export class Game {
       if (moving && p.taskIdx >= 0) this.stopTask(p); // 임무 중에 움직이면 임무가 멈춤(진행도는 기억)
       // 이동 허용량: 속도의 1.3배까지 쌓임(전송이 몰려 와도 받아들이게), 최대 0.6초어치
       p.budget = Math.min(p.budget + speed * dt * 1.3, speed * 0.6);
+      this.unstick(p);
       const ox = p.x, oy = p.y;
       if (this.t - p.wantAt < 0.5) {
         // 화면이 보낸 위치를 씀 — 너무 멀리 뛰었거나 벽을 지나가면 무시(그 화면은 서버 위치로 되돌아감)
@@ -869,7 +906,7 @@ export class Game {
     if (!p.ghost) {
       // 화면은 벽에 걸리면 가로·세로를 따로 미끄러지며 움직임 — 곧은 길이 모서리에 걸려도 ㄱ자로 갈 수 있으면 받아 줌
       // (곧은 길만 보면 벽에 비비다 멈췄을 때 서버가 거절해서 캐릭터가 뒤로 밀려나며 낑김)
-      const r = RULES.radius - 0.03;
+      const r = RULES.radius - 0.05;
       const ok =
         this.pathClear(p, p.x, p.y, x, y, r) ||
         (this.pathClear(p, p.x, p.y, x, p.y, r) && this.pathClear(p, x, p.y, x, y, r)) ||
@@ -888,10 +925,7 @@ export class Game {
     for (let i = 1; i <= steps; i++) {
       const cx = ax + ((bx - ax) * i) / steps;
       const cy = ay + ((by - ay) * i) / steps;
-      if (
-        this.solidFor(p, Math.floor(cx - r), Math.floor(cy - r)) || this.solidFor(p, Math.floor(cx + r), Math.floor(cy - r)) ||
-        this.solidFor(p, Math.floor(cx - r), Math.floor(cy + r)) || this.solidFor(p, Math.floor(cx + r), Math.floor(cy + r))
-      )
+      if (this.hitFor(p, cx, cy, r))
         return false;
     }
     return true;
@@ -905,7 +939,7 @@ export class Game {
       p.y = Math.min(this.map.h - 0.5, Math.max(0.5, p.y + my));
       return;
     }
-    slide(p, mx, my, RULES.radius, (x, y) => this.solidFor(p, x, y));
+    slide(p, mx, my, (x, y) => this.hitFor(p, x, y, RULES.radius));
   }
 
   private finish(winner: "sheep" | "wolf") {

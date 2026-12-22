@@ -53,47 +53,61 @@ function interpolate(now: number, tickMs: number, lag = 1.25): { snap: Snap; pos
   return { snap: s[s.length - 1], pos };
 }
 
-// 서버와 같은 벽 판정(game-server/src/game.ts slide와 똑같이 맞출 것) — 축마다 따로 미끄러지고,
-// 한 칸짜리 틈(책상 사이·가구와 벽 사이) 앞에서 살짝 어긋나 있으면 틈 가운데 쪽으로 밀어 넣어 줌
+// 이동 — 가로·세로를 따로 움직이고, 모서리에 살짝(0.45칸 안) 걸리면 비켜 갈 수 있는 쪽으로 돌려 줌.
+// hit(x, y): 그 자리에 섰을 때 벽·가구·닫힌 문에 닿는지. 서버(game-server/src/game.ts)와 화면(web/src/pages/wolf/GameCanvas.tsx)이 똑같아야 함.
+function slide(p: { x: number; y: number }, mx: number, my: number, hit: (x: number, y: number) => boolean) {
+  const axis = (m: number, other: number, at: (a: number, b: number) => boolean, go: (a: number, b: number) => void) => {
+    if (!m) return;
+    if (!at(m, 0)) return go(m, 0);
+    // 벽에 딱 붙을 때까지 조금씩
+    if (!at(m / 2, 0)) return go(m / 2, 0);
+    if (Math.abs(other) > Math.abs(m)) return;
+    const first = other < 0 ? -1 : 1;
+    for (let d = 0.05; d <= 0.451; d += 0.05) {
+      for (const s of [first, -first]) {
+        if (at(0, s * d) || at(m, s * d)) continue;
+        const step = Math.min(d, Math.abs(m));
+        if (!at(0, s * step)) go(0, s * step);
+        return;
+      }
+    }
+  };
+  axis(mx, my, (a, b) => hit(p.x + a, p.y + b), (a, b) => { p.x += a; p.y += b; });
+  axis(my, mx, (a, b) => hit(p.x + b, p.y + a), (a, b) => { p.y += a; p.x += b; });
+}
+
+// 캐릭터(가로세로 2r 네모)가 벽 칸이나 가구에 닿는지. 가구는 칸이 아니라 그림이 실제로 차지하는 네모(rects)로 봄
+function makeHit(m: { w: number; h: number; solid: string[]; walls?: string[]; rects?: number[][] }) {
+  const grid = m.walls ?? m.solid;
+  const near = new Map<number, number[][]>();
+  for (const q of m.rects ?? [])
+    for (let ty = Math.floor(q[1]); ty <= Math.floor(q[3]); ty++)
+      for (let tx = Math.floor(q[0]); tx <= Math.floor(q[2]); tx++) {
+        const k = ty * m.w + tx;
+        near.set(k, [...(near.get(k) ?? []), q]);
+      }
+  return (x: number, y: number, r: number, extra?: (tx: number, ty: number) => boolean) => {
+    for (let ty = Math.floor(y - r); ty <= Math.floor(y + r); ty++)
+      for (let tx = Math.floor(x - r); tx <= Math.floor(x + r); tx++) {
+        if (tx < 0 || ty < 0 || tx >= m.w || ty >= m.h || grid[ty][tx] === "#") return true;
+        if (extra?.(tx, ty)) return true;
+        for (const q of near.get(ty * m.w + tx) ?? []) if (x + r > q[0] && x - r < q[2] && y + r > q[1] && y - r < q[3]) return true;
+      }
+    return false;
+  };
+}
+
 function makeMover(info: MapInfo) {
-  const solid = (x: number, y: number) => x < 0 || y < 0 || x >= info.w || y >= info.h || info.solid[y][x] === "#";
-  return (p: { x: number; y: number }, mx: number, my: number, r: number, ghost: boolean, extra?: (x: number, y: number) => boolean) => {
+  const hit = makeHit(info);
+  const mover = (p: { x: number; y: number }, mx: number, my: number, r: number, ghost: boolean, extra?: (x: number, y: number) => boolean) => {
     if (ghost) {
       p.x = Math.min(info.w - 0.5, Math.max(0.5, p.x + mx));
       p.y = Math.min(info.h - 0.5, Math.max(0.5, p.y + my));
       return;
     }
-    const sol = extra ? (x: number, y: number) => solid(x, y) || extra(x, y) : solid;
-    const blocked = (x: number, y: number) =>
-      sol(Math.floor(x - r), Math.floor(y - r)) || sol(Math.floor(x + r), Math.floor(y - r)) ||
-      sol(Math.floor(x - r), Math.floor(y + r)) || sol(Math.floor(x + r), Math.floor(y + r));
-    const nudge = (along: number, side: number, test: (c: number) => boolean) => {
-      const base = Math.floor(side);
-      let best: number | null = null;
-      for (const c of [base - 0.5, base + 0.5, base + 1.5]) {
-        const d = c - side;
-        if (Math.abs(d) > 0.7 || Math.abs(d) < 1e-6 || !test(c)) continue;
-        if (best === null || Math.abs(d) < Math.abs(best - side)) best = c;
-      }
-      if (best === null) return side;
-      const d = best - side;
-      return side + Math.sign(d) * Math.min(Math.abs(d), Math.abs(along));
-    };
-    if (mx) {
-      if (!blocked(p.x + mx, p.y)) p.x += mx;
-      else if (Math.abs(my) <= Math.abs(mx)) {
-        const ny = nudge(mx, p.y, (c) => !blocked(p.x + mx, c) && !blocked(p.x, c));
-        if (ny !== p.y && !blocked(p.x, ny)) p.y = ny;
-      }
-    }
-    if (my) {
-      if (!blocked(p.x, p.y + my)) p.y += my;
-      else if (Math.abs(mx) <= Math.abs(my)) {
-        const nx = nudge(my, p.x, (c) => !blocked(c, p.y + my) && !blocked(c, p.y));
-        if (nx !== p.x && !blocked(nx, p.y)) p.x = nx;
-      }
-    }
+    slide(p, mx, my, (x, y) => hit(x, y, r, extra));
   };
+  return Object.assign(mover, { hit });
 }
 
 type Hint = { kind: "task" | "locker" | "inLocker" | "open" | "board" | "break" | "stuck" | "rescue"; text: string } | null;
@@ -374,6 +388,10 @@ export function GameCanvas({ assets, onEvent }: Props) {
     tintCanvas.width = FRAME_W;
     tintCanvas.height = FRAME_H;
     const tintCtx = tintCanvas.getContext("2d")!;
+    const rimCanvas = document.createElement("canvas"); // 늑대 붉은 테두리
+    rimCanvas.width = FRAME_W + 8;
+    rimCanvas.height = FRAME_H + 8;
+    const rimCtx = rimCanvas.getContext("2d")!;
     const tinted = (sheet: CanvasImageSource, sx: number, sy: number, color: string, w = FRAME_W, h = FRAME_H) => {
       if (tintCanvas.width < w || tintCanvas.height < h) {
         tintCanvas.width = Math.max(tintCanvas.width, w);
@@ -664,7 +682,9 @@ export function GameCanvas({ assets, onEvent }: Props) {
               const bk = boardTile.get(Math.floor(qy) * info.w + Math.floor(qx));
               return bk !== undefined && (snap.b ?? "")[bk] === "1";
             });
-          if (err > 2.2 || inDoor) {
+          // 벽·가구에 겹쳐 있으면(숨는 곳에서 나올 때 등) 서버가 빼 준 자리로
+          const jammed = !ghost && move.hit(pred.x, pred.y, r0 - 0.06);
+          if (err > 2.2 || inDoor || jammed) {
             pred.x = sx;
             pred.y = sy;
           } else {
@@ -1171,13 +1191,20 @@ export function GameCanvas({ assets, onEvent }: Props) {
           }
           // 늑대 — 몸 둘레에 붉은 테두리 + 은은한 붉은 빛(누가 늑대인지 한눈에)
           if (p.flags & F.wolf) {
-            const ox = p.x * TILE - FRAME_W / 2 + lx, oy = p.y * TILE - FRAME_H + 8 + ly;
+            // 테두리만 따로 만들어(몸 자리는 파냄) 그림 — 몸이 반투명일 때 붉은색이 비쳐 온몸이 빨개지던 문제
             const red = tinted(sheet, fr.sx, fr.sy, "rgba(255,52,70,1)");
+            rimCtx.globalCompositeOperation = "source-over";
+            rimCtx.clearRect(0, 0, rimCanvas.width, rimCanvas.height);
+            for (const [dx, dy] of [[-2, 0], [2, 0], [0, -2], [0, 2]]) rimCtx.drawImage(red, 0, 0, FRAME_W, FRAME_H, 4 + dx, 4 + dy, FRAME_W, FRAME_H);
+            rimCtx.globalCompositeOperation = "destination-out";
+            rimCtx.drawImage(sheet, fr.sx, fr.sy, FRAME_W, FRAME_H, 4, 4, FRAME_W, FRAME_H);
             g.save();
             g.globalAlpha = alpha;
-            g.shadowColor = "rgba(255,40,60,0.85)";
-            g.shadowBlur = (8 + 3 * Math.sin(t * 4)) * dpr * zoom;
-            for (const [dx, dy] of [[-1.5, 0], [1.5, 0], [0, -1.5], [0, 1.5]]) g.drawImage(red, 0, 0, FRAME_W, FRAME_H, ox + dx, oy + dy, FRAME_W, FRAME_H);
+            if (alpha === 1) {
+              g.shadowColor = "rgba(255,40,60,0.85)";
+              g.shadowBlur = (8 + 3 * Math.sin(t * 4)) * dpr * zoom;
+            }
+            g.drawImage(rimCanvas, p.x * TILE - FRAME_W / 2 + lx - 4, p.y * TILE - FRAME_H + 8 + ly - 4);
             g.restore();
           }
           g.globalAlpha = alpha;

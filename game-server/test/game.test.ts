@@ -1,4 +1,4 @@
-import { DUMMY_ID, DUMMY_IDS, Game, slide, taskReach, type MapData } from "../src/game";
+import { DUMMY_ID, DUMMY_IDS, Game, makeHit, slide, taskReach, type MapData } from "../src/game";
 import { RULES } from "../src/rules";
 import map from "./test-map.json";
 import school from "../src/maps/school.json";
@@ -135,12 +135,13 @@ run(g2, RULES.releaseSec + 5); assert(g2.phase === "play", "늑대 없어도 판
 }
 // 한 칸짜리 틈: 가운데 줄(y=5)만 뚫린 세로 벽(x=5)을 0.3칸 어긋난 채로 오른쪽으로 밀면 틈으로 들어감
 {
-  const wall = (x: number, y: number) => x === 5 && y !== 5;
+  const hit = makeHit({ w: 12, h: 12, solid: Array.from({ length: 12 }, (_, y) => Array.from({ length: 12 }, (_, x) => (x === 5 && y !== 5 ? "#" : ".")).join("")) });
+  const wall = (x: number, y: number) => hit(x, y, RULES.radius);
   const p = { x: 4.5, y: 5.75 };
-  for (let i = 0; i < 60; i++) slide(p, 0.05, 0, RULES.radius, wall);
+  for (let i = 0; i < 60; i++) slide(p, 0.05, 0, wall);
   assert(p.x > 5.9, "어긋나 있어도 한 칸 틈으로 들어감");
   const q = { x: 4.5, y: 7.3 };
-  for (let i = 0; i < 60; i++) slide(q, 0.05, 0, RULES.radius, wall);
+  for (let i = 0; i < 60; i++) slide(q, 0.05, 0, wall);
   assert(q.x < 5, "틈에서 먼 곳은 그대로 막힘");
 }
 // 질주: 네루만, 쓰면 빨라지고 쿨타임 동안 다시 못 씀
