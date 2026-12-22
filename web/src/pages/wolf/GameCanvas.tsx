@@ -332,6 +332,7 @@ export function GameCanvas({ assets, onEvent }: Props) {
     // 늑대가 문을 부수는 중(문 번호 → 누가·언제부터·마지막으로 내리친 때) — 모두의 화면에서 내리치는 모션·문 흔들림·금 가는 모습
     const breaking = new Map<number, { i: number; at: number; until: number; hitAt: number }>();
     // 내리칠 때 튀는 유리 가루(픽셀)
+    const pingAt = new Map<number, number>(); // 위치 드러남이 시작된 시각(스킬 실패 3초 고리용)
     const glassBits: { x: number; y: number; vx: number; vy: number; at: number }[] = [];
     // 잡힌 사람 연출(잡힌 자리에서 캐릭터 그림으로 직접 그림)
     const catches: { idx: number; x: number; y: number; dir: number; ang: number; at: number }[] = [];
@@ -645,6 +646,8 @@ export function GameCanvas({ assets, onEvent }: Props) {
         cy = info.h / 2;
       } else {
         zoom = Math.max(cssW / (20 * TILE), cssH / (13 * TILE));
+        // 폰 가로(높이가 낮음) — 너무 확대돼 보여서 조금 더 넓게
+        if (TOUCH && cssW > cssH && cssH < 520) zoom = Math.max(cssW / (26 * TILE), cssH / (12 * TILE));
         // 세로로 긴 화면(폰 세로)에선 시야 지름(+여유 1칸)이 가로로 다 들어오게 축소 — 높이에 맞추면 양옆 시야가 잘림
         const viewR = iAmWolf ? VIEW.wolf : iAmGhost ? VIEW.ghost : VIEW.sheep;
         if (cssH > cssW) zoom = Math.min(zoom, cssW / ((Math.min(viewR, 6) * 2 + 1) * TILE));
@@ -1268,40 +1271,115 @@ export function GameCanvas({ assets, onEvent }: Props) {
         }
       }
 
-      // 늑대 화면: 스킬 체크에 실패한 네루 위치가 어둠 너머로 보임 / 네루 화면: 마지막 1분엔 늑대 위치가 보임
+      // 위치 공개 표시 — 두 가지를 모양·색으로 구분
+      //  · 마지막 1분 공개(늑대 화면): 붉은 파동 + 화면 밖이면 붉은 화살표
+      //  · 스킬 체크 실패(3초): 노란 "!" 표식 + 3초 줄어드는 고리, 화면 밖이면 가장자리에 노란 "!" 핀
+      //  · 네루 화면: 마지막 1분엔 늑대 위치(붉은 파동)
       for (const p of list) {
         const xray = now < xrayUntil.current;
-        const show = (iAmWolf && p.flags & F.ping) || (!iAmWolf && !watch && (rage || xray) && p.flags & F.wolf && p.idx !== st.you);
+        const pinged = iAmWolf && (p.flags & F.ping) !== 0;
+        if (pinged) {
+          if (!pingAt.has(p.idx)) pingAt.set(p.idx, now);
+        } else pingAt.delete(p.idx);
+        const show = pinged || (!iAmWolf && !watch && (rage || xray) && p.flags & F.wolf && p.idx !== st.you);
         if (!show) continue;
+        const fail = pinged && !rage;
+        const left = fail ? Math.max(0, 1 - (now - (pingAt.get(p.idx) ?? now)) / 3000) : 1;
         const [sx, sy] = toScreen(p.x, p.y - 0.5);
         const k = (t * 1.6) % 1;
-        // 화면 밖이면 가장자리에 그쪽을 가리키는 붉은 화살표(어디 있는지 방향은 알 수 있게)
         const m = 34 * dpr;
-        if (sx < m || sy < m || sx > canvas.width - m || sy > canvas.height - m) {
+        const off = sx < m || sy < m || sx > canvas.width - m || sy > canvas.height - m;
+        if (off && !iAmWolf) continue;
+        if (off) {
           const ccx = canvas.width / 2, ccy = canvas.height / 2;
           const ang = Math.atan2(sy - ccy, sx - ccx);
           const sc = Math.min((ccx - m) / Math.max(1e-3, Math.abs(Math.cos(ang))), (ccy - m) / Math.max(1e-3, Math.abs(Math.sin(ang))));
           const ex = ccx + Math.cos(ang) * sc, ey = ccy + Math.sin(ang) * sc;
-          const pulse = 1 + 0.18 * Math.sin(t * 9);
           g.save();
           g.translate(ex, ey);
-          g.fillStyle = `rgba(255,70,80,${0.35 * (1 - k)})`;
+          if (fail) {
+            // 노란 핀 — 둥근 판에 "!" + 그쪽으로 뾰족한 꼬리, 테두리 고리가 3초 동안 줄어듦
+            g.scale(dpr, dpr);
+            g.save();
+            g.rotate(ang);
+            g.fillStyle = "#ffc94a";
+            g.beginPath();
+            g.moveTo(22, 0);
+            g.lineTo(9, -7);
+            g.lineTo(9, 7);
+            g.closePath();
+            g.fill();
+            g.restore();
+            g.fillStyle = "rgba(24,18,6,0.92)";
+            g.beginPath();
+            g.arc(0, 0, 12, 0, Math.PI * 2);
+            g.fill();
+            g.strokeStyle = "#ffc94a";
+            g.lineWidth = 2.5;
+            g.beginPath();
+            g.arc(0, 0, 12, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * left);
+            g.stroke();
+            g.fillStyle = "#ffc94a";
+            g.font = "800 15px Pretendard, sans-serif";
+            g.textAlign = "center";
+            g.textBaseline = "middle";
+            g.fillText("!", 0, 1);
+          } else {
+            const pulse = 1 + 0.18 * Math.sin(t * 9);
+            g.fillStyle = `rgba(255,70,80,${0.35 * (1 - k)})`;
+            g.beginPath();
+            g.arc(0, 0, (14 + 14 * k) * dpr, 0, Math.PI * 2);
+            g.fill();
+            g.rotate(ang);
+            g.scale(pulse * dpr, pulse * dpr);
+            g.fillStyle = "#ff4d5a";
+            g.strokeStyle = "rgba(20,0,4,0.8)";
+            g.lineWidth = 2;
+            g.beginPath();
+            g.moveTo(14, 0);
+            g.lineTo(-8, -10);
+            g.lineTo(-3, 0);
+            g.lineTo(-8, 10);
+            g.closePath();
+            g.stroke();
+            g.fill();
+          }
+          g.restore();
+          continue;
+        }
+        if (fail) {
+          // 노란 "!" 표식 — 캐릭터 머리 위, 발밑엔 3초 동안 줄어드는 고리
+          const [fx, fy] = toScreen(p.x, p.y);
+          g.save();
+          g.translate(fx, fy - 2 * dpr);
+          g.scale(1, 0.45);
+          g.strokeStyle = "rgba(255,201,74,0.95)";
+          g.lineWidth = 3 * dpr;
           g.beginPath();
-          g.arc(0, 0, (14 + 14 * k) * dpr, 0, Math.PI * 2);
-          g.fill();
-          g.rotate(ang);
-          g.scale(pulse * dpr, pulse * dpr);
-          g.fillStyle = "#ff4d5a";
-          g.strokeStyle = "rgba(20,0,4,0.8)";
+          g.arc(0, 0, 20 * dpr, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * left);
+          g.stroke();
+          g.restore();
+          const bob = Math.sin(t * 8) * 2 * dpr;
+          const [hx, hy] = toScreen(p.x, p.y - 1.55);
+          g.save();
+          g.translate(hx, hy + bob);
+          g.scale(dpr, dpr);
+          g.fillStyle = "rgba(24,18,6,0.92)";
+          g.strokeStyle = "#ffc94a";
           g.lineWidth = 2;
           g.beginPath();
-          g.moveTo(14, 0);
-          g.lineTo(-8, -10);
-          g.lineTo(-3, 0);
-          g.lineTo(-8, 10);
+          g.moveTo(0, -12);
+          g.lineTo(10, 0);
+          g.lineTo(0, 12);
+          g.lineTo(-10, 0);
           g.closePath();
-          g.stroke();
           g.fill();
+          g.stroke();
+          g.fillStyle = "#ffc94a";
+          g.font = "800 13px Pretendard, sans-serif";
+          g.textAlign = "center";
+          g.textBaseline = "middle";
+          g.fillText("!", 0, 1);
           g.restore();
           continue;
         }
@@ -1316,12 +1394,13 @@ export function GameCanvas({ assets, onEvent }: Props) {
         g.fill();
       }
 
-      // 내 위치가 늑대에게 드러난 동안(스킬 실패·마지막 1분) 내 발밑에 붉은 고리
+      // 내 위치가 늑대에게 드러난 동안 내 발밑에 고리(마지막 1분은 붉게, 스킬 실패는 노랗게)
       if (me && !iAmWolf && me.flags & F.ping) {
         const [sx, sy] = toScreen(me.x, me.y - 0.5);
+        const rgb = rage ? "255,70,80" : "255,201,74";
         for (const off of [0, 0.5]) {
           const k = (t * 1.4 + off) % 1;
-          g.strokeStyle = `rgba(255,70,80,${0.9 * (1 - k)})`;
+          g.strokeStyle = `rgba(${rgb},${0.9 * (1 - k)})`;
           g.lineWidth = 2.5 * dpr;
           g.beginPath();
           g.arc(sx, sy, (14 + 30 * k) * dpr, 0, Math.PI * 2);
