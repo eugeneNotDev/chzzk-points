@@ -766,7 +766,10 @@ export function GameCanvas({ assets, onEvent }: Props) {
                 const bot = (Math.max(y0, y1) + 1) * TILE;
                 const cx = x0 * TILE + TILE / 2;
                 g.save();
-                if (st0 === "2") g.globalAlpha = 0.8;
+                if (st0 === "2") {
+                  g.shadowColor = "rgba(255,60,72,1)";
+                  g.shadowBlur = (8 + 4 * Math.sin(now / 320)) * dpr;
+                }
                 g.fillStyle = "rgb(70,70,94)";
                 g.fillRect(cx - 9, top - 3, 18, 5);
                 g.fillRect(cx - 9, bot - 2, 18, 5);
@@ -825,14 +828,30 @@ export function GameCanvas({ assets, onEvent }: Props) {
               }
               // 깨진 문 — 문틀에 남은 유리 조각 + 바닥에 흩어진 파편(열린 문과 한눈에 구분되게)
               if (st0 === "2") {
+                g.save();
+                g.shadowColor = "rgba(255,60,72,0.9)";
+                g.shadowBlur = (6 + 3 * Math.sin(now / 320)) * dpr;
                 if (horiz) {
                   const foot = (y0 + 1) * TILE;
                   drawRemnant(g, x0 * TILE + 4, foot - 58, 50, 1, k);
                   drawRemnant(g, x0 * TILE + TILE * 2 - 5, foot - 58, 50, -1, k + 7);
                 } else {
+                  // 세로 문 — 위·아래 문틀에 얇은 유리 이빨이 안쪽(통로 쪽)으로 삐죽
                   const top = Math.min(y0, y1) * TILE;
-                  drawRemnant(g, x0 * TILE + TILE / 2 - 4, top + 2, TILE - 4, 1, k);
+                  const bot = (Math.max(y0, y1) + 1) * TILE;
+                  const cx = x0 * TILE + TILE / 2;
+                  g.save();
+                  g.translate(cx + 4, top + 2);
+                  g.rotate(Math.PI / 2);
+                  drawRemnant(g, 0, 0, 8, 1, k);
+                  g.restore();
+                  g.save();
+                  g.translate(cx - 4, bot - 2);
+                  g.rotate(-Math.PI / 2);
+                  drawRemnant(g, 0, 0, 8, 1, k + 7);
+                  g.restore();
                 }
+                g.restore();
               }
             },
           });
@@ -1256,6 +1275,36 @@ export function GameCanvas({ assets, onEvent }: Props) {
         if (!show) continue;
         const [sx, sy] = toScreen(p.x, p.y - 0.5);
         const k = (t * 1.6) % 1;
+        // 화면 밖이면 가장자리에 그쪽을 가리키는 붉은 화살표(어디 있는지 방향은 알 수 있게)
+        const m = 34 * dpr;
+        if (sx < m || sy < m || sx > canvas.width - m || sy > canvas.height - m) {
+          const ccx = canvas.width / 2, ccy = canvas.height / 2;
+          const ang = Math.atan2(sy - ccy, sx - ccx);
+          const sc = Math.min((ccx - m) / Math.max(1e-3, Math.abs(Math.cos(ang))), (ccy - m) / Math.max(1e-3, Math.abs(Math.sin(ang))));
+          const ex = ccx + Math.cos(ang) * sc, ey = ccy + Math.sin(ang) * sc;
+          const pulse = 1 + 0.18 * Math.sin(t * 9);
+          g.save();
+          g.translate(ex, ey);
+          g.fillStyle = `rgba(255,70,80,${0.35 * (1 - k)})`;
+          g.beginPath();
+          g.arc(0, 0, (14 + 14 * k) * dpr, 0, Math.PI * 2);
+          g.fill();
+          g.rotate(ang);
+          g.scale(pulse * dpr, pulse * dpr);
+          g.fillStyle = "#ff4d5a";
+          g.strokeStyle = "rgba(20,0,4,0.8)";
+          g.lineWidth = 2;
+          g.beginPath();
+          g.moveTo(14, 0);
+          g.lineTo(-8, -10);
+          g.lineTo(-3, 0);
+          g.lineTo(-8, 10);
+          g.closePath();
+          g.stroke();
+          g.fill();
+          g.restore();
+          continue;
+        }
         g.strokeStyle = `rgba(255,70,80,${1 - k})`;
         g.lineWidth = 2.5 * dpr;
         g.beginPath();
@@ -1265,6 +1314,19 @@ export function GameCanvas({ assets, onEvent }: Props) {
         g.beginPath();
         g.arc(sx, sy, 4 * dpr, 0, Math.PI * 2);
         g.fill();
+      }
+
+      // 내 위치가 늑대에게 드러난 동안(스킬 실패·마지막 1분) 내 발밑에 붉은 고리
+      if (me && !iAmWolf && me.flags & F.ping) {
+        const [sx, sy] = toScreen(me.x, me.y - 0.5);
+        for (const off of [0, 0.5]) {
+          const k = (t * 1.4 + off) % 1;
+          g.strokeStyle = `rgba(255,70,80,${0.9 * (1 - k)})`;
+          g.lineWidth = 2.5 * dpr;
+          g.beginPath();
+          g.arc(sx, sy, (14 + 30 * k) * dpr, 0, Math.PI * 2);
+          g.stroke();
+        }
       }
 
       // 위험 신호 — 살아있는 네루에게 늑대가 가까우면 화면 가장자리가 붉게 뜀

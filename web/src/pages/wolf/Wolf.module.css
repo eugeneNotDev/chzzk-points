@@ -3354,3 +3354,48 @@
     top: 240px;
   }
 }
+
+/* 폰 세로로 판이 시작되면 — 가로로 돌려 달라는 안내(게임 위를 덮음) */
+.rotate {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 24px 28px calc(24px + env(safe-area-inset-bottom));
+  background: rgba(6, 8, 14, 0.92);
+  backdrop-filter: blur(6px);
+  color: #f1f4f6;
+  text-align: center;
+}
+.rotate strong {
+  font-size: 20px;
+  font-weight: 800;
+}
+.rotate p {
+  max-width: 280px;
+  margin: 0 0 8px;
+  color: rgba(241, 244, 246, 0.7);
+  font-size: 14px;
+  line-height: 1.55;
+}
+.rotate .btn {
+  min-width: 200px;
+}
+.rotateIcon {
+  color: #3ee6a8;
+  animation: rotateHint 2.4s ease-in-out infinite;
+}
+.rotateSkip {
+  color: rgba(241, 244, 246, 0.6);
+}
+@keyframes rotateHint {
+  0%, 30% { transform: rotate(0deg); }
+  60%, 100% { transform: rotate(90deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rotateIcon { animation: none; }
+}

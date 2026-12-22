@@ -1,6 +1,6 @@
 // 늑대와 양떼 — 베타 전용 시참 게임. 유진(늑대)이 네루(양)를 쫓고, 네루는 임무를 끝내 시간을 줄이며 버팀.
 // 주소 뒤에 ?watch=1을 붙이면 방송 화면(OBS)용 관전 화면(주인 계정만, 사이드바 없이 맵 전체).
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 import { BookOpen, RotateCw, Settings as Gear, Shirt } from "lucide-react";
 import { useAuth } from "../../lib/auth";
 import { fmt } from "../../lib/format";
@@ -906,6 +906,49 @@ function ResultBox() {
   );
 }
 
+// 폰 세로 화면 여부(돌리면 바로 바뀜)
+const portraitMq = typeof matchMedia !== "undefined" ? matchMedia("(pointer: coarse) and (orientation: portrait)") : null;
+function usePortraitTouch() {
+  return useSyncExternalStore(
+    (cb) => {
+      portraitMq?.addEventListener("change", cb);
+      return () => portraitMq?.removeEventListener("change", cb);
+    },
+    () => !!portraitMq?.matches,
+  );
+}
+// 판이 시작됐는데 폰이 세로면 — 가로로 돌리게 안내. 안드로이드는 버튼으로 전체 화면 + 가로 고정까지 해 줌
+// (아이폰 사파리는 웹에서 화면 방향을 못 바꿔서 회전 잠금 끄고 돌려 달라고만 안내)
+function RotateGate() {
+  const portrait = usePortraitTouch();
+  const [skip, setSkip] = useState(false);
+  const canLock = typeof document !== "undefined" && !!document.documentElement.requestFullscreen && !!(screen.orientation as { lock?: unknown } | undefined)?.lock;
+  if (!portrait || skip) return null;
+  const goLandscape = async () => {
+    try {
+      if (!document.fullscreenElement) await document.documentElement.requestFullscreen({ navigationUI: "hide" });
+      await (screen.orientation as unknown as { lock: (o: string) => Promise<void> }).lock("landscape");
+    } catch {
+      // 안 되는 기기면 손으로 돌리면 됨
+    }
+  };
+  return (
+    <div className={styles.rotate} role="dialog" aria-label="가로로 돌려주세요">
+      <RotateCw className={styles.rotateIcon} size={44} aria-hidden />
+      <strong>가로로 돌려서 하세요</strong>
+      <p>{canLock ? "가로 화면이 더 넓게 보이고 조작도 편해요." : "폰의 화면 회전 잠금을 끄고 가로로 돌려주세요. 가로 화면이 더 넓게 보여요."}</p>
+      {canLock && (
+        <button type="button" className="btn btn-primary" onClick={goLandscape}>
+          가로 화면으로 하기
+        </button>
+      )}
+      <button type="button" className={`btn btn-ghost btn-sm ${styles.rotateSkip}`} onClick={() => setSkip(true)}>
+        세로로 할게요
+      </button>
+    </div>
+  );
+}
+
 // ── 게임 화면 + 위에 겹치는 표시들 ─────────────────────
 type Toast = { id: number; text: string; tone?: "red" | "gold" };
 // 화면 위 가운데에 크게 뜨는 알림(임무 완료·잡힘·늑대 출발)
@@ -978,6 +1021,7 @@ function GameView({ assets }: { assets: Assets }) {
         </div>
       )}
       {!st.watch && <SettingsButton className={styles.gameGear} />}
+      {!st.watch && me?.r && <RotateGate />}
       <div className={styles.toasts} aria-live="polite">
         {toasts.map((t) => (
           <div key={t.id} className={`${styles.toast} ${t.tone ? styles[t.tone] : ""}`}>
