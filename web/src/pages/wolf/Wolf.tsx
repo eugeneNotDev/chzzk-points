@@ -1343,6 +1343,7 @@ function WatchLobby() {
               <b className="num">+{fmt(WIN_REWARD)}P</b>
             </div>
           </aside>
+          {/* 참가자는 인원에 맞춰 크기를 줄여 위쪽부터 채움 — 오른쪽 아래(버츄얼 자리)로 내려오지 않게 */}
           <section className={styles.wlStage}>
             {wolf && (
               <div className={styles.wlWolf}>
@@ -1359,10 +1360,13 @@ function WatchLobby() {
                   <span>지금 들어와서 첫 번째 플레이어가 되어주세요</span>
                 </p>
               ) : (
-                <ul className={styles.wlRow}>
+                <ul
+                  className={`${styles.wlRow} ${sheep.length > 14 ? styles.wlRowSmall : ""}`}
+                  style={{ "--cw": `${sheep.length <= 14 ? 100 : sheep.length <= 24 ? 84 : 72}px` } as CSSProperties}
+                >
                   {sheep.map((p) => (
                     <li key={p.id}>
-                      <Sprite look={p.look} scale={sheep.length > 8 ? 2.2 : 3} />
+                      <Sprite look={p.look} scale={sheep.length <= 7 ? 2.5 : sheep.length <= 14 ? 2.2 : sheep.length <= 24 ? 1.8 : 1.5} />
                       <span className={styles.wlName}>{p.n}</span>
                     </li>
                   ))}

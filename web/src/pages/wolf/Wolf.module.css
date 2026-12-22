@@ -1958,11 +1958,14 @@
 }
 .wlStage {
   display: flex;
-  align-items: flex-end;
+  align-items: stretch;
   justify-content: flex-start;
-  gap: 64px;
+  gap: 48px;
   min-width: 0;
-  padding: 0 440px 12px 24px;
+  padding: 0 24px 12px;
+}
+.wlStage > .wlWolf {
+  align-self: flex-end;
 }
 .wlSide {
   display: flex;
@@ -2107,17 +2110,26 @@
 }
 .wlCrowd {
   flex: 1;
-  max-width: 1300px;
+  min-width: 0;
+  align-self: flex-start;
 }
 .wlRow {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  justify-content: flex-start;
-  gap: 28px 36px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, var(--cw, 116px));
+  align-items: end;
+  justify-items: center;
+  gap: 18px 14px;
   margin: 0;
   padding: 0;
   list-style: none;
+}
+.wlRow .wlName {
+  max-width: calc(var(--cw, 116px) + 10px);
+  font-size: 18px;
+}
+.wlRowSmall .wlName {
+  padding: 3px 10px;
+  font-size: 15px;
 }
 .wlRow small {
   color: rgba(241, 244, 246, 0.65);
@@ -2158,6 +2170,18 @@
   margin-bottom: 28px;
   color: rgba(241, 244, 246, 0.75);
   font-size: 28px;
+}
+/* 결과 화면은 예전처럼 가운데 정렬 줄 */
+.wlResult .wlRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 28px 36px;
+}
+.wlResult .wlRow .wlName {
+  max-width: 200px;
+  font-size: 20px;
 }
 .wlWinWolf {
   color: #ff6b74;
