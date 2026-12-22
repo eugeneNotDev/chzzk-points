@@ -72,7 +72,7 @@ const GROUPS: NavGroup[] = [
       { path: "freebox.html", label: "무료 뽑기", icon: Gift },
       { path: "minigame.html", label: "오늘의 미니게임", icon: Gamepad2 },
       { path: "life.html", label: "우진 키우기", icon: Sprout },
-      { path: "wolf.html", label: "늑대와 양떼", icon: Ghost },
+      { path: "wolf.html", label: "늑대와 양떼", icon: Ghost, beta: true },
     ],
   },
   {
