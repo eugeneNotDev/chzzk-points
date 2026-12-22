@@ -41,6 +41,11 @@ export function unlockSfx() {
   if (c && c.state === "suspended") c.resume().catch(() => undefined);
 }
 
+// 배경음악(bgm.ts)도 같은 장치를 씀
+export function audioContext() {
+  return ensure();
+}
+
 // 방송용 관전 화면은 소리를 안 냄(방송 PC의 게임 화면 소리와 겹치지 않게)
 let silent = false;
 export function setSfxSilent(on: boolean) {

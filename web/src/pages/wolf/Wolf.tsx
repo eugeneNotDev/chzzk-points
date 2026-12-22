@@ -27,6 +27,7 @@ import {
 } from "../../lib/wolf";
 import { GameCanvas } from "./GameCanvas";
 import { characterSheetUrl, DYES, loadAssets, MAP_IDS, partUrl, PARTS, SHEET_H, SHEET_W, thumbSheetUrl, useCharLoads, type AnyPart, type Assets, type Part } from "./sprites";
+import { previewBgm, setBgm, setBgmNear, stopBgm } from "./bgm";
 import { playSfx, setSfxSilent, unlockSfx } from "./sfx";
 import { ACTIONS, DEFAULT_SETTINGS, getSettings, keyLabel, setSettings, useSettings, type Action } from "./settings";
 import "@fontsource/hahmlet/800.css"; // 관전 대기 화면 제목 글꼴(함렛)
@@ -66,6 +67,16 @@ export default function Wolf() {
       alive = false;
     };
   }, [canEnter, st.map]);
+
+  // 배경음악 — 참가한 사람의 대기실과 게임 화면에서만(구경만 하는 사람·관전 화면은 조용히). 마지막 1분 곡은 게임 화면이 바꿈
+  const mine = st.players.find((p) => p.id === st.myId);
+  const playingNow = st.phase !== "lobby" && st.phase !== "end" && mine?.r != null;
+  const scene = watch || !canEnter ? null : playingNow ? "play" : mine?.j ? "lobby" : null;
+  useEffect(() => {
+    setBgmNear(0);
+    setBgm(scene);
+  }, [scene]);
+  useEffect(() => () => stopBgm(), []);
 
   if (!canEnter) {
     return (
@@ -1128,7 +1139,7 @@ function SettingsDialog({ open, onClose }: { open: boolean; onClose: () => void 
     return () => window.removeEventListener("keydown", onKey, true);
   }, [listening, open]);
 
-  const slider = (label: string, key: "sfx" | "heartbeat", sample: Parameters<typeof playSfx>[0]) => (
+  const slider = (label: string, key: "sfx" | "heartbeat" | "bgm", sample: () => void) => (
     <div className={styles.setRow}>
       <label htmlFor={`wolf-${key}`}>{label}</label>
       <input
@@ -1141,8 +1152,8 @@ function SettingsDialog({ open, onClose }: { open: boolean; onClose: () => void 
         className={styles.range}
         style={{ "--v": `${st[key] * 100}%` } as CSSProperties}
         onChange={(e) => setSettings({ [key]: Number(e.target.value) / 100 })}
-        onPointerUp={() => playSfx(sample)}
-        onKeyUp={() => playSfx(sample)}
+        onPointerUp={sample}
+        onKeyUp={sample}
       />
       <span className={`num ${styles.setVal}`}>{st[key] === 0 ? "끔" : `${Math.round(st[key] * 100)}%`}</span>
     </div>
@@ -1177,9 +1188,10 @@ function SettingsDialog({ open, onClose }: { open: boolean; onClose: () => void 
     >
       <section className={styles.setSection}>
         <h4>소리</h4>
-        {slider("효과음", "sfx", "skill-warn")}
-        {slider("심장 박동", "heartbeat", "heartbeat")}
-        <p className={styles.setNote}>심장 박동은 늑대가 가까이 오면 들려요. 효과음 크기에 한 번 더 곱해져요.</p>
+        {slider("효과음", "sfx", () => playSfx("skill-warn"))}
+        {slider("심장 박동", "heartbeat", () => playSfx("heartbeat"))}
+        {slider("배경음악", "bgm", previewBgm)}
+        <p className={styles.setNote}>심장 박동은 늑대가 가까이 오면 들려요. 효과음 크기에 한 번 더 곱해져요. 이때 배경음악은 저절로 작아져요.</p>
       </section>
       <section className={styles.setSection}>
         <h4>단축키</h4>

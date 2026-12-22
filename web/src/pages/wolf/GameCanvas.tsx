@@ -7,6 +7,7 @@ import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as R
 import { DoorClosed, DoorOpen, EyeOff, HandHelping, Hammer, Hand, MessageCircle, Search, Target, Wrench, Zap } from "lucide-react";
 import { EMOTES, F, ITEM_INFO, ITEMS, live, send, wolfState, type GameEvent, type ItemKind, type MapInfo, type Row, type Rules, type Snap } from "../../lib/wolf";
 import { animRect, characterSheet, frameRect, FRAME_H, FRAME_W, TILE, type Assets } from "./sprites";
+import { setBgm, setBgmNear } from "./bgm";
 import { playSfx, setSfxDuck, unlockSfx } from "./sfx";
 import { actionOf, getSettings, keyLabel } from "./settings";
 import styles from "./Wolf.module.css";
@@ -1672,7 +1673,7 @@ export function GameCanvas({ assets, onEvent }: Props) {
             // 가까울수록 빠르고 크게 두근
             dangerK = k;
             if (now >= nextBeatAt) {
-              playSfx("heartbeat", 0.55 + 0.45 * k); // 설정의 심장 박동 크기가 한 번 더 곱해짐
+              playSfx("heartbeat", 0.75 + 0.25 * k); // 설정의 심장 박동 크기가 한 번 더 곱해짐
               nextBeatAt = now + 1150 - 700 * k;
               lastBeatAt = now;
               // 폰은 진동도(안드로이드) — 임무 소리에 묻혀도 손으로 느껴지게
@@ -1697,6 +1698,10 @@ export function GameCanvas({ assets, onEvent }: Props) {
       }
 
       setSfxDuck(dangerK);
+      if (!st.watch && (snap.ph === "play" || snap.ph === "release")) {
+        setBgm(rage ? "rage" : "play");
+        setBgmNear(dangerK);
+      }
       // 내 캐릭터 가슴의 작은 심장 — 쿵·쿵(두 번) 뛰고, 늑대가 가까울수록 빨라지고 커짐
       if (dangerK > 0 && me) {
         const [hx, hy] = toScreen(me.x, me.y - 0.12);
