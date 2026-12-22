@@ -91,6 +91,7 @@ export class Room extends DurableObject<Env> {
     const wasPhase = this.game.phase;
     this.game.tick(1 / RULES.tickHz);
     if (this.game.phase !== wasPhase) this.rosterDirty = true;
+    if (this.tickCount % 40 === 0 && this.game.pruneAway()) this.rosterDirty = true;
     if (wasPhase !== "end" && this.game.phase === "end" && this.game.result) this.ctx.waitUntil(this.payRewards(this.game.result));
     if (this.rosterDirty) {
       this.rosterDirty = false;

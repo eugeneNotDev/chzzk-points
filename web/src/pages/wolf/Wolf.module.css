@@ -586,6 +586,22 @@
   border-radius: 10px;
   background: linear-gradient(180deg, var(--c-surface-2), var(--c-surface));
 }
+.tileAway .sprite {
+  opacity: 0.45;
+  filter: grayscale(0.7);
+}
+.awayTag {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  padding: 0 5px;
+  border-radius: 99px;
+  background: var(--c-surface-3);
+  color: var(--c-text-3);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.6;
+}
 .tileMe {
   border-color: color-mix(in srgb, var(--c-accent) 70%, transparent);
 }

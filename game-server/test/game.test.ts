@@ -339,3 +339,39 @@ console.log("모든 판정 테스트 통과");
   }
   console.log(`ok 임무 물건 옆 칸 ${checked}곳에서 임무 닿음`);
 }
+
+// 대기실에서 참가해 둔 채 잠깐 끊긴 사람(폰에서 채팅하러 앱 전환)은 명단에 남고, 판 시작 때 같이 들어감
+{
+  const g = new Game(MAPS, "owner");
+  g.join("owner", "유진");
+  g.join("a", "네루A");
+  g.join("b", "네루B");
+  g.join("c", "구경");
+  g.setJoined("owner", true);
+  g.setJoined("a", true);
+  g.setJoined("b", true);
+  const t0 = Date.now();
+  g.disconnect("a", t0 - 30_000); // 30초 전 끊김
+  g.disconnect("b", t0 - 200_000); // 200초 전 끊김
+  g.disconnect("c", t0); // 참가 안 한 사람은 바로 빠짐
+  if (!g.players.has("a") || !g.players.has("b") || g.players.has("c")) throw new Error("대기실 자리 비움 처리 틀림");
+  if (g.pruneAway(t0)) throw new Error("5분 안인데 정리됨");
+  g.join("x", "네루X");
+  g.setJoined("x", true);
+  const err = g.start(false, false);
+  if (err) throw new Error("시작 실패: " + err);
+  if (!g.players.get("a")?.role) throw new Error("잠깐 비운 사람이 판에 안 들어감");
+  if (g.players.has("b")) throw new Error("오래 비운 사람이 판에 들어감");
+  g.join("a", "네루A");
+  if (!g.players.get("a")?.connected) throw new Error("다시 들어와도 이어지지 않음");
+  console.log("ok 대기실 자리 비움 — 잠깐은 남고 오래면 빠짐");
+}
+{
+  const g = new Game(MAPS, "owner");
+  g.join("owner", "유진");
+  g.join("a", "네루A");
+  g.setJoined("a", true);
+  g.disconnect("a", Date.now() - 400_000);
+  if (!g.pruneAway() || g.players.has("a")) throw new Error("5분 넘게 비운 사람이 안 빠짐");
+  console.log("ok 대기실 자리 비움 5분 넘으면 정리");
+}

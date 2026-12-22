@@ -103,6 +103,7 @@ export type Player = {
   slowUntil: number; // 늑대: 소화기 맞아서 느리고 앞이 안 보이는 시각까지
   xrayUntil: number; // 네루: 투시 안경으로 늑대가 보이는 시각까지
   connected: boolean;
+  awayAt: number; // 연결이 끊긴 시각(ms, Date.now). 연결돼 있으면 0
 };
 
 export const ITEMS = ["ext", "drink", "banana", "alarm", "key", "xray", "charm"] as const;
@@ -260,26 +261,42 @@ export class Game {
     if (p) {
       p.name = name;
       p.connected = true;
+      p.awayAt = 0;
       return p;
     }
     p = {
       idx: this.nextIdx++, id, name, look: { body: 0, eyes: 0, outfit: 0, hair: 0, acc: -1, skin: -1, oc: 0, hc: 0, ac: 0 }, joined: false, role: null,
       x: 0, y: 0, dir: 3, dx: 0, dy: 0, ghost: false, locker: -1, lockerSince: 0, lockerUses: 0, lockerReadyAt: 0,
       acting: false, taskIdx: -1, taskProg: 0, partial: new Map(), doneTasks: new Set(), want: null, wantAt: -99, budget: 0, taskCount: 0, caughtAt: null, catchReadyAt: 0,
-      pingUntil: 0, sprintUntil: 0, sprintReadyAt: 0, stunUntil: 0, stunImmuneUntil: 0, breakBoard: -1, breakUntil: 0, item: null, slowUntil: 0, xrayUntil: 0, connected: true,
+      pingUntil: 0, sprintUntil: 0, sprintReadyAt: 0, stunUntil: 0, stunImmuneUntil: 0, breakBoard: -1, breakUntil: 0, item: null, slowUntil: 0, xrayUntil: 0, connected: true, awayAt: 0,
     };
     this.players.set(id, p);
     return p;
   }
 
-  // 연결이 끊김 — 대기실이면 명단에서 빼고, 게임 중이면 자리에 남겨둠(다시 들어오면 이어서)
-  disconnect(id: string) {
+  // 연결이 끊김 — 게임 중이면 자리에 남겨둠(다시 들어오면 이어서).
+  // 대기실에서 참가해 둔 사람은 awayKeepSec 동안 명단에 남겨둠(폰에서 채팅하러 앱을 바꾸면 브라우저가 연결을 끊음), 참가 안 한 사람은 바로 뺌
+  disconnect(id: string, now = Date.now()) {
     const p = this.players.get(id);
     if (!p) return;
     p.connected = false;
+    p.awayAt = now;
     p.dx = p.dy = 0;
     p.acting = false;
-    if (this.phase === "lobby") this.players.delete(id);
+    if (this.phase === "lobby" && !p.joined) this.players.delete(id);
+  }
+
+  // 대기실에서 오래 자리 비운 사람 정리 — 바뀌었으면 true(명단 다시 보내기)
+  pruneAway(now = Date.now()) {
+    if (this.phase !== "lobby") return false;
+    let changed = false;
+    for (const [id, p] of this.players) {
+      if (!p.connected && now - p.awayAt > RULES.awayKeepSec * 1000) {
+        this.players.delete(id);
+        changed = true;
+      }
+    }
+    return changed;
   }
 
   setJoined(id: string, joined: boolean) {
@@ -506,7 +523,10 @@ export class Game {
         d.joined = true;
       });
     }
-    const joined = [...this.players.values()].filter((p) => p.joined && p.connected);
+    // 잠깐 자리 비운 사람(awayJoinSec 안)도 넣음 — 돌아오면 이어서. 그보다 오래 비웠으면 이번 판에서 빼고 명단에서도 정리
+    const now = Date.now();
+    for (const [id, p] of this.players) if (!p.connected && now - p.awayAt > RULES.awayJoinSec * 1000) this.players.delete(id);
+    const joined = [...this.players.values()].filter((p) => p.joined);
     if (practice && !wolfPractice) {
       if (joined.length < 1) return "not_enough";
     } else {

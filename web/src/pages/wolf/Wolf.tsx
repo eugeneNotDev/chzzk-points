@@ -185,8 +185,13 @@ function Lobby({ assets }: { assets: Assets | null }) {
             {lineup.map((p) => {
               const wolf = st.wolf === p.id;
               return (
-                <li key={p.id} className={`${styles.tile} ${wolf ? styles.tileWolf : ""} ${p.id === st.myId ? styles.tileMe : ""}`}>
+                <li
+                  key={p.id}
+                  className={`${styles.tile} ${wolf ? styles.tileWolf : ""} ${p.id === st.myId ? styles.tileMe : ""} ${!p.c ? styles.tileAway : ""}`}
+                  title={!p.c ? "잠깐 자리 비움 — 판이 시작되면 같이 들어가요" : undefined}
+                >
                   {wolf && <span className={styles.wolfTag}>늑대</span>}
+                  {!p.c && <span className={styles.awayTag}>자리 비움</span>}
                   <Sprite look={p.look} scale={1.5} />
                   <span className={styles.tileName}>{p.n}</span>
                   {st.admin && !running && !wolf && (

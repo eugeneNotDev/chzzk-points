@@ -154,6 +154,17 @@ export function connect(watch = false, key: string | null = null) {
   };
 }
 
+// 폰에서 다른 앱(치지직 채팅 등)에 갔다 오면 브라우저가 연결을 끊어 둠 — 화면으로 돌아오자마자 바로 다시 붙음(2초 기다리지 않게)
+if (typeof document !== "undefined") {
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState !== "visible" || !wantOpen) return;
+    if (ws && ws.readyState <= 1) return;
+    if (retry) clearTimeout(retry);
+    retry = null;
+    connect(watchMode, watchKeyArg);
+  });
+}
+
 export function disconnect() {
   wantOpen = false;
   if (retry) clearTimeout(retry);
