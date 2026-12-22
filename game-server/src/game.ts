@@ -10,7 +10,7 @@ export type MapData = {
   solid: string[]; // 줄마다 글자 하나가 한 칸: '#' 벽, '.' 바닥
   sheepSpawns: [number, number][];
   wolfSpawn: [number, number];
-  tasks: { x: number; y: number; name: string }[];
+  tasks: { x: number; y: number; name: string; box?: [number, number, number, number] }[];
   lockers: { x: number; y: number }[];
   boards?: { tiles: [number, number][] }[]; // 문(출입구 두 칸) — 닫히면 아무도 못 지나감(유령 빼고)
 };
@@ -115,6 +115,19 @@ export type Result = {
   // reward: 네루가 이겼을 때 받는 포인트(살아남음 500 · 유령 250). 연습 판·늑대 승리면 0.
   players: { id: string; name: string; role: "sheep" | "wolf"; survived: boolean; tasks: number; reward: number }[];
 };
+
+// 임무까지 거리 — 앞 칸 한 점(taskDist 안) 또는 물건이 막는 칸 네모(boxDist 안). 둘 다 멀면 Infinity.
+// 화면(GameCanvas)도 같은 식으로 "E 임무" 안내를 띄움.
+export function taskReach(tk: { x: number; y: number; box?: [number, number, number, number] }, x: number, y: number, dist: number, boxDist: number) {
+  const pd = Math.hypot(tk.x + 0.5 - x, tk.y + 0.5 - y);
+  let best = pd <= dist ? pd : Infinity;
+  if (tk.box) {
+    const [x0, y0, x1, y1] = tk.box;
+    const bd = Math.hypot(Math.max(x0 - x, 0, x - x1), Math.max(y0 - y, 0, y - y1));
+    if (bd <= boxDist) best = Math.min(best, bd);
+  }
+  return best;
+}
 
 export class Game {
   maps: MapData[]; // 판마다 이 중 하나를 무작위로 고름
@@ -377,11 +390,11 @@ export class Game {
 
   private nearTask(p: Player) {
     let best = -1;
-    let bd: number = RULES.taskDist;
+    let bd = Infinity;
     this.map.tasks.forEach((tk, i) => {
       if (p.doneTasks.has(i)) return;
-      const d = Math.hypot(tk.x + 0.5 - p.x, tk.y + 0.5 - p.y);
-      if (d <= bd) {
+      const d = taskReach(tk, p.x, p.y, RULES.taskDist, RULES.taskBoxDist);
+      if (d < bd) {
         bd = d;
         best = i;
       }

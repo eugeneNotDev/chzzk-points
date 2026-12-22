@@ -1,4 +1,4 @@
-import { DUMMY_ID, DUMMY_IDS, Game, slide, type MapData } from "../src/game";
+import { DUMMY_ID, DUMMY_IDS, Game, slide, taskReach, type MapData } from "../src/game";
 import { RULES } from "../src/rules";
 import map from "./test-map.json";
 import school from "../src/maps/school.json";
@@ -317,3 +317,25 @@ run(g2, RULES.releaseSec + 5); assert(g2.phase === "play", "늑대 없어도 판
   }
 }
 console.log("모든 판정 테스트 통과");
+
+// 임무 물건 옆(앞 칸이 아닌 쪽)에서도 임무 가능 — 물건이 막는 칸 네모 옆 칸은 모두 닿아야 함
+{
+  let checked = 0;
+  for (const m of MAPS) {
+    for (const tk of m.tasks) {
+      if (!tk.box) continue;
+      const [x0, y0, x1, y1] = tk.box;
+      // 네모 바로 왼쪽·오른쪽 칸 가운데(바닥이면)에서 닿는지
+      for (const [tx, ty] of [[x0 - 1, y1 - 1], [x1, y1 - 1]]) {
+        if (m.solid[ty]?.[tx] !== ".") continue;
+        const d = taskReach(tk, tx + 0.5, ty + 0.5, RULES.taskDist, RULES.taskBoxDist);
+        if (!(d < Infinity)) throw new Error(`${m.id} ${tk.name}: 옆 칸 (${tx},${ty})에서 임무가 안 닿음`);
+        checked++;
+      }
+      // 두 칸 떨어진 곳에선 안 닿아야 함
+      if (taskReach(tk, x1 + 1.6, (y0 + y1) / 2, RULES.taskDist, RULES.taskBoxDist) < Infinity && Math.hypot(tk.x + 0.5 - (x1 + 1.6), tk.y + 0.5 - (y0 + y1) / 2) > RULES.taskDist)
+        throw new Error(`${m.id} ${tk.name}: 너무 먼 곳에서 닿음`);
+    }
+  }
+  console.log(`ok 임무 물건 옆 칸 ${checked}곳에서 임무 닿음`);
+}

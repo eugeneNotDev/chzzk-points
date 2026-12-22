@@ -38,7 +38,8 @@ export const RULES = {
   catchDist: 1.15, // 늑대가 E를 눌렀을 때 이 거리 안의 플레이어를 잡음(앞으로 튀어 나가는 모션만큼 넉넉히)
   swingCooldownSec: 0.7, // 헛손질하면 다시 휘두르기까지
   catchCooldownSec: 1.2,
-  taskDist: 1.0, // 임무 지점에서 이 거리 안이어야 임무 가능
+  taskDist: 1.0, // 임무 지점(앞 칸)에서 이 거리 안이어야 임무 가능
+  taskBoxDist: 0.8, // 또는 임무 물건이 막는 칸(box)에서 이 거리 안 — 물건 옆·뒤 어느 쪽에 서도 됨
   taskSec: 14, // 임무 하나에 걸리는 시간(한 번 시작하면 저절로 진행, 그동안 스킬 체크가 계속 뜸)
   taskCutSec: 4, // 살아있는 네루가 임무 하나 끝내면 줄어드는 시간
   ghostTaskCutSec: 1, // 유령이 끝내면 줄어드는 시간

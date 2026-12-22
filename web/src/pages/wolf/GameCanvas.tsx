@@ -632,11 +632,19 @@ export function GameCanvas({ assets, onEvent }: Props) {
       let nearLocker = -1;
       let nearBoard = -1;
       if (me && rules && snap.ph === "play") {
-        let bd = rules.taskDist;
+        // 서버 game.ts taskReach와 같은 판정(앞 칸 한 점, 또는 물건이 막는 칸 네모 옆)
+        let bd = Infinity;
+        const boxDist = rules.taskBoxDist ?? 0;
         info.tasks.forEach((tk, i) => {
           if (done.has(i)) return;
-          const d = Math.hypot(tk.x + 0.5 - me!.x, tk.y + 0.5 - me!.y);
-          if (d <= bd) {
+          const pd = Math.hypot(tk.x + 0.5 - me!.x, tk.y + 0.5 - me!.y);
+          let d = pd <= rules.taskDist ? pd : Infinity;
+          if (tk.box && boxDist > 0) {
+            const [x0, y0, x1, y1] = tk.box;
+            const qd = Math.hypot(Math.max(x0 - me!.x, 0, me!.x - x1), Math.max(y0 - me!.y, 0, me!.y - y1));
+            if (qd <= boxDist) d = Math.min(d, qd);
+          }
+          if (d < bd) {
             bd = d;
             nearTask = i;
           }

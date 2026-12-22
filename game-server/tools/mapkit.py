@@ -227,6 +227,17 @@ class Kit:
                 best, bd = f, d
         return best
 
+    def task_box(self, t):
+        """임무 물건이 막는 칸 묶음(가로세로 네모) — 물건 바로 옆 어느 쪽에 서도 임무를 할 수 있게
+        서버·화면이 이 네모까지의 거리로 판정함. 벽에 붙은 그림(막는 칸 없음)은 앞 칸 한 점만 씀."""
+        f = t["obj"] or self.nearest_furn(t["x"], t["y"])
+        tiles = self.solid_tiles(f) if f else []
+        if not tiles:
+            return {}
+        xs = [x for x, _ in tiles]
+        ys = [y for _, y in tiles]
+        return {"box": [min(xs), min(ys), max(xs) + 1, max(ys) + 1]}
+
     def build_objects(self):
         """임무 물건·숨는 곳만 잘라 한 장에 가로로 이어 붙임(화면이 이 그림에 빛 테두리를 그림)"""
         objs = []
@@ -347,7 +358,7 @@ class Kit:
             "solid": ["".join(r) for r in solid],
             "sheepSpawns": self.spawns,
             "wolfSpawn": self.wolf,
-            "tasks": [{"x": t["x"], "y": t["y"], "name": t["name"], "obj": o} for t, o in zip(self.tasks, objs[:nt])],
+            "tasks": [{"x": t["x"], "y": t["y"], "name": t["name"], "obj": o, **self.task_box(t)} for t, o in zip(self.tasks, objs[:nt])],
             "lockers": lockers,
             "boards": [{"tiles": d} for d in self.doors],
             "front": front_pieces,
