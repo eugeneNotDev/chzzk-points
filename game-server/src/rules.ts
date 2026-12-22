@@ -14,7 +14,7 @@ export const RULES = {
   practiceDummies: 3, // 늑대 연습 판에 세워 두는 연습용 양 수
   sprintMul: 1.6, // 질주(네루만) 속도 배수
   sprintSec: 2, // 질주 시간
-  sprintCooldown: 20, // 질주를 다시 쓰기까지(초, 쓴 순간부터)
+  sprintCooldown: 12, // 질주를 다시 쓰기까지(초, 쓴 순간부터) — 늑대와 기본 속도 차이가 커서 20→12로 줄임
   boardDist: 1.15, // 문 가운데에서 이 거리 안이면 닫기·열기·부수기 가능(칸) — 문 바로 앞에서만
   boardBreakSec: 2.5, // 늑대가 닫힌 문을 부수는 시간(그동안 못 움직임). 부서진 문은 계속 열려 있음
   boardStunSec: 2, // 문을 닫을 때 늑대가 문 자리에 있으면 부딪혀서 못 움직이는 시간
@@ -23,10 +23,11 @@ export const RULES = {
   // 임무 보상 아이템 — 살아있는 네루가 임무를 끝내면 손이 비어 있을 때 이 확률로 하나 받음(한 번에 하나만 들 수 있음)
   itemChance: 0.5,
   itemWeights: { ext: 20, drink: 18, banana: 18, alarm: 16, key: 14, xray: 12, charm: 3 }, // 뽑힐 비율. 부적은 한 판에 한 번만 나옴
-  extRange: 3.2, // 소화기가 닿는 거리(칸)
-  extAngle: 40, // 소화기 퍼지는 각도(바라보는 방향 기준 양쪽 도)
-  extSec: 2.5, // 소화기 맞은 늑대: 이 시간 동안 시야가 거의 가려지고 느려짐
-  extSlowMul: 0.6,
+  extRange: 4, // 소화기가 닿는 거리(칸)
+  extAngle: 50, // 소화기 퍼지는 각도(바라보는 방향 기준 양쪽 도)
+  extSec: 4, // 소화기 맞은 늑대: 이 시간 동안 시야가 거의 가려지고 느려짐
+  extStunSec: 1, // 맞은 순간 이 시간 동안은 아예 못 움직이고 못 잡음
+  extSlowMul: 0.45,
   bananaDist: 0.55, // 늑대가 바나나 껍질에서 이 거리 안에 오면 미끄러짐
   bananaSlipSec: 1.2, // 미끄러져 못 움직이는 시간
   alarmDelay: 3, // 알람시계를 놓고 울리기까지(초)

@@ -461,7 +461,7 @@ function Guide({ open, onClose }: { open: boolean; onClose: () => void }) {
                 {key("locker", "숨기")} 숨는 곳(사물함·옷장·관)에 숨기·나오기
               </li>
               <li>
-                {key("sprint", "질주")} 잠깐 빨라져요
+                {key("sprint", "질주")} {rules?.sprintSec ?? 2}초 동안 빨라져요 · {rules?.sprintCooldown ?? 12}초마다
               </li>
               <li>
                 {key("item", "아이템")} 가진 아이템 쓰기
@@ -1000,9 +1000,14 @@ function SettingsDialog({ open, onClose }: { open: boolean; onClose: () => void 
   const st = useSettings();
   const [listening, setListening] = useState<Action | null>(null);
 
+  // 창을 닫으면 "키 기다리는 중"도 끝냄 — 안 그러면 게임에서 처음 누른 키(방향키 등)를 이 창이 가로채서 안 움직였음
+  useEffect(() => {
+    if (!open) setListening(null);
+  }, [open]);
+
   // "바꾸기"를 누르면 다음에 누르는 키를 그 동작에 붙임(Esc는 취소). 이미 다른 동작에 쓰던 키면 서로 바꿈
   useEffect(() => {
-    if (!listening) return;
+    if (!listening || !open) return;
     const onKey = (e: KeyboardEvent) => {
       e.preventDefault();
       e.stopPropagation();
@@ -1017,7 +1022,7 @@ function SettingsDialog({ open, onClose }: { open: boolean; onClose: () => void 
     };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
-  }, [listening]);
+  }, [listening, open]);
 
   const slider = (label: string, key: "sfx" | "heartbeat", sample: Parameters<typeof playSfx>[0]) => (
     <div className={styles.setRow}>
@@ -1315,7 +1320,7 @@ function WatchLobby() {
                 <li>
                   <kbd>{keyLabel(DEFAULT_SETTINGS.keys.sprint)}</kbd>
                   <p>
-                    질주 — {rules?.sprintSec ?? 2}초 동안 빨라져요 ({rules?.sprintCooldown ?? 20}초마다)
+                    질주 — {rules?.sprintSec ?? 2}초 동안 빨라져요 ({rules?.sprintCooldown ?? 12}초마다)
                   </p>
                 </li>
                 <li>

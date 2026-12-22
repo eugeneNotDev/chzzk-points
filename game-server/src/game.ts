@@ -825,6 +825,10 @@ export class Game {
         if (diff > Math.PI) diff = 2 * Math.PI - diff;
         if (d <= RULES.extRange && (d < 0.6 || diff <= (RULES.extAngle * Math.PI) / 180) && this.lineClear(p.x, p.y, w.x, w.y)) {
           w.slowUntil = this.t + RULES.extSec;
+          if (this.t >= w.stunUntil) {
+            w.stunUntil = this.t + RULES.extStunSec;
+            w.want = null;
+          }
           this.events.push({ e: "exthit", i: w.idx });
         }
       }

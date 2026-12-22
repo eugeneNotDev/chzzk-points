@@ -244,7 +244,9 @@ run(g2, RULES.releaseSec + 5); assert(g2.phase === "play", "늑대 없어도 판
   w.x = sh.x + 2; w.y = sh.y;
   g.useItem("s", 0);
   assert(sh.item === null && w.slowUntil > g.t, "소화기 맞으면 늑대가 느려짐");
+  assert(w.stunUntil > g.t, "소화기 맞은 순간 늑대가 잠깐 멈춤");
   w.slowUntil = 0;
+  w.stunUntil = 0;
   g.giveItem(sh, "ext");
   g.useItem("s", 2);
   assert(w.slowUntil === 0, "등 뒤로는 안 맞음");

@@ -46,7 +46,7 @@ export const F = { moving: 1, ghost: 2, locker: 4, wolf: 8, ping: 16, task: 32, 
 export const ITEMS = ["ext", "drink", "banana", "alarm", "key", "xray", "charm"] as const;
 export type ItemKind = (typeof ITEMS)[number];
 export const ITEM_INFO: Record<ItemKind, { icon: string; name: string; desc: string }> = {
-  ext: { icon: "🧯", name: "소화기", desc: "바라보는 쪽으로 뿌려요 — 맞은 늑대는 앞이 안 보이고 느려져요" },
+  ext: { icon: "🧯", name: "소화기", desc: "바라보는 쪽으로 뿌려요 — 맞은 늑대는 잠깐 멈추고, 앞이 안 보이고 느려져요" },
   drink: { icon: "🥤", name: "에너지 음료", desc: "질주를 바로 다시 쓸 수 있어요" },
   banana: { icon: "🍌", name: "바나나 껍질", desc: "발밑에 놓아요 — 밟은 늑대가 미끄러져요" },
   alarm: { icon: "⏰", name: "알람시계", desc: "발밑에 놓아요 — 잠시 뒤 울려서 늑대를 불러요" },

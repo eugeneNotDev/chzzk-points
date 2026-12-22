@@ -425,6 +425,7 @@ export function GameCanvas({ assets, onEvent }: Props) {
             const faceDir = Math.abs(Math.cos(fa)) > 0.5 ? (Math.cos(fa) > 0 ? 0 : 2) : Math.sin(fa) < 0 ? 1 : 3;
             catches.push({ idx: e.i, x: r[1] / 100, y: r[2] / 100, dir: wr ? faceDir : r[3], ang, at: now });
           }
+          if (r) playSfx("caught", e.i === st.you ? 1 : volAt(r[1] / 100, r[2] / 100, 0.9));
           if (e.i === st.you || (wr && wr[0] === st.you)) shakeUntil = now + 420;
         }
         else if (e.e === "item") {
@@ -512,13 +513,13 @@ export function GameCanvas({ assets, onEvent }: Props) {
       lastDraw = now;
       const followIdx = st.watch && st.followId ? st.players.find((p) => p.id === st.followId)?.i : undefined;
       for (const [i, p] of pos) {
-        if (i === followIdx) continue; // 관전 화면이 따라가는 주인 캐릭터는 보정 없이 바로(딜레이 줄임)
         const o = smoothPos.get(i);
         if (!o || Math.abs(o.x - p.x) + Math.abs(o.y - p.y) > 1.5) {
           smoothPos.set(i, { x: p.x, y: p.y });
           continue;
         }
-        const k = Math.min(1, sdt * 14);
+        // 관전 화면이 따라가는 주인 캐릭터는 덜 늦게(문에 밀리거나 서버가 위치를 고칠 때 툭툭 튀지 않을 만큼만 부드럽게)
+        const k = Math.min(1, sdt * (i === followIdx ? 22 : 14));
         o.x += (p.x - o.x) * k;
         o.y += (p.y - o.y) * k;
         p.x = o.x;
@@ -527,9 +528,10 @@ export function GameCanvas({ assets, onEvent }: Props) {
       const rage = snap.ph === "play" && snap.tl <= (rules?.rageSec ?? 60);
 
       // 내 캐릭터 — 서버가 보낸 최신 위치를 기준으로, 화면에선 입력대로 먼저 움직임
-      // 내 줄 — 방송 관전 화면이면 따라가는 주인의 줄(사물함 안내 등)
+      const meRow = st.you != null ? snap.p.find((r) => r[0] === st.you) : undefined;
+      // 안내용 줄 — 방송 관전 화면이면 따라가는 주인의 줄(위치 예측은 하지 않고 서버 위치 그대로 씀)
       const povIdx = st.you ?? (st.watch && st.followId ? st.players.find((p) => p.id === st.followId)?.i : undefined);
-      const meRow = povIdx != null ? snap.p.find((r) => r[0] === povIdx) : undefined;
+      const povRow = povIdx != null ? snap.p.find((r) => r[0] === povIdx) : undefined;
       let me: Pos | undefined;
       if (meRow) {
         const sx = meRow[1] / 100;
@@ -1056,7 +1058,8 @@ export function GameCanvas({ assets, onEvent }: Props) {
       dg.setTransform(1, 0, 0, 1, 0, 0);
       dg.globalCompositeOperation = "source-over";
       dg.clearRect(0, 0, dark.width, dark.height);
-      dg.fillStyle = watch ? "rgba(6,8,22,0.38)" : "rgba(4,5,14,0.95)";
+      // 시야 밖은 완전히 어둡게(조금이라도 비치면 멀리 있는 사람이 흐릿하게 보였음)
+      dg.fillStyle = watch ? "rgba(6,8,22,0.38)" : "rgb(4,5,14)";
       dg.fillRect(0, 0, dark.width, dark.height);
       let radius = 0;
       if (me && !(iAmWolf && snap.ph === "release")) {
@@ -1182,7 +1185,7 @@ export function GameCanvas({ assets, onEvent }: Props) {
             const k = 1 - d / DANGER_RANGE;
             // 가까울수록 빠르고 크게 두근
             if (now >= nextBeatAt) {
-              playSfx("heartbeat", 0.35 + 0.65 * k); // 설정의 심장 박동 크기가 한 번 더 곱해짐
+              playSfx("heartbeat", 0.55 + 0.45 * k); // 설정의 심장 박동 크기가 한 번 더 곱해짐
               nextBeatAt = now + 1150 - 700 * k;
             }
             const beat = 0.6 + 0.4 * Math.abs(Math.sin(t * (2 + 4 * k)));
@@ -1200,7 +1203,7 @@ export function GameCanvas({ assets, onEvent }: Props) {
       // 방송 관전 화면도 주인 시점 안내(E 임무 등)를 똑같이 보여줌
       const pov = mine || (st.watch && !!me);
       const myTask = pov && !!me && (me.flags & F.task) !== 0;
-      const inLocker = !!meRow && (meRow[4] & F.locker) !== 0;
+      const inLocker = !!povRow && (povRow[4] & F.locker) !== 0;
       if (!pov || (!me && !inLocker)) setHintOnce(null);
       else if (inLocker) {
         const left = Math.max(0, Math.ceil((rules?.lockerMaxSec ?? 12) - (now - lockerAt) / 1000));
@@ -1228,7 +1231,7 @@ export function GameCanvas({ assets, onEvent }: Props) {
       }
 
       // 스킬 체크 — 임무 중이면 가끔 뜸
-      if (myTask && !skill.current && now >= nextSkillAt.current) {
+      if (mine && myTask && !skill.current && now >= nextSkillAt.current) {
         if (nextSkillAt.current === 0) nextSkillAt.current = now + 500 + Math.random() * 400;
         else {
           const zone = 100 + Math.random() * 190;
@@ -1373,7 +1376,7 @@ export function GameCanvas({ assets, onEvent }: Props) {
               ? { icon: <DoorOpen />, label: "나오기" }
               : { icon: <EyeOff />, label: "숨기" };
           const cool = sprintUi && sprintUi.left > 0;
-          const coolP = cool ? sprintUi!.left / (wolfState().rules?.sprintCooldown ?? 20) : 0;
+          const coolP = cool ? sprintUi!.left / (wolfState().rules?.sprintCooldown ?? 12) : 0;
           return (
             <div className={`${styles.touchBtns} ${wolf ? styles.touchWolf : ""}`}>
               {itemUi && itemUi !== "charm" && roleUi === "sheep" && (
