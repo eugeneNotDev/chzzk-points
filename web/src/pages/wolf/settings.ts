@@ -6,6 +6,7 @@ export type Settings = {
   sfx: number; // 효과음 크기 0~1
   heartbeat: number; // 심장 박동 크기 0~1(효과음 크기에 한 번 더 곱함)
   bgm: number; // 배경음악 크기 0~1
+  vibrate: boolean; // 폰 진동(안드로이드만 — 아이폰은 웹에서 진동을 못 냄)
   keys: Record<Action, string>; // KeyboardEvent.code
 };
 
@@ -25,6 +26,7 @@ export const DEFAULT_SETTINGS: Settings = {
   sfx: 0.8,
   heartbeat: 1,
   bgm: 0.8,
+  vibrate: true,
   keys: { up: "KeyW", down: "KeyS", left: "KeyA", right: "KeyD", act: "KeyE", locker: "KeyQ", skill: "Space", sprint: "ShiftLeft", item: "KeyF" },
 };
 // 방향키는 바꾼 이동키와 상관없이 항상 같이 됨
@@ -40,6 +42,7 @@ function load(): Settings {
         sfx: num(v.sfx, DEFAULT_SETTINGS.sfx),
         heartbeat: num(v.heartbeat, DEFAULT_SETTINGS.heartbeat),
         bgm: num(v.bgm, DEFAULT_SETTINGS.bgm),
+        vibrate: v.vibrate !== false,
         keys: { ...DEFAULT_SETTINGS.keys, ...(v.keys && typeof v.keys === "object" ? v.keys : {}) },
       };
     }
@@ -47,6 +50,15 @@ function load(): Settings {
     /* 기본값 */
   }
   return DEFAULT_SETTINGS;
+}
+
+// 심장 진동 "두근" — 두 번째가 심장 소리의 두 번째(0.16초 뒤)와 맞게. 가까울수록(k 0~1) 길고 세게 느껴짐.
+// 0.03~0.045초로 짧게 울렸을 땐 안드로이드에서도 못 느꼈음
+export const canVibrate = typeof matchMedia !== "undefined" && matchMedia("(pointer: coarse)").matches && typeof navigator.vibrate === "function";
+export function heartVibrate(k: number) {
+  if (!canVibrate || !current.vibrate) return;
+  const first = Math.round(70 + 50 * k);
+  navigator.vibrate([first, 160 - first, Math.round(60 + 60 * k)]);
 }
 
 let current = load();

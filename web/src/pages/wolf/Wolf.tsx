@@ -30,7 +30,7 @@ import { characterSheetUrl, DYES, loadAssets, MAP_IDS, partUrl, PARTS, SHEET_H, 
 import { previewBgm, setBgm, setBgmNear, stopBgm } from "./bgm";
 import { playSfx, setSfxSilent, unlockSfx } from "./sfx";
 import { AchieveDialog, NewAchievements, QuestCard } from "./Goals";
-import { ACTIONS, DEFAULT_SETTINGS, getSettings, keyLabel, setSettings, useSettings, type Action } from "./settings";
+import { ACTIONS, canVibrate, DEFAULT_SETTINGS, getSettings, heartVibrate, keyLabel, setSettings, useSettings, type Action } from "./settings";
 import "@fontsource/hahmlet/800.css"; // 관전 대기 화면 제목 글꼴(함렛)
 import styles from "./Wolf.module.css";
 
@@ -1219,10 +1219,29 @@ function SettingsDialog({ open, onClose }: { open: boolean; onClose: () => void 
       }
     >
       <section className={styles.setSection}>
-        <h4>소리</h4>
+        <h4>{canVibrate ? "소리와 진동" : "소리"}</h4>
         {slider("효과음", "sfx", () => playSfx("skill-warn"))}
         {slider("심장 박동", "heartbeat", () => playSfx("heartbeat"))}
         {slider("배경음악", "bgm", previewBgm)}
+        {canVibrate && (
+          <div className={styles.setRow}>
+            <span>진동</span>
+            <p className={styles.setNote}>켜면 지금 한 번 울려요. 안 느껴지면 폰의 무음·방해 금지·절전을 확인해 주세요.</p>
+            <label className="switch">
+              <input
+                type="checkbox"
+                role="switch"
+                aria-label="진동"
+                checked={st.vibrate}
+                onChange={(e) => {
+                  setSettings({ vibrate: e.target.checked });
+                  if (e.target.checked) heartVibrate(1);
+                }}
+              />
+              <span className="slider" />
+            </label>
+          </div>
+        )}
         <p className={styles.setNote}>심장 박동은 늑대가 가까이 오면 들려요. 효과음 크기에 한 번 더 곱해져요. 이때 배경음악은 저절로 작아져요.</p>
       </section>
       <section className={styles.setSection}>

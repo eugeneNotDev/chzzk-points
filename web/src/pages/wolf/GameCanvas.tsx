@@ -9,7 +9,7 @@ import { EMOTES, F, ITEM_INFO, ITEMS, live, send, wolfState, type GameEvent, typ
 import { animRect, characterSheet, frameRect, FRAME_H, FRAME_W, TILE, type Assets } from "./sprites";
 import { setBgm, setBgmNear } from "./bgm";
 import { playSfx, setSfxDuck, unlockSfx } from "./sfx";
-import { actionOf, getSettings, keyLabel } from "./settings";
+import { actionOf, getSettings, heartVibrate, keyLabel } from "./settings";
 import styles from "./Wolf.module.css";
 import trapUrl from "./trap.png"; // 덫 도트 그림(scripts/make-wolf-trap.py)
 
@@ -1676,8 +1676,7 @@ export function GameCanvas({ assets, onEvent }: Props) {
               playSfx("heartbeat", 0.75 + 0.25 * k); // 설정의 심장 박동 크기가 한 번 더 곱해짐
               nextBeatAt = now + 1150 - 700 * k;
               lastBeatAt = now;
-              // 폰은 진동도(안드로이드) — 임무 소리에 묻혀도 손으로 느껴지게
-              if (TOUCH && k > 0.15) navigator.vibrate?.(k > 0.6 ? [45, 90, 35] : [30]);
+              heartVibrate(k); // 안드로이드 폰은 진동도 — 임무 소리에 묻혀도 손으로 느껴지게
             }
             // 멀리 있어도 확실히 보이게 최소 세기를 두고, 화면 테두리 쪽을 진하게
             const beat = 0.55 + 0.45 * Math.abs(Math.sin(t * (2 + 4 * k)));
