@@ -326,38 +326,47 @@ function StatsStrip({ onGuide }: { onGuide: () => void }) {
   const rate = d.games ? Math.round((d.wins / d.games) * 100) : 0;
   return (
     <div className={styles.statsStrip}>
-      <div className={styles.statsNums}>
-        <span className={styles.statsLabel}>내 전적</span>
+      <span className={styles.statsLabel}>내 전적</span>
+      <dl className={styles.statsCells}>
         {d.games > 0 && (
           <>
-            <span>
-              <b className="num">{fmt(d.games)}</b>판
-            </span>
-            <span>
-              <b className="num">{fmt(d.wins)}</b>승 <em>{rate}%</em>
-            </span>
-            <span>
-              생존 <b className="num">{fmt(d.survived)}</b>
-            </span>
-            <span>
-              보상 <b className={`num ${styles.statsGold}`}>{fmt(d.points)}P</b>
-            </span>
+            <div>
+              <dt>판</dt>
+              <dd className="num">{fmt(d.games)}</dd>
+            </div>
+            <div>
+              <dt>승 · {rate}%</dt>
+              <dd className="num">{fmt(d.wins)}</dd>
+            </div>
+            <div>
+              <dt>생존</dt>
+              <dd className="num">{fmt(d.survived)}</dd>
+            </div>
+            <div className={styles.statsGold}>
+              <dt>보상</dt>
+              <dd className="num">{fmt(d.points)}P</dd>
+            </div>
           </>
         )}
         {d.wolfGames > 0 && (
-          <span>
-            늑대 <b className="num">{fmt(d.wolfGames)}</b>판 <b className="num">{fmt(d.wolfWins)}</b>승
-          </span>
+          <div className={styles.statsWolf}>
+            <dt>늑대 판 · 승</dt>
+            <dd className="num">
+              {fmt(d.wolfGames)}
+              <small> / {fmt(d.wolfWins)}</small>
+            </dd>
+          </div>
         )}
-      </div>
+      </dl>
       {d.recent.length > 0 && (
         <ol className={styles.statsDots} aria-label="최근 판 (왼쪽이 가장 최근)">
           {d.recent.map((r, i) => {
+            const map = MAP_SHORT[r.map];
             const res = r.role === "wolf" ? "늑대" : r.survived ? "생존" : "유령";
-            const label = `${MAP_SHORT[r.map] ?? "?"} · ${r.won ? "승" : "패"} · ${res}${r.reward > 0 ? ` +${r.reward}P` : ""}`;
+            const label = `${map ?? "맵 기록 없음"} · ${r.won ? "승" : "패"} · ${res}${r.reward > 0 ? ` +${r.reward}P` : ""}`;
             return (
               <li key={`${r.at}-${i}`} className={r.won ? styles.dotWin : styles.dotLose} title={label} aria-label={label}>
-                {(MAP_SHORT[r.map] ?? "?")[0]}
+                {map ? map[0] : r.won ? "승" : "패"}
               </li>
             );
           })}
@@ -850,28 +859,48 @@ function ResultBox() {
   const sheep = r.players.filter((p) => p.role === "sheep");
   const alive = sheep.filter((p) => p.survived).length;
   const myReward = r.players.find((p) => p.id === st.myId)?.reward ?? 0;
+  const looks = new Map(st.players.map((p) => [p.id, p.look]));
+  const wolfWin = r.winner === "wolf";
+  const sorted = [...sheep].sort((a, b) => Number(b.survived) - Number(a.survived) || b.tasks - a.tasks);
   return (
-    <section className={`${styles.result} ${r.winner === "wolf" ? styles.resultWolf : ""}`}>
-      <div className={styles.resultHead}>
-        <strong>{r.winner === "wolf" ? "늑대 승리" : "플레이어 승리"}</strong>
-        <span>
-          살아남은 플레이어 <b className="num">{alive}</b> / {sheep.length}
-        </span>
-        {myReward > 0 && <span className={styles.resultReward}>승리 보상 +{fmt(myReward)}P를 받았어요</span>}
-        {r.practice && <span>연습 판이라 보상은 없어요</span>}
-      </div>
-      <ul>
-        {[...sheep]
-          .sort((a, b) => Number(b.survived) - Number(a.survived) || b.tasks - a.tasks)
-          .map((p) => (
-            <li key={p.id} className={p.survived ? styles.alive : undefined}>
-              <span>{p.name}</span>
-              <small>
-                {p.survived ? "생존" : "잡힘"} · 임무 {p.tasks}
-                {p.reward ? ` · +${fmt(p.reward)}P` : ""}
-              </small>
+    <section className={`${styles.result} ${wolfWin ? styles.resultWolf : ""}`}>
+      <header className={styles.resultHead}>
+        <div className={styles.resultTitle}>
+          <small>{r.practice ? "연습 판 결과" : "이번 판 결과"}</small>
+          <strong>{wolfWin ? "늑대 승리" : "플레이어 승리"}</strong>
+          <p>
+            살아남은 플레이어 <b className="num">{alive}</b> / {sheep.length}
+            {" "}· 잡힌 플레이어 <b className="num">{sheep.length - alive}</b>
+          </p>
+        </div>
+        {myReward > 0 ? (
+          <div className={styles.resultMine}>
+            <small>내 보상</small>
+            <b className="num">+{fmt(myReward)}P</b>
+          </div>
+        ) : r.practice ? (
+          <div className={`${styles.resultMine} ${styles.resultMineMuted}`}>
+            <small>연습 판은</small>
+            <b>보상 없음</b>
+          </div>
+        ) : null}
+      </header>
+      <ul className={styles.resultGrid}>
+        {sorted.map((p) => {
+          const look = looks.get(p.id);
+          return (
+            <li key={p.id} className={p.survived ? styles.resultAlive : styles.resultCaught}>
+              <span className={styles.resultAvatar}>{look && <Sprite look={look} scale={1.1} still />}</span>
+              <div>
+                <b>{p.name}</b>
+                <span>
+                  {p.survived ? "생존" : "잡힘"} · 임무 {p.tasks}
+                </span>
+              </div>
+              {!!p.reward && <em className="num">+{fmt(p.reward)}P</em>}
             </li>
-          ))}
+          );
+        })}
       </ul>
     </section>
   );

@@ -329,6 +329,10 @@ export function GameCanvas({ assets, onEvent }: Props) {
     const swings: { x: number; y: number; ang: number; at: number; hit: boolean }[] = [];
     // 늑대가 휘두를 때 앞으로 살짝 튀어 나갔다 돌아오는 움직임
     const lunges = new Map<number, { at: number; ang: number }>();
+    // 늑대가 문을 부수는 중(문 번호 → 누가·언제부터·마지막으로 내리친 때) — 모두의 화면에서 내리치는 모션·문 흔들림·금 가는 모습
+    const breaking = new Map<number, { i: number; at: number; until: number; hitAt: number }>();
+    // 내리칠 때 튀는 유리 가루(픽셀)
+    const glassBits: { x: number; y: number; vx: number; vy: number; at: number }[] = [];
     // 잡힌 사람 연출(잡힌 자리에서 캐릭터 그림으로 직접 그림)
     const catches: { idx: number; x: number; y: number; dir: number; ang: number; at: number }[] = [];
     // 캐릭터 그림을 한 가지 색으로 칠한 사본(번쩍임·영혼용)
@@ -491,12 +495,17 @@ export function GameCanvas({ assets, onEvent }: Props) {
             vol = Math.max(0.2, 1 - d / 22);
           }
           playSfx(e.s === 1 ? "board-drop" : e.s === 0 ? "door-open" : "board-break", e.s === 0 ? vol * 0.7 : vol);
+          if (e.s !== 1) breaking.delete(e.k);
           if (b && e.s === 2) bursts.push({ x: (b.tiles[0][0] + b.tiles[1][0]) / 2 + 0.5, y: (b.tiles[0][1] + b.tiles[1][1]) / 2 + 0.9, at: now });
-        } else if (e.e === "stun" && e.i === st.you) {
-          shakeUntil = now + 500;
-          breakingUntil = 0;
-        } else if (e.e === "breaking" && e.i === st.you) {
-          breakingUntil = now + (rules?.boardBreakSec ?? 2.5) * 1000;
+        } else if (e.e === "stun") {
+          for (const [k, br] of breaking) if (br.i === e.i) breaking.delete(k);
+          if (e.i === st.you) {
+            shakeUntil = now + 500;
+            breakingUntil = 0;
+          }
+        } else if (e.e === "breaking") {
+          if (e.i === st.you) breakingUntil = now + (rules?.boardBreakSec ?? 2.5) * 1000;
+          breaking.set(e.k, { i: e.i, at: now, until: now + (rules?.boardBreakSec ?? 2.5) * 1000, hitAt: 0 });
         }
         onEventRef.current(e);
       }
@@ -712,6 +721,28 @@ export function GameCanvas({ assets, onEvent }: Props) {
       // 문 — 유리 미닫이문. 가로 출입구는 문 두 짝이 양쪽 벽으로 밀려 들어가고(시트 0 닫힘 → 7 열림),
       // 세로 출입구는 위에서 문 옆면(얇은 문틀)만 보이고 열리면 위쪽 벽 속으로 들어감. 여닫힐 때 0.25초 동안 움직임.
       // 네루가 가까우면 초록 빛, 늑대가 닫힌 문에 가까우면 붉은 빛. 깨진 문은 문틀만 남음(열린 모습, 흐리게)
+      // 문 부수는 중 — 0.42초마다 늑대가 문 쪽으로 내리침(휘두르기 동작 + 문 흔들림 + 쿵 소리)
+      for (const [k, br] of breaking) {
+        if (now > br.until + 200) {
+          breaking.delete(k);
+          continue;
+        }
+        if (now - br.hitAt < 420) continue;
+        br.hitAt = now;
+        const b = info.boards?.[k];
+        const wp = pos.get(br.i);
+        if (!b || !wp) continue;
+        const bx = (b.tiles[0][0] + b.tiles[1][0]) / 2 + 0.5;
+        const by = (b.tiles[0][1] + b.tiles[1][1]) / 2 + 0.5;
+        lunges.set(br.i, { at: now, ang: Math.atan2(by - wp.y, bx - wp.x) });
+        for (let j = 0; j < 6; j++) {
+          const ang = Math.atan2(wp.y - by, wp.x - bx) + (Math.random() - 0.5) * 2.2;
+          const sp = 40 + Math.random() * 60;
+          glassBits.push({ x: bx * TILE, y: by * TILE - 14, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp - 50, at: now });
+        }
+        const d = me ? Math.hypot(bx - me.x, by - me.y) : 6;
+        playSfx("board-drop", Math.max(0.15, 0.55 - d / 30));
+      }
       if (info.boards && (assets.doorH || assets.doorV)) {
         info.boards.forEach((b, k) => {
           const st0 = (snap.b ?? "")[k] ?? "0";
@@ -735,7 +766,7 @@ export function GameCanvas({ assets, onEvent }: Props) {
                 const bot = (Math.max(y0, y1) + 1) * TILE;
                 const cx = x0 * TILE + TILE / 2;
                 g.save();
-                if (st0 === "2") g.globalAlpha = 0.55;
+                if (st0 === "2") g.globalAlpha = 0.8;
                 g.fillStyle = "rgb(70,70,94)";
                 g.fillRect(cx - 9, top - 3, 18, 5);
                 g.fillRect(cx - 9, bot - 2, 18, 5);
@@ -749,8 +780,15 @@ export function GameCanvas({ assets, onEvent }: Props) {
             key: Math.max(y0, y1) + 1,
             draw: () => {
               g.save();
-              if (st0 === "2") g.globalAlpha = 0.55;
-              if (near && me) {
+              const br = breaking.get(k);
+              // 내리칠 때마다 문이 잠깐 흔들림
+              if (br && now - br.hitAt < 150) g.translate(Math.sin(now / 14) * 2.2, 0);
+              if (st0 === "2") {
+                // 깨진 문 — 붉은 테두리 빛(천천히 깜빡)으로 열린 문과 구분
+                g.globalAlpha = 0.9;
+                g.shadowColor = "rgba(255,60,72,1)";
+                g.shadowBlur = (near ? 16 : 8 + 4 * Math.sin(now / 320)) * dpr;
+              } else if (near && me) {
                 g.shadowColor = iAmWolf ? "rgba(255,110,120,1)" : "rgba(110,255,200,1)";
                 g.shadowBlur = 14 * dpr;
               }
@@ -775,8 +813,61 @@ export function GameCanvas({ assets, onEvent }: Props) {
                 }
               }
               g.restore();
+              // 부수는 중 — 유리에 금이 점점 번짐
+              if (br && st0 === "1") {
+                const amt = Math.min(1, (now - br.at) / Math.max(1, br.until - br.at));
+                const foot = (y0 + 1) * TILE;
+                if (horiz) drawCracks(g, x0 * TILE + TILE, foot - 34, [x0 * TILE + 6, foot - 58, TILE * 2 - 12, 50], amt, k);
+                else {
+                  const top = Math.min(y0, y1) * TILE;
+                  drawCracks(g, x0 * TILE + TILE / 2, top + TILE, [x0 * TILE + TILE / 2 - 4, top + 2, 8, (Math.abs(y1 - y0) + 1) * TILE - 4], amt, k);
+                }
+              }
+              // 깨진 문 — 문틀에 남은 유리 조각 + 바닥에 흩어진 파편(열린 문과 한눈에 구분되게)
+              if (st0 === "2") {
+                if (horiz) {
+                  const foot = (y0 + 1) * TILE;
+                  drawRemnant(g, x0 * TILE + 4, foot - 58, 50, 1, k);
+                  drawRemnant(g, x0 * TILE + TILE * 2 - 5, foot - 58, 50, -1, k + 7);
+                } else {
+                  const top = Math.min(y0, y1) * TILE;
+                  drawRemnant(g, x0 * TILE + TILE / 2 - 4, top + 2, TILE - 4, 1, k);
+                }
+              }
             },
           });
+          if (st0 === "2") {
+            // 바닥 파편은 바닥에 붙은 거라 캐릭터보다 먼저 그림
+            items.push({
+              key: Math.min(y0, y1) - 0.4,
+              draw: () => {
+                if (horiz) drawShards(g, x0 * TILE - 10, (y0 + 1) * TILE - 12, TILE * 2 + 20, 40, k, 24);
+                else drawShards(g, x0 * TILE - 16, Math.min(y0, y1) * TILE + 2, TILE + 32, (Math.abs(y1 - y0) + 1) * TILE - 4, k, 20);
+              },
+            });
+          }
+        });
+      }
+      // 내리칠 때 튀는 유리 가루 — 0.45초 동안 포물선으로 떨어짐
+      for (let j = glassBits.length - 1; j >= 0; j--) {
+        const gb = glassBits[j];
+        const t = (now - gb.at) / 1000;
+        if (t > 0.45) {
+          glassBits.splice(j, 1);
+          continue;
+        }
+        items.push({
+          key: 999,
+          draw: () => {
+            const px = Math.round(gb.x + gb.vx * t);
+            const py = Math.round(gb.y + gb.vy * t + 260 * t * t);
+            g.globalAlpha = 1 - t / 0.45;
+            g.fillStyle = "rgb(60,86,120)";
+            g.fillRect(px - 1, py - 1, 3, 3);
+            g.fillStyle = j % 2 ? "rgb(214,240,255)" : "rgb(160,212,240)";
+            g.fillRect(px - 1, py - 1, 2, 2);
+            g.globalAlpha = 1;
+          },
         });
       }
       // 바닥에 놓인 바나나 껍질·알람시계 — 그림 대신 이모지(작게). 알람시계는 늑대 화면엔 안 보임(울리기 전까지 미끼)
@@ -1524,6 +1615,166 @@ function drawMarker(g: CanvasRenderingContext2D, x: number, y: number, dpr: numb
 }
 
 // 이모지 하나를 (x, y) 가운데에 그림 — 아이템 표시용
+// 문 번호로 정해지는 난수(파편 자리가 매번 같게)
+function seeded(seed: number) {
+  let a = (seed * 9301 + 49297) % 233280;
+  return () => {
+    a = (a * 9301 + 49297) % 233280;
+    return a / 233280;
+  };
+}
+// 유리 픽셀 색 — 테두리(어두운 남색) · 유리 · 밝은 면 · 하이라이트
+const GLASS = { edge: "rgb(52,72,104)", glass: "rgb(150,204,232)", light: "rgb(196,232,250)", hi: "rgb(255,255,255)" };
+// 픽셀 파편 모양 — o 테두리, g 유리, l 밝은 면, w 하이라이트
+const SHARD_SHAPES = [
+  ["..o.", ".owo", "oglo", "oggo", ".oo."],
+  ["oo..", "owlo", ".ogo", "..oo"],
+  [".oo", "olo", "ogo", "oo."],
+  ["ooo.", "owlo", ".ogo", "..o."],
+  [".o.", "owo", "oo."],
+];
+function drawBitmap(g: CanvasRenderingContext2D, rows: string[], x: number, y: number, flip: boolean) {
+  const col: Record<string, string> = { o: GLASS.edge, g: GLASS.glass, l: GLASS.light, w: GLASS.hi };
+  for (let yy = 0; yy < rows.length; yy++) {
+    const row = rows[yy];
+    for (let xx = 0; xx < row.length; xx++) {
+      const c = col[row[flip ? row.length - 1 - xx : xx]];
+      if (!c) continue;
+      g.fillStyle = c;
+      g.fillRect(x + xx, y + yy, 1, 1);
+    }
+  }
+}
+// 바닥에 흩어진 유리 파편(픽셀 그림, 문 번호마다 자리 고정) — 문 쪽에 많고 바깥으로 갈수록 드묾
+function drawShards(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, seed: number, n: number) {
+  const r = seeded(seed + 11);
+  g.save();
+  for (let i = 0; i < n; i++) {
+    const ex = (r() + r()) / 2;
+    const ey = (r() + r()) / 2;
+    const px = Math.round(x + ex * w);
+    const py = Math.round(y + ey * h);
+    const shape = SHARD_SHAPES[Math.floor(r() * SHARD_SHAPES.length)];
+    g.globalAlpha = 0.95;
+    // 그림자 한 줄
+    g.fillStyle = "rgba(0,0,0,0.22)";
+    g.fillRect(px + 1, py + shape.length, shape[0].length - 1, 1);
+    drawBitmap(g, shape, px, py, r() < 0.5);
+  }
+  // 아주 작은 가루
+  for (let i = 0; i < n; i++) {
+    g.fillStyle = r() < 0.5 ? GLASS.light : GLASS.glass;
+    g.fillRect(Math.round(x + r() * w), Math.round(y + r() * h), 1, 1);
+  }
+  g.restore();
+}
+// 문틀에 걸려 남은 들쭉날쭉한 유리 조각(dir 1: 왼쪽 틀에서 오른쪽으로, -1: 오른쪽 틀에서 왼쪽으로)
+function drawRemnant(g: CanvasRenderingContext2D, x: number, y: number, h: number, dir: number, seed: number) {
+  const r = seeded(seed + 3);
+  // 줄마다 튀어나온 길이 — 뾰족한 이빨 3~4개
+  const teeth = 3 + Math.floor(r() * 2);
+  const peaks: { at: number; len: number; half: number }[] = [];
+  for (let t = 0; t < teeth; t++) peaks.push({ at: ((t + 0.3 + r() * 0.4) / teeth) * h, len: 5 + r() * 9, half: 3 + r() * 5 });
+  const widths: number[] = [];
+  for (let yy = 0; yy < h; yy++) {
+    let wv = 1;
+    for (const p of peaks) wv = Math.max(wv, p.len * (1 - Math.abs(yy - p.at) / p.half));
+    widths.push(Math.round(wv));
+  }
+  g.save();
+  for (let yy = 0; yy < h; yy++) {
+    const wv = widths[yy];
+    const prev = widths[yy - 1] ?? 0;
+    const next = widths[yy + 1] ?? 0;
+    for (let xx = 0; xx < wv; xx++) {
+      const edge = xx === wv - 1 || xx >= prev || xx >= next;
+      g.fillStyle = edge ? GLASS.edge : xx === 1 && yy % 5 !== 0 ? GLASS.light : GLASS.glass;
+      g.fillRect(x + dir * xx - (dir < 0 ? 1 : 0), y + yy, 1, 1);
+    }
+    // 끝부분 반짝임
+    if (wv > 4 && wv - 2 > (prev + next) / 2) {
+      g.fillStyle = GLASS.hi;
+      g.fillRect(x + dir * (wv - 2) - (dir < 0 ? 1 : 0), y + yy, 1, 1);
+    }
+  }
+  g.restore();
+}
+// 픽셀 선(1칸 단위)
+function pxLine(g: CanvasRenderingContext2D, x0: number, y0: number, x1: number, y1: number) {
+  x0 = Math.round(x0);
+  y0 = Math.round(y0);
+  x1 = Math.round(x1);
+  y1 = Math.round(y1);
+  const dx = Math.abs(x1 - x0), dy = -Math.abs(y1 - y0);
+  const sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1;
+  let err = dx + dy;
+  for (let n = 0; n < 200; n++) {
+    g.fillRect(x0, y0, 1, 1);
+    if (x0 === x1 && y0 === y1) break;
+    const e2 = 2 * err;
+    if (e2 >= dy) {
+      err += dy;
+      x0 += sx;
+    }
+    if (e2 <= dx) {
+      err += dx;
+      y0 += sy;
+    }
+  }
+}
+// 유리에 번지는 금(픽셀) — amt 0~1(부수는 진행도). 가운데 충격 자국에서 갈라져 나가고, 반쯤 넘으면 거미줄 고리가 생김
+function drawCracks(g: CanvasRenderingContext2D, cx: number, cy: number, clip: [number, number, number, number], amt: number, seed: number) {
+  const r = seeded(seed + 29);
+  const rays = 7;
+  const reach = Math.max(clip[2], clip[3]) * (0.25 + 0.75 * amt);
+  const paths: [number, number][][] = [];
+  for (let i = 0; i < rays; i++) {
+    const a = (i / rays) * Math.PI * 2 + r() * 0.5;
+    const pts: [number, number][] = [[cx, cy]];
+    let px = cx, py = cy, ang = a;
+    const segs = 4;
+    for (let j = 1; j <= segs; j++) {
+      ang += (r() - 0.5) * 0.8;
+      const step = (reach / segs) * (0.7 + r() * 0.6);
+      px += Math.cos(ang) * step;
+      py += Math.sin(ang) * step;
+      pts.push([px, py]);
+    }
+    paths.push(pts);
+  }
+  g.save();
+  g.beginPath();
+  g.rect(clip[0], clip[1], clip[2], clip[3]);
+  g.clip();
+  const shown = Math.max(2, Math.round(rays * (0.45 + 0.55 * amt)));
+  // 그림자(아래로 1칸) → 흰 금 순서로 그려서 밝은 유리 위에서도 또렷하게
+  for (const [col, off] of [[GLASS.edge, 1], [GLASS.hi, 0]] as const) {
+    g.fillStyle = col;
+    for (let i = 0; i < shown; i++) {
+      const pts = paths[i];
+      for (let j = 1; j < pts.length; j++) pxLine(g, pts[j - 1][0], pts[j - 1][1] + off, pts[j][0], pts[j][1] + off);
+    }
+    // 거미줄 고리 — 이웃한 금 사이를 잇는 짧은 선
+    if (amt > 0.45) {
+      const ring = amt > 0.8 ? [1, 2] : [1];
+      for (const ri of ring) {
+        for (let i = 0; i < shown; i++) {
+          const a = paths[i][ri], b = paths[(i + 1) % rays][ri];
+          if (i + 1 >= shown && (i + 1) % rays !== 0) continue;
+          pxLine(g, a[0], a[1] + off, b[0], b[1] + off);
+        }
+      }
+    }
+  }
+  // 충격 자국 — 가운데 뿌옇게 깨진 부분
+  const hole = 1 + Math.round(amt * 2);
+  g.fillStyle = "rgba(230,246,255,0.9)";
+  g.fillRect(Math.round(cx) - hole, Math.round(cy) - hole, hole * 2 + 1, hole * 2 + 1);
+  g.fillStyle = GLASS.edge;
+  g.fillRect(Math.round(cx), Math.round(cy), 1, 1);
+  g.restore();
+}
+
 function drawEmoji(g: CanvasRenderingContext2D, ch: string, x: number, y: number, size: number) {
   g.save();
   g.font = `${Math.round(size)}px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif`;
