@@ -1,7 +1,7 @@
 // 늑대와 양떼 — 베타 전용 시참 게임. 유진(늑대)이 네루(양)를 쫓고, 네루는 임무를 끝내 시간을 줄이며 버팀.
 // 주소 뒤에 ?watch=1을 붙이면 방송 화면(OBS)용 관전 화면(주인 계정만, 사이드바 없이 맵 전체).
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
-import { BookOpen, RotateCw, Settings as Gear, Shirt } from "lucide-react";
+import { BookOpen, Eye, EyeOff, HandHelping, RotateCw, Search, Settings as Gear, Shirt, Target, TriangleAlert } from "lucide-react";
 import { useAuth } from "../../lib/auth";
 import { fmt } from "../../lib/format";
 import { LoginNeeded, Modal, PageHead } from "../../components/ui";
@@ -406,7 +406,7 @@ function Guide({ open, onClose }: { open: boolean; onClose: () => void }) {
             <span className={styles.gRole}>플레이어</span>
             <h4>끝까지 살아남기</h4>
             <p>
-              임무를 끝낼 때마다 남은 시간이 <b>{cut}초</b>씩 줄어요. 시간이 다 가면 플레이어 승리!
+              임무를 끝낼 때마다 남은 시간이 <b>최대 {cut}초</b>씩 줄어요(사람이 많을수록 하나당 조금씩). 시간이 다 가면 플레이어 승리!
             </p>
             <div className={styles.gReward}>
               <span>
@@ -420,7 +420,7 @@ function Guide({ open, onClose }: { open: boolean; onClose: () => void }) {
           <article className={`${styles.gGoal} ${styles.gWolf}`}>
             <span className={styles.gRole}>늑대 · 유진</span>
             <h4>모두 잡기</h4>
-            <p>가까이 가서 잡고, 숨는 곳도 열어볼 수 있어요. 시간 안에 모두 잡으면 늑대 승리.</p>
+            <p>가까이 가서 잡고, 숨는 곳도 열어볼 수 있어요. 덫을 깔아 길목을 막아요. 시간 안에 모두 잡으면 늑대 승리.</p>
             <div className={styles.gReward}>
               <span>
                 마지막 1분엔 <b>더 빨라져요</b>
@@ -442,7 +442,7 @@ function Guide({ open, onClose }: { open: boolean; onClose: () => void }) {
             </li>
             <li>
               <b>임무하며 버티기</b>
-              <span>임무 하나에 −{cut}초, 숨기·문으로 피하기</span>
+              <span>임무 하나에 최대 −{cut}초, 숨기·문으로 피하기</span>
             </li>
             <li>
               <b>결과·보상</b>
@@ -470,10 +470,16 @@ function Guide({ open, onClose }: { open: boolean; onClose: () => void }) {
                 {key("locker", "숨기")} 숨는 곳(사물함·옷장·관)에 숨기·나오기
               </li>
               <li>
-                {key("sprint", "질주")} {rules?.sprintSec ?? 2}초 동안 빨라져요 · {rules?.sprintCooldown ?? 12}초마다
+                {key("sprint", "질주")} {rules?.sprintSec ?? 2}초 동안 빨라져요 · {rules?.sprintCooldown ?? 12}초마다 · 늑대는 같은 키로 <b>덫 놓기</b>(최대 {rules?.trapMax ?? 3}개, {rules?.trapCooldown ?? 15}초마다 · 모두에게 보여요)
               </li>
               <li>
                 {key("item", "아이템")} 가진 아이템 쓰기
+              </li>
+              <li>
+                <kbd>{touch ? "말풍선" : "1~8"}</kbd> 이모티콘으로 소통(안녕·도와줘·늑대 있어·여기! 등)
+              </li>
+              <li>
+                {key("act", "구출")} 늑대 덫에 걸린 동료 옆에서 누르면 {rules?.trapRescueSec ?? 1.5}초 만에 풀어 줘요(혼자서는 {rules?.trapEscapeSec ?? 10}초 뒤 빠져나와요)
               </li>
             </ul>
           </div>
@@ -954,7 +960,8 @@ const SKIN_FREE_UNTIL = Date.parse("2026-12-22T15:00:00Z");
 const skinFree = () => Date.now() < SKIN_FREE_UNTIL;
 
 // ── 게임 화면 + 위에 겹치는 표시들 ─────────────────────
-type Toast = { id: number; text: string; tone?: "red" | "gold" };
+type Toast = { id: number; title: string; sub?: string; tone?: "red" | "gold"; icon?: "trap" | "free" | "eye" | "hide" | "search" | "warn" };
+const TOAST_ICON = { trap: Target, free: HandHelping, eye: Eye, hide: EyeOff, search: Search, warn: TriangleAlert };
 // 화면 위 가운데에 크게 뜨는 알림(임무 완료·잡힘·늑대 출발)
 type Banner = { id: number; tone: "gold" | "red" | "plain"; label: string; title: string; cut?: number; mine?: boolean };
 
@@ -970,9 +977,9 @@ function GameView({ assets }: { assets: Assets }) {
   namesRef.current = names;
   const me = st.players.find((p) => p.id === st.myId);
 
-  const push = (text: string, tone?: Toast["tone"]) => {
+  const push = (title: string, opt: { sub?: string; tone?: Toast["tone"]; icon?: Toast["icon"] } = {}) => {
     const id = nextId.current++;
-    setToasts((t) => [...t.slice(-3), { id, text, tone }]);
+    setToasts((t) => [...t.slice(-2), { id, title, ...opt }]);
     setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 3200);
   };
   const show = (b: Omit<Banner, "id">, ms = 2600) => {
@@ -997,12 +1004,20 @@ function GameView({ assets }: { assets: Assets }) {
       const task = assets.info.tasks[e.k]?.name ?? "임무";
       show({ tone: "gold", label: mine ? "임무 완료!" : `${n(e.i)} 님 임무 완료`, title: task, cut: e.cut, mine });
       setCutFlash({ id: nextId.current++, cut: e.cut });
-    } else if (e.e === "empty") push("아무도 없었어요");
-    else if (e.e === "hide" && mine) setTimeout(() => push(`숨었어요 · 남은 ${wolfState().lockersLeft}번`), 450);
-    else if (e.e === "out" && mine && e.forced) push("너무 오래 숨어서 튕겨 나왔어요", "red");
-    else if (e.e === "reveal" && !st.watch) {
+    } else if (e.e === "empty") push("아무도 없었어요", { sub: "빈 숨는 곳", icon: "search" });
+    else if (e.e === "hide" && mine) setTimeout(() => push("숨었어요", { sub: `숨기 남은 횟수 ${wolfState().lockersLeft}번`, icon: "hide" }), 450);
+    else if (e.e === "out" && mine && e.forced) push("튕겨 나왔어요", { sub: "너무 오래 숨어 있었어요", tone: "red", icon: "warn" });
+    else if (e.e === "trapped" && !st.watch) {
       const iAmWolf = st.players.find((p) => p.id === st.myId)?.r === "wolf";
-      push(iAmWolf ? "플레이어 위치가 잠깐 보여요" : "늑대에게 내 위치가 잠깐 보였어요", "red");
+      if (e.i === youRef.current) push("덫에 걸렸어요", { sub: `동료가 풀어 줄 수 있어요 · ${st.rules?.trapEscapeSec ?? 10}초 뒤 빠져나와요`, tone: "red", icon: "trap" });
+      else if (iAmWolf) push("덫에 걸렸어요", { sub: `${n(e.i)} 님 · 위치가 보여요`, tone: "red", icon: "trap" });
+      else push(`${n(e.i)} 님이 덫에 걸렸어요`, { sub: "가까이 가서 E로 풀어 줄 수 있어요", tone: "red", icon: "trap" });
+    } else if (e.e === "freed" && !st.watch) {
+      if (e.i === youRef.current) push("풀려났어요", { sub: e.by >= 0 ? `${n(e.by)} 님이 구해 줬어요` : "혼자 빠져나왔어요", tone: "gold", icon: "free" });
+      else if (e.by === youRef.current) push("구해 줬어요", { sub: `${n(e.i)} 님`, tone: "gold", icon: "free" });
+    } else if (e.e === "reveal" && !st.watch) {
+      const iAmWolf = st.players.find((p) => p.id === st.myId)?.r === "wolf";
+      push(iAmWolf ? "플레이어 위치가 보여요" : "위치가 드러났어요", { sub: iAmWolf ? "마지막 1분 · 잠깐 동안" : "늑대에게 잠깐 보였어요", tone: "red", icon: "eye" });
     }
   };
 
@@ -1029,7 +1044,19 @@ function GameView({ assets }: { assets: Assets }) {
       <div className={styles.toasts} aria-live="polite">
         {toasts.map((t) => (
           <div key={t.id} className={`${styles.toast} ${t.tone ? styles[t.tone] : ""}`}>
-            {t.text}
+            {t.icon &&
+              (() => {
+                const I = TOAST_ICON[t.icon];
+                return (
+                  <span className={styles.toastIcon} aria-hidden>
+                    <I />
+                  </span>
+                );
+              })()}
+            <span className={styles.toastText}>
+              <strong>{t.title}</strong>
+              {t.sub && <small>{t.sub}</small>}
+            </span>
           </div>
         ))}
       </div>
@@ -1381,7 +1408,7 @@ function WatchLobby() {
                 <li>
                   <kbd>{keyLabel(DEFAULT_SETTINGS.keys.act)}</kbd>
                   <p>
-                    빛나는 물건에서 임무 — 끝낼 때마다 남은 시간 <b>{rules?.taskCutSec ?? 4}초</b> 줄어요 · 출입구 <b>문</b>을 닫아 늑대를 막아요
+                    빛나는 물건에서 임무 — 끝낼 때마다 남은 시간이 <b>줄어요</b>(사람이 많을수록 하나당 조금씩) · 출입구 <b>문</b>을 닫아 늑대를 막아요
                   </p>
                 </li>
                 <li>

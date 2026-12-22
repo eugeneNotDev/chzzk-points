@@ -38,7 +38,7 @@ export type Rules = {
   itemChance?: number; extRange?: number; extAngle?: number; extSec?: number; extSlowMul?: number; bananaSlipSec?: number;
   alarmDelay?: number; alarmRingSec?: number; xraySec?: number; charmStunSec?: number;
   lockerMaxSec: number; taskCutSec: number; ghostTaskCutSec: number; ghostCutMaxSec: number; rageRevealEvery: number;
-  sheepSpeed: number; wolfSpeed: number; wolfRageSpeed: number; ghostSpeed: number; radius: number; taskDist: number; taskBoxDist?: number; lockerDist: number;
+  sheepSpeed: number; wolfSpeed: number; trapMax?: number; trapCooldown?: number; trapPlaceSec?: number; trapEscapeSec?: number; trapRescueSec?: number; trapRescueDist?: number; trapRadius?: number; wolfRageSpeed: number; ghostSpeed: number; radius: number; taskDist: number; taskBoxDist?: number; lockerDist: number;
 };
 // 상태 한 줄: [번호, x×100, y×100, 방향, 상태비트, 임무진행 0~100, 든 아이템(0 없음, 1~ ITEMS 순서)]
 export type Row = [number, number, number, number, number, number, number?];
@@ -56,14 +56,30 @@ export const ITEM_INFO: Record<ItemKind, { icon: string; name: string; desc: str
   charm: { icon: "🧿", name: "부적", desc: "들고만 있으면 한 번 잡혀도 버텨요" },
 };
 // b: 문 상태(번호 순서대로 한 글자씩 — 0 열림 · 1 닫힘 · 2 부서짐) · ba: 바나나 껍질 [x, y, …] · al: 알람시계 [x, y, 울리는중, …] (×100)
-export type Snap = { at: number; ph: Phase; tl: number; pu: number; p: Row[]; b?: string; ba?: number[]; al?: number[] };
+// tr: 덫 6개씩 [x×100, y×100, 상태(0 까는 중·1 작동·2 걸림), 풀어 주는 진행 0~100, 혼자 빠져나오기까지 초×10, 걸린 사람 번호(-1)]
+export type Snap = { at: number; ph: Phase; tl: number; pu: number; p: Row[]; b?: string; ba?: number[]; al?: number[]; tr?: number[] };
+// 이모티콘(소통) — 숫자키 1~8 · 폰은 말풍선 버튼. 순서는 게임 서버 RULES.emoteCount와 맞춤
+export const EMOTES = [
+  { icon: "👋", text: "안녕" },
+  { icon: "🆘", text: "도와줘" },
+  { icon: "🐺", text: "늑대 있어" },
+  { icon: "📍", text: "여기!" },
+  { icon: "🏃", text: "도망쳐" },
+  { icon: "👍", text: "좋아" },
+  { icon: "🙏", text: "고마워" },
+  { icon: "😂", text: "ㅋㅋㅋ" },
+] as const;
+
 export type GameEvent =
   | { e: "start" } | { e: "hunt" } | { e: "catch"; i: number } | { e: "task"; i: number; k: number; cut: number }
   | { e: "fail"; i: number } | { e: "empty"; l: number } | { e: "end"; winner: "sheep" | "wolf" }
   | { e: "hide"; i: number; l: number } | { e: "out"; i: number; l: number; forced: boolean } | { e: "reveal" }
   | { e: "sprint"; i: number } | { e: "board"; k: number; s: 0 | 1 | 2 } | { e: "breaking"; i: number; k: number } | { e: "stun"; i: number }
   | { e: "got"; i: number; k: ItemKind } | { e: "item"; i: number; k: ItemKind; d: number } | { e: "exthit"; i: number }
-  | { e: "slip"; i: number; x: number; y: number } | { e: "swing"; i: number; d: number; hit: boolean } | { e: "alarm"; x: number; y: number } | { e: "charm"; i: number; w: number };
+  | { e: "slip"; i: number; x: number; y: number } | { e: "swing"; i: number; d: number; hit: boolean } | { e: "alarm"; x: number; y: number } | { e: "charm"; i: number; w: number }
+  | { e: "emote"; i: number; k: number }
+  | { e: "trap"; i: number; x: number; y: number } | { e: "trapped"; i: number } | { e: "freed"; i: number; by: number }
+  | { e: "search"; i: number; l: number; found: boolean };
 
 export type MapInfo = {
   id: string; name: string; w: number; h: number; solid: string[];
@@ -207,7 +223,7 @@ function onMessage(data: string) {
       break;
     case "s": {
       const snap: Snap = { at: performance.now(), ph: m.ph as Phase, tl: m.tl as number, pu: m.pu as number, p: m.p as Row[], b: typeof m.b === "string" ? m.b : "",
-        ba: Array.isArray(m.ba) ? (m.ba as number[]) : [], al: Array.isArray(m.al) ? (m.al as number[]) : [] };
+        ba: Array.isArray(m.ba) ? (m.ba as number[]) : [], al: Array.isArray(m.al) ? (m.al as number[]) : [], tr: Array.isArray(m.tr) ? (m.tr as number[]) : [] };
       live.snaps.push(snap);
       if (live.snaps.length > 6) live.snaps.shift();
       for (const e of m.ev as GameEvent[]) live.events.push(e);

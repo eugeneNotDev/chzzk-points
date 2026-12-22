@@ -2,7 +2,7 @@
 // 크기는 상점 알림음과 비슷하게 파일에서 맞춰 둠. 설정의 효과음 크기를 곱해서 냄.
 import { getSettings } from "./settings";
 
-const NAMES = ["skill-warn", "skill-ok", "skill-fail", "task-start", "task-done", "caught", "hunt", "heartbeat", "locker-in", "locker-out", "sprint", "board-drop", "board-break", "door-open", "item-get", "item-use", "spray", "slip", "alarm", "charm", "swing"] as const;
+const NAMES = ["skill-warn", "skill-ok", "skill-fail", "task-start", "task-done", "caught", "hunt", "heartbeat", "locker-in", "locker-out", "sprint", "board-drop", "board-break", "door-open", "item-get", "item-use", "spray", "slip", "alarm", "charm", "swing", "locker-search", "trap-set", "trap-snap"] as const;
 export type SfxName = (typeof NAMES)[number];
 
 let ctx: AudioContext | null = null;

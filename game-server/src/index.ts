@@ -195,6 +195,9 @@ export class Room extends DurableObject<Env> {
       case "sprint":
         this.game.sprint(id);
         break;
+      case "emote":
+        this.game.emote(id, Number(m.k));
+        break;
       case "item":
         this.game.useItem(id, typeof m.d === "number" ? m.d : undefined);
         break;

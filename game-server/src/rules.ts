@@ -46,7 +46,19 @@ export const RULES = {
   taskDist: 1.0, // 임무 지점(앞 칸)에서 이 거리 안이어야 임무 가능
   taskBoxDist: 0.8, // 또는 임무 물건이 막는 칸(box)에서 이 거리 안 — 물건 옆·뒤 어느 쪽에 서도 됨
   taskSec: 14, // 임무 하나에 걸리는 시간(한 번 시작하면 저절로 진행, 그동안 스킬 체크가 계속 뜸)
-  taskCutSec: 4, // 살아있는 네루가 임무 하나 끝내면 줄어드는 시간
+  taskCutSec: 4, // 살아있는 네루가 임무 하나 끝내면 줄어드는 시간(최대) — 사람이 많으면 아래 식으로 줄어듦
+  taskCutBudget: 26, // 1인당 차감 = 이 값 ÷ 판 시작 때 네루 수(4초~1초). 몇 명이든 판 전체 차감이 비슷하게(약 2분)
+  taskCutMin: 1,
+  trapMax: 3, // 늑대 스킬 "덫 놓기"(질주 키) — 한 번에 깔려 있을 수 있는 덫 수
+  trapCooldown: 15, // 다음 덫까지
+  trapPlaceSec: 1, // 까는 동안 늑대는 제자리
+  trapRadius: 0.45, // 덫 가운데에서 이 거리 안에 발이 들어오면 걸림(칸)
+  trapEscapeSec: 10, // 걸린 사람이 혼자 빠져나오기까지
+  trapRescueSec: 1.5, // 다른 플레이어가 옆에서 E로 풀어 주는 시간
+  trapRescueDist: 1.3,
+  emoteCount: 8, // 이모티콘 종류 수(화면 EMOTES와 같아야 함)
+  emoteCooldownSec: 3,
+  taskCutMaxSec: 130, // 한 판에 살아있는 네루 임무로 줄일 수 있는 시간 합계
   ghostTaskCutSec: 1, // 유령이 끝내면 줄어드는 시간
   ghostTaskSlow: 2, // 유령은 임무가 이 배수만큼 오래 걸림
   ghostCutMaxSec: 40, // 한 판에 유령 임무로 줄일 수 있는 시간 합계(한 명만 숨고 유령들이 다 끝내버리는 걸 막음)

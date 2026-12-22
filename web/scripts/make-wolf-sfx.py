@@ -161,3 +161,14 @@ def swing(sec=0.22):
     return n * np.sin(np.pi * np.clip(x / sec, 0, 1)) ** 2 * 0.9
 save("swing", swing())
 print("만듦:", sorted(os.listdir(OUT)))
+# 늑대가 숨는 곳을 열어볼 때 — 경첩 "끼익" 하며 문이 확 열리고 안을 뒤적이는 덜그럭
+def creak(sec=0.32):
+    x = t(sec)
+    f = 520 + 380 * np.sin(np.pi * np.clip(x / sec, 0, 1)) + 30 * np.sin(2 * np.pi * 23 * x)
+    s = np.sign(np.sin(2 * np.pi * np.cumsum(f) / SR)) * 0.25 + np.sin(2 * np.pi * np.cumsum(f * 2.01) / SR) * 0.2
+    return s * np.sin(np.pi * np.clip(x / sec, 0, 1)) ** 0.6 * (0.6 + 0.4 * (np.sin(2 * np.pi * 31 * x) > 0))
+rattle = lambda: mix(*[(i * 0.055, clank(260 + 90 * (i % 3)) * (0.55 - i * 0.07)) for i in range(5)])
+save("locker-search", mix((0, creak() * 0.7), (0.28, boom * 0.55), (0.28, noise(0.12, lp=0.3) * env(int(SR * 0.12), 0.001, 0.04, 5) * 0.6), (0.36, rattle() * 0.8)))
+# 덫 — 깔 때 "철컥"(쇠 맞물림), 걸릴 때 "쾅!"(쇠 이빨이 닫힘 + 낮은 충격)
+save("trap-set", mix((0, clank(420) * 0.9), (0.07, clank(300) * 0.7), (0, noise(0.04) * env(int(SR * 0.04), 0.0005, 0.01, 5) * 0.5)))
+save("trap-snap", mix((0, noise(0.06) * env(int(SR * 0.06), 0.0005, 0.012, 5) * 1.0), (0, clank(520) * 1.0), (0.004, clank(380) * 0.9), (0, boom * 0.8)))
