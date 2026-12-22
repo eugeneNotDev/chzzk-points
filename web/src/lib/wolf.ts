@@ -2,7 +2,9 @@
 // 판정은 전부 서버가 하고, 여기선 받은 상태를 모아두기만 함. 대기실 명단은 React가 구독(useWolf),
 // 매 틱 위치는 화면(캔버스)이 직접 읽음(React를 거치면 초당 15번 다시 그려져서 무거움).
 import { useSyncExternalStore } from "react";
-import { getToken } from "./auth";
+import { useQuery } from "@tanstack/react-query";
+import { apiFetch, getToken, useAuth } from "./auth";
+import { API } from "./config";
 
 // 베타 사이트에서만(실제 사이트 빌드엔 메뉴·주소가 없음)
 export const WOLF_ENABLED: boolean = import.meta.env.MODE !== "live";
@@ -264,4 +266,28 @@ export const ERROR_TEXT: Record<string, string> = {
 // 로컬 테스트 빌드(VITE_WOLF_DEV=1)에서만 자동 테스트가 상태를 읽고 조작할 수 있게 열어 둠
 if (import.meta.env.VITE_WOLF_DEV === "1") {
   (window as unknown as Record<string, unknown>).__wolf = { live, send, state: () => state };
+}
+
+// ── 내 전적(팬보드 wolf-stats 함수, 연습 판 제외) ─────────────────
+export type WolfRecent = { at: string; map: string; role: "sheep" | "wolf"; won: boolean; survived: boolean; tasks: number; reward: number };
+export type WolfStats = {
+  games: number; // 플레이어로 한 판
+  wins: number;
+  survived: number;
+  caught: number;
+  tasks: number;
+  points: number;
+  wolfGames: number;
+  wolfWins: number;
+  recent: WolfRecent[];
+};
+export const MAP_SHORT: Record<string, string> = { school: "학교", hospital: "병원", jail: "감옥", mansion: "저택" };
+export function useWolfStats(enabled: boolean) {
+  const { channelId } = useAuth();
+  return useQuery({
+    queryKey: ["wolf", "stats", channelId],
+    queryFn: () => apiFetch<WolfStats>(API.wolfStats),
+    enabled: enabled && !!channelId,
+    staleTime: 10_000,
+  });
 }

@@ -544,6 +544,7 @@
   gap: var(--s-4);
   align-items: start;
 }
+.mainCol,
 .sideCol {
   display: flex;
   flex-direction: column;
@@ -575,6 +576,126 @@
   border-radius: var(--r-md);
   color: var(--c-text-3);
   text-align: center;
+}
+
+/* 내 전적 */
+.stats .cardHead small {
+  font-size: 12px;
+}
+.statGrid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--s-2);
+}
+.stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 68px;
+  padding: 12px 14px;
+  border-radius: var(--r-md);
+  background: var(--c-surface-2);
+}
+.stat span {
+  color: var(--c-text-3);
+  font-size: 13px;
+}
+.stat b {
+  font-size: 24px;
+  font-weight: 800;
+  line-height: 1.2;
+}
+.stat b small {
+  color: var(--c-accent);
+  font-size: 14px;
+  font-weight: 700;
+}
+.statSkel {
+  background: var(--c-surface-3);
+  animation: statPulse 1.2s ease-in-out infinite alternate;
+}
+@keyframes statPulse {
+  to {
+    opacity: 0.5;
+  }
+}
+.statLine {
+  margin: var(--s-3) 0 0;
+  color: var(--c-text-2);
+  font-size: 14px;
+  line-height: 1.6;
+}
+.statLine b {
+  color: var(--c-text);
+}
+.statLine .statGold {
+  color: var(--c-gold);
+}
+.recentTitle {
+  margin: var(--s-4) 0 var(--s-2);
+  color: var(--c-text-3);
+  font-size: 13px;
+  font-weight: 600;
+}
+.recent {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.recent li {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 8px 10px 8px 12px;
+  border-radius: var(--r-md);
+  border: 1px solid var(--c-border);
+  border-left: 3px solid var(--c-live-text);
+  background: var(--c-surface-2);
+}
+.recent li.recentWin {
+  border-left-color: var(--c-accent);
+}
+.recentMap {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.recentRes {
+  font-weight: 800;
+  color: var(--c-live-text);
+}
+.recentWin .recentRes {
+  color: var(--c-accent);
+}
+.recentNote {
+  display: flex;
+  gap: 6px;
+  color: var(--c-text-3);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.recentGain {
+  color: var(--c-gold);
+  font-style: normal;
+  font-weight: 700;
+}
+@media (max-width: 600px) {
+  .statGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .stat b {
+    font-size: 20px;
+  }
+  .recent {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 /* 참가자 줄 — 캐릭터가 서 있는 칸 */
@@ -1717,8 +1838,11 @@
   .gameGear span {
     display: none;
   }
+  .clockSub {
+    display: none;
+  }
   .banner2 {
-    top: 112px;
+    top: 136px;
     min-width: 0;
     gap: 12px;
     padding: 10px 14px;
@@ -2693,5 +2817,27 @@
   .torchMotes i,
   .torchGrain {
     animation: none;
+  }
+}
+
+/* 폰을 가로로 눕히면(높이가 낮음) 게임이 화면 전체를 씀 — 위 메뉴·아래 탭에 가려 조작 버튼이 안 보이던 문제 */
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 520px) {
+  .game:not(.watchUi) {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    height: auto;
+    min-height: 0;
+    border-radius: 0;
+  }
+  .game:not(.watchUi) .touch {
+    padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
+  }
+  .game:not(.watchUi) .hint,
+  .game:not(.watchUi) .task {
+    bottom: 140px;
+  }
+  .game:not(.watchUi) .skill {
+    bottom: 96px;
   }
 }

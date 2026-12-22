@@ -102,15 +102,18 @@ export class Room extends DurableObject<Env> {
     }
   }
 
-  // 네루 승리 보상 — 팬보드 wolf-reward 함수가 판 번호로 한 번만 지급함(두 번 보내도 중복 지급 없음)
+  // 판 결과 보내기 — 팬보드 wolf-reward 함수가 네루 승리 보상을 판 번호로 한 번만 지급하고 전적도 남김
+  // (두 번 보내도 중복 없음). 연습 판은 보상·전적 모두 없음.
   async payRewards(result: Result) {
+    if (result.practice) return;
     const rewards = result.players.filter((p) => p.reward > 0).map((p) => ({ id: p.id, amount: p.reward }));
-    if (!rewards.length) return;
+    const players = result.players.map((p) => ({ id: p.id, role: p.role, survived: p.survived, tasks: p.tasks, reward: p.reward }));
+    if (!players.length) return;
     if (!this.env.REWARD_SECRET) {
       console.error("REWARD_SECRET이 없어 승리 보상을 보내지 않았어요");
       return;
     }
-    const body = JSON.stringify({ gameId: crypto.randomUUID(), rewards });
+    const body = JSON.stringify({ gameId: crypto.randomUUID(), rewards, result: { map: result.map, winner: result.winner, players } });
     for (let i = 0; i < 3; i++) {
       try {
         const res = await fetch(this.env.REWARD_URL, {

@@ -13,10 +13,12 @@ import {
   ITEM_INFO,
   ITEMS,
   live,
+  MAP_SHORT,
   saveLook,
   savedLook,
   send,
   useWolf,
+  useWolfStats,
   wolfState,
   WOLF_HTTP,
   DEFAULT_LOOK,
@@ -157,38 +159,41 @@ function Lobby({ assets }: { assets: Assets | null }) {
       {st.phase === "end" && st.result && <ResultBox />}
 
       <div className={styles.lobbyGrid}>
-        <section className={`card ${styles.rosterCard}`}>
-          <div className={styles.cardHead}>
-            <h3>참가자</h3>
-            <span className="num">
-              {joined.length}
-              <small> / {st.players.length}명 접속</small>
-            </span>
-          </div>
-          {st.players.length === 0 ? (
-            <p className={styles.empty}>아직 아무도 없어요.</p>
-          ) : (
-            <ul className={styles.lineup}>
-              {ordered.map((p) => {
-                const wolf = st.wolf === p.id;
-                return (
-                  <li key={p.id} className={`${styles.tile} ${p.j ? "" : styles.tileIdle} ${wolf ? styles.tileWolf : ""}`}>
-                    <Sprite look={p.look} scale={2} />
-                    <span className={styles.tileName}>{p.n}</span>
-                    <span className={`${styles.tileRole} ${wolf ? styles.roleWolf : p.j ? styles.roleSheep : ""}`}>
-                      {wolf ? "늑대" : p.j ? "플레이어" : "구경"}
-                    </span>
-                    {st.admin && !running && !wolf && (
-                      <button type="button" className={styles.tileAction} onClick={() => send({ t: "admin", cmd: "wolf", id: p.id })}>
-                        늑대로
-                      </button>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </section>
+        <div className={styles.mainCol}>
+          <section className={`card ${styles.rosterCard}`}>
+            <div className={styles.cardHead}>
+              <h3>참가자</h3>
+              <span className="num">
+                {joined.length}
+                <small> / {st.players.length}명 접속</small>
+              </span>
+            </div>
+            {st.players.length === 0 ? (
+              <p className={styles.empty}>아직 아무도 없어요.</p>
+            ) : (
+              <ul className={styles.lineup}>
+                {ordered.map((p) => {
+                  const wolf = st.wolf === p.id;
+                  return (
+                    <li key={p.id} className={`${styles.tile} ${p.j ? "" : styles.tileIdle} ${wolf ? styles.tileWolf : ""}`}>
+                      <Sprite look={p.look} scale={2} />
+                      <span className={styles.tileName}>{p.n}</span>
+                      <span className={`${styles.tileRole} ${wolf ? styles.roleWolf : p.j ? styles.roleSheep : ""}`}>
+                        {wolf ? "늑대" : p.j ? "플레이어" : "구경"}
+                      </span>
+                      {st.admin && !running && !wolf && (
+                        <button type="button" className={styles.tileAction} onClick={() => send({ t: "admin", cmd: "wolf", id: p.id })}>
+                          늑대로
+                        </button>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </section>
+          <MyStats />
+        </div>
 
         <div className={styles.sideCol}>
           <HowTo />
@@ -279,6 +284,90 @@ function AdminBar() {
         </button>
         <small>OBS 브라우저 소스(1920×1080)에 넣으면 로그인 없이 내 시점으로 보여줘요. 주소는 다른 사람에게 보이지 않게 해 주세요.</small>
       </div>
+    </section>
+  );
+}
+
+// 내 전적 — 판이 끝나면 서버가 기록하는 데 몇 초 걸려서, 끝난 뒤와 대기실로 돌아온 뒤 다시 불러옴
+function MyStats() {
+  const phase = useWolf().phase;
+  const q = useWolfStats(true);
+  const { refetch } = q;
+  useEffect(() => {
+    if (phase !== "end" && phase !== "lobby") return;
+    const t = window.setTimeout(() => void refetch(), 4000);
+    return () => window.clearTimeout(t);
+  }, [phase, refetch]);
+  const d = q.data;
+  const rate = d && d.games ? Math.round((d.wins / d.games) * 100) : null;
+  return (
+    <section className={`card ${styles.stats}`}>
+      <div className={styles.cardHead}>
+        <h3>내 전적</h3>
+        <small>연습 판은 빠져요</small>
+      </div>
+      {q.isError ? (
+        <p className={styles.empty}>전적을 불러오지 못했어요. 잠시 후 다시 열어 주세요.</p>
+      ) : !d ? (
+        <div className={styles.statGrid} aria-hidden="true">
+          {[0, 1, 2, 3].map((i) => (
+            <div key={i} className={`${styles.stat} ${styles.statSkel}`} />
+          ))}
+        </div>
+      ) : d.games + d.wolfGames === 0 ? (
+        <p className={styles.empty}>아직 기록이 없어요. 판에 참가하면 여기에 쌓여요.</p>
+      ) : (
+        <>
+          <div className={styles.statGrid}>
+            <div className={styles.stat}>
+              <span>한 판</span>
+              <b className="num">{fmt(d.games)}</b>
+            </div>
+            <div className={styles.stat}>
+              <span>승리</span>
+              <b className="num">
+                {fmt(d.wins)}
+                {rate !== null && <small> {rate}%</small>}
+              </b>
+            </div>
+            <div className={styles.stat}>
+              <span>끝까지 생존</span>
+              <b className="num">{fmt(d.survived)}</b>
+            </div>
+            <div className={styles.stat}>
+              <span>잡힘</span>
+              <b className="num">{fmt(d.caught)}</b>
+            </div>
+          </div>
+          <p className={styles.statLine}>
+            끝낸 임무 <b className="num">{fmt(d.tasks)}</b>개 · 받은 보상 <b className={`num ${styles.statGold}`}>{fmt(d.points)}P</b>
+            {d.wolfGames > 0 && (
+              <>
+                {" "}· 늑대로 <b className="num">{fmt(d.wolfGames)}</b>판 <b className="num">{fmt(d.wolfWins)}</b>승
+              </>
+            )}
+          </p>
+          {d.recent.length > 0 && (
+            <>
+              <h4 className={styles.recentTitle}>최근 판</h4>
+              <ol className={styles.recent}>
+                {d.recent.map((r, i) => (
+                  <li key={`${r.at}-${i}`} className={r.won ? styles.recentWin : styles.recentLose} title={new Date(r.at).toLocaleString("ko-KR")}>
+                    <span className={styles.recentMap}>
+                      <b className={styles.recentRes}>{r.won ? "승" : "패"}</b>
+                      {MAP_SHORT[r.map] ?? "?"}
+                    </span>
+                    <span className={styles.recentNote}>
+                      {r.role === "wolf" ? "늑대" : r.survived ? "생존" : "유령"}
+                      {r.reward > 0 && <em className={styles.recentGain}>+{r.reward}P</em>}
+                    </span>
+                  </li>
+                ))}
+              </ol>
+            </>
+          )}
+        </>
+      )}
     </section>
   );
 }
@@ -752,8 +841,8 @@ function GameView({ assets }: { assets: Assets }) {
       const task = assets.info.tasks[e.k]?.name ?? "임무";
       show({ tone: "gold", label: mine ? "임무 완료!" : `${n(e.i)} 님 임무 완료`, title: task, cut: e.cut, mine });
       setCutFlash({ id: nextId.current++, cut: e.cut });
-    } else if (e.e === "empty") push("빈 사물함이었어요");
-    else if (e.e === "hide" && mine) setTimeout(() => push(`사물함에 숨었어요 · 남은 ${wolfState().lockersLeft}번`), 450);
+    } else if (e.e === "empty") push("아무도 없었어요");
+    else if (e.e === "hide" && mine) setTimeout(() => push(`숨었어요 · 남은 ${wolfState().lockersLeft}번`), 450);
     else if (e.e === "out" && mine && e.forced) push("너무 오래 숨어서 튕겨 나왔어요", "red");
     else if (e.e === "reveal" && !st.watch) {
       const iAmWolf = st.players.find((p) => p.id === st.myId)?.r === "wolf";
@@ -958,7 +1047,20 @@ function Hud({ role, total, cutFlash, mapName }: { role: "sheep" | "wolf" | null
           </span>
         </div>
         <div className={styles.clockCore}>
-          <small>{release ? `${mapName} · 늑대가 풀려나기까지` : rage ? "마지막 1분 · 늑대가 빨라져요" : "남은 시간"}</small>
+          <small>
+            {release ? (
+              <>
+                {mapName}
+                <span className={styles.clockSub}> · 늑대가 풀려나기까지</span>
+              </>
+            ) : rage ? (
+              <>
+                마지막 1분<span className={styles.clockSub}> · 늑대가 빨라져요</span>
+              </>
+            ) : (
+              "남은 시간"
+            )}
+          </small>
           <span className={styles.hudTimeWrap}>
             <span key={cutFlash?.id ?? 0} className={`num ${styles.clockTime} ${cutFlash ? styles.timeCut : ""}`}>
               {time}
@@ -1010,8 +1112,8 @@ function Hud({ role, total, cutFlash, mapName }: { role: "sheep" | "wolf" | null
                 "잡혔어요 · 남은 임무를 도와요"
               ) : (
                 <>
-                  사물함
-                  <span className={styles.pips} aria-label={`사물함 ${st.lockersLeft}번 남음`}>
+                  숨기
+                  <span className={styles.pips} aria-label={`숨기 ${st.lockersLeft}번 남음`}>
                     {Array.from({ length: lockerMax }, (_, i) => (
                       <i key={i} className={i < st.lockersLeft ? styles.pipOn : ""} />
                     ))}

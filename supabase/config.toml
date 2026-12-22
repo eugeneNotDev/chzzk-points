@@ -120,3 +120,6 @@ verify_jwt = false
 
 [functions.wolf-reward]
 verify_jwt = false
+
+[functions.wolf-stats]
+verify_jwt = false
