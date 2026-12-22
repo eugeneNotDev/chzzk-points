@@ -2928,8 +2928,11 @@
     bottom: 96px;
     transform: translateX(-50%) scale(0.75);
   }
-  .game:not(.watchUi) .touch {
+  .game:not(.watchUi) .touchBtns {
     zoom: 0.72;
+  }
+  .game:not(.watchUi) .stick {
+    zoom: 1.05;
   }
   .game:not(.watchUi) .gameGear,
   .game:not(.watchUi) .abort,
@@ -3430,4 +3433,74 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .rotateIcon { animation: none; }
+}
+
+/* 폰 세로 — 이동 조이스틱을 조금 크게 */
+@media (pointer: coarse) and (orientation: portrait) and (max-width: 600px) {
+  .game:not(.watchUi) .stick {
+    zoom: 1.12;
+  }
+}
+
+/* 화면 밖 늑대 이름표(투시 안경·마지막 1분) — 위치·방향은 GameCanvas가 정함 */
+.wolfPin {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 34px;
+  padding: 0 14px 0 5px;
+  border: 1px solid rgba(255, 92, 108, 0.75);
+  border-radius: 99px;
+  background: linear-gradient(180deg, rgba(42, 12, 20, 0.94), rgba(22, 6, 12, 0.94));
+  box-shadow:
+    0 0 0 3px rgba(255, 60, 80, 0.12),
+    0 6px 20px -6px rgba(255, 40, 64, 0.55);
+  color: #fff;
+  line-height: 1;
+  white-space: nowrap;
+  pointer-events: none;
+  will-change: transform;
+  animation: wolfPinGlow 1.6s ease-in-out infinite;
+}
+.wolfPin[hidden] {
+  display: none;
+}
+.wolfPinDir {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #ff4d5a;
+  color: #fff;
+}
+.wolfPinDir svg {
+  transform: rotate(var(--ang, 0rad));
+}
+.wolfPin b {
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+.wolfPin small {
+  color: #ff9aa3;
+  font-size: 13px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+@keyframes wolfPinGlow {
+  50% {
+    box-shadow:
+      0 0 0 5px rgba(255, 60, 80, 0.2),
+      0 6px 24px -4px rgba(255, 40, 64, 0.75);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wolfPin {
+    animation: none;
+  }
 }

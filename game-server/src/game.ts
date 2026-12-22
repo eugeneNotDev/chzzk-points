@@ -362,7 +362,9 @@ export class Game {
       this.wolfSwing(p, false);
       return;
     }
-    if (p.taskIdx < 0 && this.boardAct(p)) return;
+    // 임무에 닿는 자리면 임무가 먼저(화면 안내도 임무를 먼저 보여줌) — 문 옆 임무에서 E를 누르면 문만 여닫히던 문제
+    const taskFirst = p.role === "sheep" && this.phase === "play" && p.locker < 0 && p.taskIdx < 0 && this.nearTask(p) >= 0;
+    if (p.taskIdx < 0 && !taskFirst && this.boardAct(p)) return;
     if (p.role !== "sheep" || this.phase !== "play" || p.locker >= 0 || p.taskIdx >= 0) return;
     const best = this.nearTask(p);
     if (best < 0) return;

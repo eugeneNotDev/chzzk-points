@@ -100,6 +100,7 @@ type SkillResult = "ok" | "fail" | null;
 export function GameCanvas({ assets, onEvent }: Props) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const wolfPinRef = useRef<HTMLDivElement>(null); // 화면 밖 늑대 이름표(투시 안경·마지막 1분)
   const onEventRef = useRef(onEvent);
   onEventRef.current = onEvent;
   const keys = useRef(new Set<string>());
@@ -1000,6 +1001,17 @@ export function GameCanvas({ assets, onEvent }: Props) {
               g.drawImage(tinted(sheet, fr.sx, fr.sy, "rgba(255,80,95,1)"), 0, 0, FRAME_W, FRAME_H, p.x * TILE - FRAME_W / 2 + lx * (1 - j * 0.35), p.y * TILE - FRAME_H + 8 + ly * (1 - j * 0.35), FRAME_W, FRAME_H);
             }
           }
+          // 늑대 — 몸 둘레에 붉은 테두리 + 은은한 붉은 빛(누가 늑대인지 한눈에)
+          if (p.flags & F.wolf) {
+            const ox = p.x * TILE - FRAME_W / 2 + lx, oy = p.y * TILE - FRAME_H + 8 + ly;
+            const red = tinted(sheet, fr.sx, fr.sy, "rgba(255,52,70,1)");
+            g.save();
+            g.globalAlpha = alpha;
+            g.shadowColor = "rgba(255,40,60,0.85)";
+            g.shadowBlur = (8 + 3 * Math.sin(t * 4)) * dpr * zoom;
+            for (const [dx, dy] of [[-1.5, 0], [1.5, 0], [0, -1.5], [0, 1.5]]) g.drawImage(red, 0, 0, FRAME_W, FRAME_H, ox + dx, oy + dy, FRAME_W, FRAME_H);
+            g.restore();
+          }
           g.globalAlpha = alpha;
           g.drawImage(sheet, fr.sx, fr.sy, FRAME_W, FRAME_H, p.x * TILE - FRAME_W / 2 + lx, p.y * TILE - FRAME_H + 8 + ly, FRAME_W, FRAME_H);
           g.globalAlpha = 1;
@@ -1276,6 +1288,7 @@ export function GameCanvas({ assets, onEvent }: Props) {
       //  · 마지막 1분 공개(늑대 화면): 붉은 파동 + 화면 밖이면 붉은 화살표
       //  · 스킬 체크 실패(3초): 노란 "!" 표식 + 3초 줄어드는 고리, 화면 밖이면 가장자리에 노란 "!" 핀
       //  · 네루 화면: 마지막 1분엔 늑대 위치(붉은 파동)
+      let pinShown = false;
       for (const p of list) {
         const xray = now < xrayUntil.current;
         const pinged = iAmWolf && (p.flags & F.ping) !== 0;
@@ -1290,7 +1303,6 @@ export function GameCanvas({ assets, onEvent }: Props) {
         const k = (t * 1.6) % 1;
         const m = 34 * dpr;
         const off = sx < m || sy < m || sx > canvas.width - m || sy > canvas.height - m;
-        if (off && !iAmWolf) continue;
         if (off) {
           const ccx = canvas.width / 2, ccy = canvas.height / 2;
           const ang = Math.atan2(sy - ccy, sx - ccx);
@@ -1325,6 +1337,26 @@ export function GameCanvas({ assets, onEvent }: Props) {
             g.textAlign = "center";
             g.textBaseline = "middle";
             g.fillText("!", 0, 1);
+          } else if (!iAmWolf) {
+            // 네루 화면(투시 안경·마지막 1분) — 가장자리 이름표는 HTML로(글씨가 또렷하게). 위치·방향만 여기서 정함
+            g.restore();
+            const pin = wolfPinRef.current;
+            if (pin) {
+              const cw = canvas.width / dpr, chh = canvas.height / dpr;
+              const pw = pin.offsetWidth || 110, ph = pin.offsetHeight || 34;
+              // 위쪽 시간판·아래 조작 버튼을 피해서 가장자리 안쪽에
+              const padX = 14, padTop = 64, padBottom = TOUCH ? 120 : 20;
+              const px = Math.min(cw - padX - pw / 2, Math.max(padX + pw / 2, ex / dpr));
+              const py = Math.min(chh - padBottom - ph / 2, Math.max(padTop + ph / 2, ey / dpr));
+              pin.style.transform = `translate(${px - pw / 2}px, ${py - ph / 2}px)`;
+              pin.style.setProperty("--ang", `${ang}rad`);
+              pin.hidden = false;
+              const dist = me ? Math.round(Math.hypot(p.x - me.x, p.y - me.y)) : 0;
+              const dEl = pin.lastElementChild as HTMLElement | null;
+              if (dEl && dEl.textContent !== `${dist}칸`) dEl.textContent = `${dist}칸`;
+              pinShown = true;
+            }
+            continue;
           } else {
             const pulse = 1 + 0.18 * Math.sin(t * 9);
             g.fillStyle = `rgba(255,70,80,${0.35 * (1 - k)})`;
@@ -1394,6 +1426,8 @@ export function GameCanvas({ assets, onEvent }: Props) {
         g.arc(sx, sy, 4 * dpr, 0, Math.PI * 2);
         g.fill();
       }
+
+      if (!pinShown && wolfPinRef.current && !wolfPinRef.current.hidden) wolfPinRef.current.hidden = true;
 
       // 내 위치가 늑대에게 드러난 동안 내 발밑에 고리(마지막 1분은 붉게, 스킬 실패는 노랗게)
       if (me && !iAmWolf && me.flags & F.ping) {
@@ -1567,6 +1601,15 @@ export function GameCanvas({ assets, onEvent }: Props) {
   return (
     <div ref={wrapRef} className={styles.stage}>
       <canvas ref={canvasRef} className={styles.canvas} />
+      <div ref={wolfPinRef} className={styles.wolfPin} hidden aria-hidden="true">
+        <span className={styles.wolfPinDir}>
+          <svg viewBox="0 0 12 12" width="12" height="12">
+            <path d="M3 2.2 9.4 6 3 9.8 4.4 6Z" fill="currentColor" />
+          </svg>
+        </span>
+        <b>늑대</b>
+        <small>0칸</small>
+      </div>
 
       {/* 가까운 임무·사물함 안내 */}
       {hint && !taskName && (
