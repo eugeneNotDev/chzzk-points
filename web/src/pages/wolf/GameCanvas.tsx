@@ -298,6 +298,9 @@ export function GameCanvas({ assets, onEvent }: Props) {
 
     let lastSprintAt = 0;
     let breakingUntil = 0;
+    // 못 움직이는 이유(늑대 안내 문구) — 바나나·부적·소화기면 "문에 부딪혔어요" 대신 그 이유를 보여줌
+    let stunWhy = "";
+    let stunWhyUntil = 0;
     let itemKey = "";
     // 소화기 뿌린 자국(바라보는 쪽으로 퍼지는 하얀 연기) — 0.8초
     type Puff = { a: number; v: number; delay: number; size: number; drift: number };
@@ -466,10 +469,16 @@ export function GameCanvas({ assets, onEvent }: Props) {
           if (e.i === st.you && e.k === "drink") sprint.current.readyAt = now;
         } else if (e.e === "exthit" && e.i === st.you) {
           shakeUntil = now + 400;
+          stunWhy = "소화기를 맞았어요!";
+          stunWhyUntil = now + 2500;
         } else if (e.e === "slip") {
           bursts.push({ x: e.x / 100, y: e.y / 100 + 0.3, at: now });
           playSfx("slip", volAt(e.x / 100, e.y / 100));
-          if (e.i === st.you) shakeUntil = now + 450;
+          if (e.i === st.you) {
+            shakeUntil = now + 450;
+            stunWhy = "바나나에 미끄러졌어요!";
+            stunWhyUntil = now + 3000;
+          }
         } else if (e.e === "alarm") {
           playSfx("alarm", volAt(e.x / 100, e.y / 100, 1));
         } else if (e.e === "charm") {
@@ -477,6 +486,10 @@ export function GameCanvas({ assets, onEvent }: Props) {
           if (r) flashes.push({ x: r[1] / 100, y: r[2] / 100 - 0.5, at: now, color: "160,220,255" });
           playSfx("charm", r ? volAt(r[1] / 100, r[2] / 100) : 0.8);
           if (e.w === st.you || e.i === st.you) shakeUntil = now + 450;
+          if (e.w === st.you) {
+            stunWhy = "부적에 튕겨났어요!";
+            stunWhyUntil = now + 3000;
+          }
         }
         if (e.e === "hide" && e.i === st.you) {
           playSfx("locker-in", 0.9);
@@ -505,6 +518,7 @@ export function GameCanvas({ assets, onEvent }: Props) {
           if (e.i === st.you) {
             shakeUntil = now + 500;
             breakingUntil = 0;
+            stunWhyUntil = 0; // 문에 부딪힘(이유 문구 대신 기본 문구)
           }
         } else if (e.e === "breaking") {
           if (e.i === st.you) breakingUntil = now + (rules?.boardBreakSec ?? 2.5) * 1000;
@@ -1516,7 +1530,7 @@ export function GameCanvas({ assets, onEvent }: Props) {
         setHintOnce({ kind: "inLocker", text: lockerAt ? `사물함에 숨어 있어요 · ${left}초 뒤 밖으로 튕겨 나가요` : "사물함에 숨어 있어요" });
       }
       else if (iAmWolf && me && me.flags & F.stun)
-        setHintOnce({ kind: "stuck", text: now < breakingUntil ? "문 부수는 중…" : "문에 부딪혔어요!" });
+        setHintOnce({ kind: "stuck", text: now < breakingUntil ? "문 부수는 중…" : now < stunWhyUntil ? stunWhy : "문에 부딪혔어요!" });
       else if (iAmWolf)
         setHintOnce(nearBoard >= 0 ? { kind: "break", text: "문 부수기" } : nearLocker >= 0 ? { kind: "open", text: "사물함 열어보기" } : null);
       else if (myTask) setHintOnce(null);
