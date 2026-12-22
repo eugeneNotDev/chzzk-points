@@ -377,3 +377,51 @@ console.log("모든 판정 테스트 통과");
   if (!g.pruneAway() || g.players.has("a")) throw new Error("5분 넘게 비운 사람이 안 빠짐");
   console.log("ok 대기실 자리 비움 5분 넘으면 정리");
 }
+
+// 문을 닫을 때 문 칸을 빠져나가던 사람은 가던 쪽으로 밀림(뒤로 되돌아가지 않음)
+{
+  const g = new Game(MAPS, "OWNER");
+  g.join("OWNER", "유진"); g.join("s", "네루"); g.join("m", "지나가는 네루");
+  g.setJoined("OWNER", true); g.setJoined("s", true); g.setJoined("m", true);
+  assert(!g.start(false, false), "시작");
+  const k = g.boards.findIndex(() => true);
+  const tiles = g.map.boards![k].tiles;
+  const horiz = tiles[0][1] === tiles[1][1];
+  const c = g.boardCenter(k);
+  const sh = g.players.get("s")!, m = g.players.get("m")!;
+  g.phase = "play";
+  // 닫는 사람은 문 앞, 지나가는 사람은 문 칸 가운데보다 살짝 뒤(가까운 쪽은 뒤)인데 앞으로 가는 중
+  if (horiz) {
+    sh.x = c.x + 0.3; sh.y = c.y - 0.95; m.x = c.x - 0.5; m.y = c.y - 0.1; m.dx = 0; m.dy = 1;
+  } else {
+    sh.x = c.x - 0.95; sh.y = c.y + 0.3; m.x = c.x - 0.1; m.y = c.y - 0.5; m.dx = 1; m.dy = 0;
+  }
+  g.act("s", true);
+  assert(g.boards[k] === 1, "문 닫힘");
+  assert(horiz ? m.y > c.y : m.x > c.x, "지나가던 사람은 가던 쪽으로 밀림");
+  console.log("ok 문 닫을 때 가던 쪽으로 밀림");
+}
+
+// 늑대 잡기 — 위아래로는 그림 키만큼 더 멀리 닿고, 옆으로는 그보다 짧게
+{
+  const mk = () => {
+    const g = new Game(MAPS, "OWNER");
+    g.join("OWNER", "유진"); g.join("s", "네루");
+    g.setJoined("OWNER", true); g.setJoined("s", true);
+    assert(!g.start(false, false), "시작");
+    g.phase = "play";
+    const w = g.players.get("OWNER")!, s = g.players.get("s")!;
+    w.x = 30.5; w.y = 12.6; w.catchReadyAt = 0; w.stunUntil = 0;
+    s.trail = [];
+    return { g, w, s };
+  };
+  const a = mk();
+  a.s.x = a.w.x; a.s.y = a.w.y - 1.45; a.s.trail = [];
+  a.g.act("OWNER", true);
+  assert(a.s.ghost, "바로 위 1.45칸은 잡힘");
+  const b = mk();
+  b.s.x = b.w.x + 1.45; b.s.y = b.w.y; b.s.trail = [];
+  b.g.act("OWNER", true);
+  assert(!b.s.ghost, "옆 1.45칸은 안 잡힘");
+  console.log("ok 늑대 잡기 거리 위아래·옆");
+}

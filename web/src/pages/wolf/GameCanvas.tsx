@@ -1188,13 +1188,20 @@ export function GameCanvas({ assets, onEvent }: Props) {
               playSfx("heartbeat", 0.55 + 0.45 * k); // 설정의 심장 박동 크기가 한 번 더 곱해짐
               nextBeatAt = now + 1150 - 700 * k;
             }
-            const beat = 0.6 + 0.4 * Math.abs(Math.sin(t * (2 + 4 * k)));
+            // 멀리 있어도 확실히 보이게 최소 세기를 두고, 화면 테두리 쪽을 진하게
+            const beat = 0.55 + 0.45 * Math.abs(Math.sin(t * (2 + 4 * k)));
+            const amt = (0.35 + 0.65 * k) * beat;
             const R = Math.hypot(canvas.width, canvas.height) / 2;
-            const grd = g.createRadialGradient(canvas.width / 2, canvas.height / 2, R * 0.45, canvas.width / 2, canvas.height / 2, R);
-            grd.addColorStop(0, "rgba(200,20,40,0)");
-            grd.addColorStop(1, `rgba(200,20,40,${0.55 * k * beat})`);
+            const grd = g.createRadialGradient(canvas.width / 2, canvas.height / 2, R * 0.55, canvas.width / 2, canvas.height / 2, R * 0.95);
+            grd.addColorStop(0, "rgba(220,20,40,0)");
+            grd.addColorStop(1, `rgba(220,20,40,${0.85 * amt})`);
             g.fillStyle = grd;
             g.fillRect(0, 0, canvas.width, canvas.height);
+            // 테두리 선
+            const bw = (6 + 10 * k) * dpr;
+            g.strokeStyle = `rgba(255,50,70,${0.7 * amt})`;
+            g.lineWidth = bw;
+            g.strokeRect(bw / 2, bw / 2, canvas.width - bw, canvas.height - bw);
           }
         }
       }

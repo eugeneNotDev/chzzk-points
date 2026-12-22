@@ -47,8 +47,8 @@ def mix(*parts):
     return y
 
 
-def save(name, y):
-    y = y / (np.abs(y).max() + 1e-9) * (10 ** (PEAK_DB / 20))
+def save(name, y, peak_db=PEAK_DB):
+    y = y / (np.abs(y).max() + 1e-9) * (10 ** (peak_db / 20))
     fade = int(0.01 * SR)
     y[-fade:] *= np.linspace(1, 0, fade)
     pcm = (y * 32767).astype(np.int16)
@@ -89,7 +89,8 @@ beat = lambda: mix(
     (0, tone(62, 0.28, ((1, 1), (2, 0.7), (3, 0.4), (4.2, 0.18)), a=0.003, d=0.1, curve=3)),
     (0, noise(0.04, lp=0.15) * env(int(SR * 0.04), 0.001, 0.012, 5) * 0.4),
 )
-save("heartbeat", mix((0, beat()), (0.16, beat() * 0.7)))
+# 다른 효과음에 묻히지 않게 심장 박동만 더 크게(-11 → -3dB)
+save("heartbeat", mix((0, beat()), (0.16, beat() * 0.7)), peak_db=-3.0)
 # 사물함 들어가기 — 철문이 닫히는 짧은 "탁"
 clank = lambda f: tone(f, 0.25, ((1, 1), (2.3, 0.5), (3.9, 0.3)), a=0.001, d=0.06, curve=4)
 save("locker-in", mix((0, noise(0.05) * env(int(SR * 0.05), 0.001, 0.015, 5) * 0.7), (0, clank(380)), (0.01, tone(95, 0.3, ((1, 1),), a=0.002, d=0.08) * 0.8)))

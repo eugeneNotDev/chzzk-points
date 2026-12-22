@@ -19,8 +19,9 @@ function sameSecret(a: string, b: string) {
 
 Deno.serve(async (req: Request) => {
   if (req.method !== "POST") return json({ error: "method_not_allowed" }, 405);
-  const secret = Deno.env.get("WOLF_REWARD_SECRET");
-  if (!secret || !sameSecret(req.headers.get("x-wolf-secret") ?? "", secret)) return json({ error: "forbidden" }, 403);
+  // 대시보드에 붙여넣을 때 줄바꿈·공백이 섞여도 맞게 앞뒤 공백은 무시
+  const secret = Deno.env.get("WOLF_REWARD_SECRET")?.trim();
+  if (!secret || !sameSecret((req.headers.get("x-wolf-secret") ?? "").trim(), secret)) return json({ error: "forbidden" }, 403);
 
   const body = await req.json().catch(() => null);
   const gameId = body?.gameId;

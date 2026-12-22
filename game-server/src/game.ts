@@ -104,6 +104,7 @@ export type Player = {
   xrayUntil: number; // 네루: 투시 안경으로 늑대가 보이는 시각까지
   connected: boolean;
   awayAt: number; // 연결이 끊긴 시각(ms, Date.now). 연결돼 있으면 0
+  trail: [number, number][]; // 최근 몇 틱 위치(늑대 화면은 조금 늦게 보이므로 잡기 판정 때 같이 봄)
 };
 
 export const ITEMS = ["ext", "drink", "banana", "alarm", "key", "xray", "charm"] as const;
@@ -230,9 +231,17 @@ export class Game {
         if (w.ghost) continue;
         const on = tiles.some(([x, y]) => w.x + r > x && w.x - r < x + 1 && w.y + r > y && w.y - r < y + 1);
         if (!on) continue;
-        // 문 칸 밖(가까운 쪽)으로 밀어냄 — 안 그러면 막힌 칸 속에 갇힘
-        if (horiz) w.y = w.y < ty + 0.5 ? ty - r - 0.01 : ty + 1 + r + 0.01;
-        else w.x = w.x < tx + 0.5 ? tx - r - 0.01 : tx + 1 + r + 0.01;
+        // 문 칸 밖으로 밀어냄 — 안 그러면 막힌 칸 속에 갇힘.
+        // 움직이던 중이면 가던 쪽으로(서버 위치는 화면보다 조금 늦어서, 이미 문을 빠져나간 사람을 가까운 쪽=뒤로 되돌리던 문제),
+        // 화면이 방금 보낸 위치가 있으면 그 쪽, 둘 다 없으면 가까운 쪽
+        const want = w.want && this.t - w.wantAt < 0.5 ? w.want : null;
+        if (horiz) {
+          const fy = w.dy !== 0 ? w.y + w.dy : want ? want.y : w.y;
+          w.y = fy < ty + 0.5 ? ty - r - 0.01 : ty + 1 + r + 0.01;
+        } else {
+          const fx = w.dx !== 0 ? w.x + w.dx : want ? want.x : w.x;
+          w.x = fx < tx + 0.5 ? tx - r - 0.01 : tx + 1 + r + 0.01;
+        }
         w.want = null;
         if (w.role === "wolf" && this.t >= w.stunImmuneUntil) {
           w.stunUntil = this.t + RULES.boardStunSec;
@@ -268,7 +277,7 @@ export class Game {
       idx: this.nextIdx++, id, name, look: { body: 0, eyes: 0, outfit: 0, hair: 0, acc: -1, skin: -1, oc: 0, hc: 0, ac: 0 }, joined: false, role: null,
       x: 0, y: 0, dir: 3, dx: 0, dy: 0, ghost: false, locker: -1, lockerSince: 0, lockerUses: 0, lockerReadyAt: 0,
       acting: false, taskIdx: -1, taskProg: 0, partial: new Map(), doneTasks: new Set(), want: null, wantAt: -99, budget: 0, taskCount: 0, caughtAt: null, catchReadyAt: 0,
-      pingUntil: 0, sprintUntil: 0, sprintReadyAt: 0, stunUntil: 0, stunImmuneUntil: 0, breakBoard: -1, breakUntil: 0, item: null, slowUntil: 0, xrayUntil: 0, connected: true, awayAt: 0,
+      pingUntil: 0, sprintUntil: 0, sprintReadyAt: 0, stunUntil: 0, stunImmuneUntil: 0, breakBoard: -1, breakUntil: 0, item: null, slowUntil: 0, xrayUntil: 0, connected: true, awayAt: 0, trail: [],
     };
     this.players.set(id, p);
     return p;
@@ -370,10 +379,15 @@ export class Game {
   private wolfStrike(w: Player) {
     if (!this.wolfReady(w)) return false;
     let best: Player | null = null;
-    let bd: number = RULES.catchDist;
+    let bd = 1;
     for (const s of this.players.values()) {
       if (s.role !== "sheep" || s.ghost || s.locker >= 0) continue;
-      const d = Math.hypot(s.x - w.x, s.y - w.y);
+      // 캐릭터 그림이 세로로 길어서 위아래로는 더 멀리까지 닿게(타원) — 가로 catchDist, 세로 catchDistY.
+      // 늑대 화면엔 상대가 조금 늦게 보이므로 지금 위치와 최근 몇 틱 위치 중 가장 가까운 걸로 봄
+      let d = Infinity;
+      for (const [sx, sy] of [[s.x, s.y] as [number, number], ...s.trail]) {
+        d = Math.min(d, Math.hypot((sx - w.x) / RULES.catchDist, (sy - w.y) / RULES.catchDistY));
+      }
       if (d <= bd && !this.doorBetween(w.x, w.y, s.x, s.y)) {
         bd = d;
         best = s;
@@ -600,6 +614,10 @@ export class Game {
       this.events.push({ e: "hunt" });
     }
     if (this.phase === "play") this.timeLeft -= dt;
+    for (const p of this.players.values()) {
+      p.trail.unshift([p.x, p.y]);
+      if (p.trail.length > RULES.catchLagTicks) p.trail.length = RULES.catchLagTicks;
+    }
     const rage = this.phase === "play" && this.timeLeft <= RULES.rageSec;
     // 마지막 1분: 몇 초마다 살아있는 플레이어 위치를 늑대에게 잠깐 보여줌(끝까지 숨기만 하는 걸 막음)
     if (rage && this.t >= this.nextReveal) {

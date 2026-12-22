@@ -22,7 +22,7 @@ export const ACTIONS: { id: Action; label: string }[] = [
 
 export const DEFAULT_SETTINGS: Settings = {
   sfx: 0.8,
-  heartbeat: 0.8,
+  heartbeat: 1,
   keys: { up: "KeyW", down: "KeyS", left: "KeyA", right: "KeyD", act: "KeyE", locker: "KeyQ", skill: "Space", sprint: "ShiftLeft", item: "KeyF" },
 };
 // 방향키는 바꾼 이동키와 상관없이 항상 같이 됨
