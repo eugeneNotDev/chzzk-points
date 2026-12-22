@@ -26,6 +26,7 @@ const LOOK_KEY = "chzzk_points_wolf_look";
 export type Phase = "lobby" | "release" | "play" | "end";
 export type RosterPlayer = { i: number; id: string; n: string; look: Look; j: boolean; r: "sheep" | "wolf" | null; c: boolean };
 export type Result = {
+  at?: number; // 끝난 시각(ms)
   winner: "sheep" | "wolf";
   practice?: boolean;
   // reward: 네루 승리 보상(살아남음 500P · 유령 250P, 연습 판·늑대 승리면 0) — 서버가 팬보드에 바로 지급

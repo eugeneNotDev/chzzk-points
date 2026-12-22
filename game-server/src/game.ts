@@ -129,6 +129,7 @@ export const ITEMS = ["ext", "drink", "banana", "alarm", "key", "xray", "charm"]
 export type ItemKind = (typeof ITEMS)[number];
 
 export type Result = {
+  at: number; // 끝난 시각(ms) — 화면이 새 결과인지 구분
   winner: "sheep" | "wolf";
   map: string; // 이번 판 맵 id(전적용)
   practice: boolean;
@@ -712,7 +713,7 @@ export class Game {
     return null;
   }
 
-  // 관리자가 판을 중간에 끝냄(대기실로)
+  // 대기실로 돌아감(결과 시간이 끝났거나 관리자가 중간에 끝냄). 결과는 다음 판을 시작할 때까지 남겨 둠
   abort() {
     if (this.phase === "lobby") return;
     this.phase = "lobby";
@@ -721,7 +722,6 @@ export class Game {
       p.role = null;
       if (!p.connected) this.players.delete(id);
     }
-    this.result = null;
   }
 
   tick(dt: number) {
@@ -1016,6 +1016,7 @@ export class Game {
     for (const p of alive) if (p.stats.hide === 0) this.questAdd(p, "nohide");
     for (const p of sheep) this.questFail(p); // 아직 못 깬 것
     this.result = {
+      at: Date.now(),
       winner,
       map: this.map.id,
       practice: this.practice,

@@ -180,7 +180,8 @@ function Lobby({ assets }: { assets: Assets | null }) {
         </div>
       </section>
 
-      {st.phase === "end" && st.result && <ResultBox />}
+      {/* 결과는 다음 판을 시작할 때까지 남겨 둠 */}
+      {!running && st.result && <ResultBox />}
       {st.admin && <AdminBar />}
 
       <section className={`card ${styles.rosterCard}`}>
@@ -903,7 +904,7 @@ function ResultBox() {
     <section className={`${styles.result} ${wolfWin ? styles.resultWolf : ""}`}>
       <header className={styles.resultHead}>
         <div className={styles.resultTitle}>
-          <small>{r.practice ? "연습 판 결과" : "이번 판 결과"}</small>
+          <small>{r.practice ? "연습 판 결과" : st.phase === "end" ? "이번 판 결과" : "지난 판 결과"}</small>
           <strong>{wolfWin ? "늑대 승리" : "플레이어 승리"}</strong>
           <p>
             살아남은 플레이어 <b className="num">{alive}</b> / {sheep.length}
@@ -1420,7 +1421,14 @@ function WatchLobby() {
   const joined = st.players.filter((p) => p.j);
   const wolf = st.players.find((p) => p.id === st.wolf);
   const sheep = joined.filter((p) => p.id !== st.wolf);
-  const r = st.phase === "end" ? st.result : null;
+  // 방송 대기 화면은 결과를 40초 보여 주고, 다시 하는 법·보상 안내로 돌아감
+  const [fresh, setFresh] = useState(true);
+  useEffect(() => {
+    setFresh(true);
+    const t = window.setTimeout(() => setFresh(false), 40_000);
+    return () => window.clearTimeout(t);
+  }, [st.result?.at]);
+  const r = fresh ? st.result : null;
   const looks = new Map(st.players.map((p) => [p.id, p.look]));
   return (
     <div className={styles.wl}>
