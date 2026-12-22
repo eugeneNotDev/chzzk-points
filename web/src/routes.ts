@@ -21,7 +21,7 @@ const LOADERS: Record<string, Loader> = {
   "minigame.html": () => import("./pages/games/Today"),
   // 우진 키우기 — 베타 빌드에서만(lib/life.ts LIFE_ENABLED)
   ...(LIFE_ENABLED ? { "life.html": () => import("./pages/life/Life") } : {}),
-  // 늑대와 양떼 — 베타 빌드에서만(lib/wolf.ts WOLF_ENABLED)
+  // 늑대와 양떼 — lib/wolf.ts WOLF_ENABLED가 켜져 있을 때
   ...(WOLF_ENABLED ? { "wolf.html": () => import("./pages/wolf/Wolf") } : {}),
   "board-free.html": () => import("./pages/board/Board").then((m) => ({ default: m.FreeBoard })),
   "board-review.html": () => import("./pages/board/Board").then((m) => ({ default: m.ReviewBoard })),
