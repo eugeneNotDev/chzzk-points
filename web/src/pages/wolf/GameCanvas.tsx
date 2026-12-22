@@ -11,6 +11,8 @@ import { setBgm, setBgmNear } from "./bgm";
 import { playSfx, setSfxDuck, unlockSfx } from "./sfx";
 import { actionOf, getSettings, heartVibrate, keyLabel } from "./settings";
 import styles from "./Wolf.module.css";
+import heatUrl from "./danger-heat.webp"; // 늑대가 가까울 때 화면 가장자리(scripts/make-wolf-danger.py)
+import smokeUrl from "./danger-smoke.webp";
 import trapUrl from "./trap.png"; // 덫 도트 그림(scripts/make-wolf-trap.py)
 
 type Props = { assets: Assets; onEvent: (e: GameEvent) => void };
@@ -312,7 +314,7 @@ export function GameCanvas({ assets, onEvent }: Props) {
     if (import.meta.env.VITE_WOLF_DEV === "1") (window as unknown as Record<string, unknown>).__wolfPred = pred;
     let last = performance.now();
     const sentPos = { x: 0, y: 0, at: 0 };
-    let nextBeatAt = 0;
+    let beatFill = 1; // 다음 박동까지 채워진 정도(1이면 뜀) — 범위에 들어오면 바로 한 번
     let lastBeatAt = 0;
     let wasFrozen = false;
     let shakeUntil = 0; // 사물함에서 튕겨 나올 때 화면 흔들림
@@ -1669,33 +1671,24 @@ export function GameCanvas({ assets, onEvent }: Props) {
           // 마지막 1분엔 더 멀리서부터 들림(늑대 위치를 안 보여주는 대신)
           const range = rage ? DANGER_RANGE_RAGE : DANGER_RANGE;
           if (d < range) {
-            const k = 1 - d / range;
-            // 가까울수록 빠르고 크게 두근
+            // 거리만 보고 정해지게(마지막 1분에 범위가 넓어져도 같은 거리면 같은 박자). k: 11칸 이상 0 ~ 1.5칸 이하 1
+            const k = Math.max(0.01, Math.min(1, 1 - (d - 1.5) / 9.5));
             dangerK = k;
-            if (now >= nextBeatAt) {
-              playSfx("heartbeat", 0.75 + 0.25 * k); // 설정의 심장 박동 크기가 한 번 더 곱해짐
-              nextBeatAt = now + 1150 - 700 * k;
+            // 박자 간격 — 11칸 1.4초 · 8칸 0.9초 · 5칸 0.56초 · 3칸 0.41초 · 바로 옆 0.33초.
+            // 기다리는 동안 거리가 바뀌면 바로 따라가게, 정해 둔 시각 대신 조금씩 채움
+            beatFill += (sdt * 1000) / Math.min(1800, 330 * Math.exp(0.152 * Math.max(0, d - 1.5)));
+            if (beatFill >= 1) {
+              beatFill = 0;
+              playSfx("heartbeat", 0.65 + 0.35 * k); // 설정의 심장 박동 크기가 한 번 더 곱해짐
               lastBeatAt = now;
               heartVibrate(k); // 안드로이드 폰은 진동도 — 임무 소리에 묻혀도 손으로 느껴지게
             }
-            // 멀리 있어도 확실히 보이게 최소 세기를 두고, 화면 테두리 쪽을 진하게
-            const beat = 0.55 + 0.45 * Math.abs(Math.sin(t * (2 + 4 * k)));
-            const amt = (0.35 + 0.65 * k) * beat;
-            const R = Math.hypot(canvas.width, canvas.height) / 2;
-            const grd = g.createRadialGradient(canvas.width / 2, canvas.height / 2, R * 0.55, canvas.width / 2, canvas.height / 2, R * 0.95);
-            grd.addColorStop(0, "rgba(220,20,40,0)");
-            grd.addColorStop(1, `rgba(220,20,40,${0.85 * amt})`);
-            g.fillStyle = grd;
-            g.fillRect(0, 0, canvas.width, canvas.height);
-            // 테두리 선
-            const bw = (6 + 10 * k) * dpr;
-            g.strokeStyle = `rgba(255,50,70,${0.7 * amt})`;
-            g.lineWidth = bw;
-            g.strokeRect(bw / 2, bw / 2, canvas.width - bw, canvas.height - bw);
+            drawDanger(g, canvas.width, canvas.height, k, now - lastBeatAt, t);
           }
         }
       }
 
+      if (dangerK === 0) beatFill = 1;
       setSfxDuck(dangerK);
       if (!st.watch && (snap.ph === "play" || snap.ph === "release")) {
         setBgm(rage ? "rage" : "play");
@@ -2264,6 +2257,42 @@ function drawEmoji(g: CanvasRenderingContext2D, ch: string, x: number, y: number
 // 덫 도트 그림 — f 칸(0 벌어짐 · 1~3 반짝임 · 4 반쯤 · 5 거의 · 6 닫힘), layer 0 캐릭터 뒤 · 1 앞(앞쪽 턱이 다리를 물게)
 const TRAP_W = 68;
 const TRAP_H = 52;
+// 늑대가 가까울 때 화면 가장자리 — 연기 같은 검붉은 어둠이 천천히 흐르고, 심장 소리와 같은 박자로 "쿵·쿵" 조여 오며 달아오름
+// (아이폰은 진동이 안 돼서 눈으로도 느끼게). k: 0 범위 끝 ~ 1 바로 옆, since: 마지막 박동 뒤 지난 시간(ms), t: 시각(초)
+const smokeImg = new Image();
+smokeImg.src = smokeUrl;
+const heatImg = new Image();
+heatImg.src = heatUrl;
+// 흐릿한 그림이라 작은 화면에서 합친 뒤 한 번만 늘려 그림(폰에서 큰 그림을 여러 번 겹치면 끊김)
+const dangerCv = document.createElement("canvas");
+dangerCv.width = 480;
+dangerCv.height = 240;
+function drawDanger(g: CanvasRenderingContext2D, W: number, H: number, k: number, since: number, t: number) {
+  const c = dangerCv.getContext("2d");
+  if (!c || !smokeImg.naturalWidth || !heatImg.naturalWidth) return;
+  const w = dangerCv.width, h = dangerCv.height;
+  const hit = (d: number, fall: number) => (d < 0 ? 0 : d < 45 ? d / 45 : Math.exp(-(d - 45) / fall));
+  const thump = Math.min(1, hit(since, 120) + 0.8 * hit(since - 160, 210));
+  const put = (img: HTMLImageElement, alpha: number, grow: number, flip: 1 | -1) => {
+    c.globalAlpha = Math.min(1, alpha);
+    c.setTransform(flip * (1 + grow), 0, 0, flip * (1 + grow), w / 2, h / 2);
+    c.drawImage(img, -w / 2, -h / 2, w, h);
+  };
+  // 멀면 화면 밖으로 밀어 두고(크게 그림), 가까울수록·뛸 때 안쪽으로 조임
+  const out = 0.34 * (1 - k) + 0.09 * (1 - thump);
+  const flow = 0.5 + 0.5 * Math.sin(t * 0.9); // 두 장을 번갈아 진하게 해서 흐르는 느낌
+  const base = (0.35 + 0.65 * k) * (0.68 + 0.32 * thump);
+  const heat = (0.06 + 0.56 * k * k) * thump;
+  c.setTransform(1, 0, 0, 1, 0, 0);
+  c.globalCompositeOperation = "source-over";
+  c.clearRect(0, 0, w, h);
+  put(smokeImg, base * (0.45 + 0.55 * flow), out, 1);
+  put(smokeImg, base * (1 - 0.55 * flow), out + 0.04, -1);
+  c.globalCompositeOperation = "lighter";
+  put(heatImg, heat * (0.5 + 0.5 * flow), out + 0.03, 1);
+  put(heatImg, heat * (1 - 0.5 * flow), out + 0.03, -1);
+  g.drawImage(dangerCv, 0, 0, W, H);
+}
 const trapImg = new Image();
 trapImg.src = trapUrl;
 function drawTrap(g: CanvasRenderingContext2D, x: number, y: number, f: number, layer: 0 | 1) {

@@ -3647,3 +3647,10 @@
     bottom: 190px;
   }
 }
+
+/* 폰 대기실 — 버튼 셋(하는 법·업적·설정)이 왼쪽 "시청자 참여 게임" 표시를 가리지 않게 그림은 빼고 글자만 */
+@media (max-width: 560px) {
+  .heroBtns .heroPill svg {
+    display: none;
+  }
+}
