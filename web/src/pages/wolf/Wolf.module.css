@@ -537,19 +537,6 @@
   }
 }
 
-/* 아래 두 칸 */
-.lobbyGrid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 340px;
-  gap: var(--s-4);
-  align-items: start;
-}
-.mainCol,
-.sideCol {
-  display: flex;
-  flex-direction: column;
-  gap: var(--s-4);
-}
 .cardHead {
   display: flex;
   align-items: baseline;
@@ -578,131 +565,11 @@
   text-align: center;
 }
 
-/* 내 전적 */
-.stats .cardHead small {
-  font-size: 12px;
-}
-.statGrid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--s-2);
-}
-.stat {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-height: 68px;
-  padding: 12px 14px;
-  border-radius: var(--r-md);
-  background: var(--c-surface-2);
-}
-.stat span {
-  color: var(--c-text-3);
-  font-size: 13px;
-}
-.stat b {
-  font-size: 24px;
-  font-weight: 800;
-  line-height: 1.2;
-}
-.stat b small {
-  color: var(--c-accent);
-  font-size: 14px;
-  font-weight: 700;
-}
-.statSkel {
-  background: var(--c-surface-3);
-  animation: statPulse 1.2s ease-in-out infinite alternate;
-}
-@keyframes statPulse {
-  to {
-    opacity: 0.5;
-  }
-}
-.statLine {
-  margin: var(--s-3) 0 0;
-  color: var(--c-text-2);
-  font-size: 14px;
-  line-height: 1.6;
-}
-.statLine b {
-  color: var(--c-text);
-}
-.statLine .statGold {
-  color: var(--c-gold);
-}
-.recentTitle {
-  margin: var(--s-4) 0 var(--s-2);
-  color: var(--c-text-3);
-  font-size: 13px;
-  font-weight: 600;
-}
-.recent {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 6px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.recent li {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-  padding: 8px 10px 8px 12px;
-  border-radius: var(--r-md);
-  border: 1px solid var(--c-border);
-  border-left: 3px solid var(--c-live-text);
-  background: var(--c-surface-2);
-}
-.recent li.recentWin {
-  border-left-color: var(--c-accent);
-}
-.recentMap {
-  display: flex;
-  align-items: baseline;
-  gap: 6px;
-  font-size: 14px;
-  font-weight: 700;
-  white-space: nowrap;
-}
-.recentRes {
-  font-weight: 800;
-  color: var(--c-live-text);
-}
-.recentWin .recentRes {
-  color: var(--c-accent);
-}
-.recentNote {
-  display: flex;
-  gap: 6px;
-  color: var(--c-text-3);
-  font-size: 12px;
-  white-space: nowrap;
-}
-.recentGain {
-  color: var(--c-gold);
-  font-style: normal;
-  font-weight: 700;
-}
-@media (max-width: 600px) {
-  .statGrid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .stat b {
-    font-size: 20px;
-  }
-  .recent {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
 /* 참가자 줄 — 캐릭터가 서 있는 칸 */
 .lineup {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
-  gap: 8px;
+  grid-template-columns: repeat(auto-fill, minmax(78px, 1fr));
+  gap: 6px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -712,21 +579,30 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 4px;
-  padding: 12px 8px 10px;
+  gap: 2px;
+  min-width: 0;
+  padding: 10px 4px 7px;
   border: 1px solid var(--c-border);
-  border-radius: var(--r-md);
+  border-radius: 10px;
   background: linear-gradient(180deg, var(--c-surface-2), var(--c-surface));
+}
+.tileMe {
+  border-color: color-mix(in srgb, var(--c-accent) 70%, transparent);
+}
+.wolfTag {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  padding: 0 6px;
+  border-radius: 99px;
+  background: var(--c-live-soft);
+  color: var(--c-live-text);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.6;
 }
 .tile .sprite {
   margin-bottom: 2px;
-}
-.tileIdle {
-  opacity: 0.5;
-}
-.tileIdle .sprite {
-  animation-play-state: paused;
-  filter: grayscale(0.6);
 }
 .tileWolf {
   border-color: color-mix(in srgb, var(--c-danger) 45%, transparent);
@@ -735,26 +611,10 @@
 .tileName {
   max-width: 100%;
   overflow: hidden;
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-.tileRole {
-  padding: 1px 8px;
-  border-radius: 99px;
-  background: var(--c-surface-3);
-  color: var(--c-text-3);
-  font-size: 11px;
-  font-weight: 700;
-}
-.roleSheep {
-  background: var(--c-accent-soft);
-  color: var(--c-accent);
-}
-.roleWolf {
-  background: var(--c-live-soft);
-  color: var(--c-live-text);
 }
 .tileAction {
   position: absolute;
@@ -775,108 +635,33 @@
   opacity: 1;
 }
 
-/* 하는 법 */
-.howto {
-  display: flex;
-  flex-direction: column;
-  gap: var(--s-3);
-}
-.howto .cardHead {
-  margin-bottom: 0;
-}
-.role h4 {
-  margin: 0 0 6px;
-  font-size: 14px;
-}
-.roleSheepTitle {
-  color: var(--c-accent);
-}
-.roleWolfTitle {
-  color: var(--c-live-text);
-}
-.keys2 {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  color: var(--c-text-2);
-  font-size: 13px;
-}
-.keys2 li {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.keys2 kbd {
-  display: inline-grid;
-  place-items: center;
-  min-width: 26px;
-  height: 24px;
-  padding: 0 6px;
-  border: 1px solid var(--c-border-strong);
-  border-bottom-width: 2px;
-  border-radius: 6px;
-  background: var(--c-surface-2);
-  color: var(--c-text);
-  font: 700 11px var(--font-sans);
-}
-.roleNote {
-  margin: 8px 0 0;
-  padding: 8px 10px;
-  border-radius: var(--r-sm);
-  background: var(--c-surface-2);
-  color: var(--c-text-3);
-  font-size: 12px;
-  line-height: 1.5;
-}
-.howtoFoot {
-  margin: 0;
-  padding-top: var(--s-3);
-  border-top: 1px solid var(--c-border);
-  color: var(--c-text-3);
-  font-size: 12px;
-  line-height: 1.6;
-}
-
-/* 관리자 */
+/* 관리자 진행 버튼 — 무대 아래 가로 한 줄 */
 .admin {
   display: flex;
-  flex-direction: column;
-  gap: var(--s-2);
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 10px 14px;
+  border: 1px dashed var(--c-border-strong);
+  border-radius: var(--r-lg);
 }
-.admin .cardHead {
-  margin-bottom: var(--s-1);
+.adminLabel {
+  margin-right: auto;
+  font-size: 14px;
+  font-weight: 700;
 }
-.adminBtns {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--s-2);
-}
-
-.watchBox {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding-top: var(--s-2);
-  border-top: 1px solid var(--c-border);
-}
-.watchBox small {
+.adminLabel small {
+  margin-left: 6px;
   color: var(--c-text-3);
   font-size: 12px;
-  line-height: 1.5;
+  font-weight: 500;
 }
-.watchUrlRow {
+.adminBtns {
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
 }
-.watchUrlRow .input {
-  flex: 1;
-  min-width: 0;
-  padding: 6px 10px;
-  font-size: 12px;
-}
+
 
 /* 결과 */
 .result {
@@ -1258,7 +1043,7 @@
 
 /* 설정 버튼 */
 .gameGear,
-.heroGear {
+.heroPill {
   position: absolute;
   top: 14px;
   right: 14px;
@@ -1275,13 +1060,20 @@
   backdrop-filter: blur(6px);
 }
 .gameGear:hover,
-.heroGear:hover {
+.heroPill:hover {
   color: #fff;
   border-color: rgba(255, 255, 255, 0.25);
 }
-.heroGear {
+.heroBtns {
+  position: absolute;
   top: 18px;
   right: 18px;
+  z-index: 2;
+  display: flex;
+  gap: 6px;
+}
+.heroBtns .heroPill {
+  position: static;
 }
 
 /* 설정 창 */
@@ -2270,11 +2062,6 @@
   color: #ff8a8a;
 }
 
-@media (max-width: 1100px) {
-  .lobbyGrid {
-    grid-template-columns: 1fr;
-  }
-}
 @media (max-width: 900px) {
   .hero {
     grid-template-columns: 1fr;
@@ -2839,5 +2626,379 @@
   }
   .game:not(.watchUi) .skill {
     bottom: 96px;
+  }
+}
+
+@media (hover: none) {
+  .tileAction {
+    opacity: 1;
+  }
+}
+/* 구경하는 사람 — 이름표 한 줄 */
+.watchers {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 12px 0 0;
+  color: var(--c-text-3);
+  font-size: 12px;
+}
+.watchers > span {
+  margin-right: 4px;
+  font-weight: 700;
+}
+.watchers i,
+.watchers button {
+  padding: 2px 9px;
+  border: 0;
+  border-radius: 99px;
+  background: var(--c-surface-3);
+  color: var(--c-text-2);
+  font: 500 12px var(--font-sans);
+  font-style: normal;
+}
+.watchers button {
+  cursor: pointer;
+}
+.watchers button:hover {
+  background: var(--c-live-soft);
+  color: var(--c-live-text);
+}
+
+/* 무대 안 내 전적 한 줄 */
+.statsStrip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+  width: fit-content;
+  max-width: 100%;
+  margin-top: 20px;
+  padding: 10px 14px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 14px;
+  background: rgba(10, 12, 20, 0.62);
+  backdrop-filter: blur(6px);
+  color: rgba(241, 244, 246, 0.62);
+  font-size: 13px;
+}
+.statsSkel {
+  display: block;
+  width: min(460px, 100%);
+  height: 46px;
+  margin-top: 20px;
+  border-radius: 14px;
+}
+.statsNums {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 14px;
+}
+.statsNums b {
+  margin-right: 1px;
+  color: #f1f4f6;
+  font-size: 17px;
+  font-weight: 800;
+}
+.statsNums em {
+  color: #00e5a0;
+  font-style: normal;
+  font-weight: 700;
+}
+.statsLabel {
+  color: #f1f4f6;
+  font-weight: 700;
+}
+.statsNums .statsGold {
+  color: #ffd166;
+}
+.statsDots {
+  display: flex;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.statsDots li {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 700;
+}
+.dotWin {
+  background: rgba(0, 229, 160, 0.18);
+  color: #3ff0b6;
+}
+.dotLose {
+  background: rgba(255, 77, 90, 0.18);
+  color: #ff8a92;
+}
+.statsNew button {
+  padding: 4px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #f1f4f6;
+  font: 700 13px var(--font-sans);
+  cursor: pointer;
+}
+.statsNew button:hover {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+/* 하는 법 창 */
+.guide {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+.gGoals {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.gGoal {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 16px 16px 14px;
+  border: 1px solid var(--c-border);
+  border-radius: var(--r-lg);
+  background: var(--c-surface-2);
+}
+.gSheep {
+  border-color: color-mix(in srgb, var(--c-accent) 35%, var(--c-border));
+  background: linear-gradient(160deg, color-mix(in srgb, var(--c-accent) 12%, var(--c-surface-2)), var(--c-surface-2) 70%);
+}
+.gWolf {
+  border-color: color-mix(in srgb, var(--c-danger) 35%, var(--c-border));
+  background: linear-gradient(160deg, color-mix(in srgb, var(--c-danger) 12%, var(--c-surface-2)), var(--c-surface-2) 70%);
+}
+.gRole {
+  font-size: 12px;
+  font-weight: 700;
+}
+.gSheep .gRole {
+  color: var(--c-accent);
+}
+.gWolf .gRole {
+  color: var(--c-live-text);
+}
+.gGoal h4 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 800;
+}
+.gGoal p {
+  margin: 0;
+  color: var(--c-text-2);
+  font-size: 14px;
+  line-height: 1.55;
+}
+.gGoal p b {
+  color: var(--c-text);
+}
+.gReward {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: auto;
+  padding-top: 6px;
+}
+.gReward span {
+  padding: 3px 10px;
+  border-radius: 99px;
+  background: var(--c-surface-3);
+  color: var(--c-text-2);
+  font-size: 12px;
+}
+.gReward b {
+  color: var(--c-gold);
+}
+.gWolf .gReward b {
+  color: var(--c-live-text);
+}
+.gSec h5 {
+  margin: 0 0 10px;
+  font-size: 15px;
+  font-weight: 800;
+}
+.gSec h5 small {
+  margin-left: 6px;
+  color: var(--c-text-3);
+  font-size: 12px;
+  font-weight: 500;
+}
+.gFlow {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: flow;
+}
+.gFlow li {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 12px 12px 12px 40px;
+  border-radius: var(--r-md);
+  background: var(--c-surface-2);
+  counter-increment: flow;
+}
+.gFlow li::before {
+  content: counter(flow);
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--c-accent-soft);
+  color: var(--c-accent);
+  font-size: 12px;
+  font-weight: 800;
+}
+.gFlow b {
+  font-size: 14px;
+}
+.gFlow span {
+  color: var(--c-text-3);
+  font-size: 12px;
+  line-height: 1.45;
+}
+.gKeys {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px 16px;
+}
+.gKeys ul,
+.gTips {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.gKeys li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--c-text-2);
+  font-size: 14px;
+}
+.gKeys kbd {
+  flex: none;
+  min-width: 56px;
+  padding: 3px 8px;
+  border: 1px solid var(--c-border-strong);
+  border-bottom-width: 2px;
+  border-radius: 7px;
+  background: var(--c-surface-2);
+  color: var(--c-text);
+  font: 700 12px var(--font-sans);
+  text-align: center;
+}
+.gItems {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.gItems li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border-radius: var(--r-md);
+  background: var(--c-surface-2);
+}
+.gItems li:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+.gItemIcon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: var(--c-surface-3);
+  font-size: 20px;
+}
+.gItems div {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.gItems b {
+  font-size: 14px;
+}
+.gItems div span {
+  color: var(--c-text-3);
+  font-size: 12px;
+  line-height: 1.4;
+}
+.gTips li {
+  position: relative;
+  padding-left: 14px;
+  color: var(--c-text-2);
+  font-size: 14px;
+  line-height: 1.55;
+}
+.gTips li::before {
+  content: "";
+  position: absolute;
+  top: 9px;
+  left: 2px;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--c-text-4);
+}
+.gTips b {
+  color: var(--c-text);
+}
+@media (max-width: 700px) {
+  .gGoals,
+  .gKeys,
+  .gItems {
+    grid-template-columns: 1fr;
+  }
+  .gItems li:last-child:nth-child(odd) {
+    grid-column: auto;
+  }
+  .gFlow {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+@media (max-width: 600px) {
+  .lineup {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .admin {
+    padding: 10px 12px;
+  }
+  .adminLabel {
+    width: 100%;
+  }
+  .statsStrip {
+    width: 100%;
+  }
+  .heroBtns {
+    top: 14px;
+    right: 14px;
   }
 }

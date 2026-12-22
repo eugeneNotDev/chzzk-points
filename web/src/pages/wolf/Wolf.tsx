@@ -1,7 +1,7 @@
 // 늑대와 양떼 — 베타 전용 시참 게임. 유진(늑대)이 네루(양)를 쫓고, 네루는 임무를 끝내 시간을 줄이며 버팀.
 // 주소 뒤에 ?watch=1을 붙이면 방송 화면(OBS)용 관전 화면(주인 계정만, 사이드바 없이 맵 전체).
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import { RotateCw, Settings as Gear, Shirt } from "lucide-react";
+import { BookOpen, RotateCw, Settings as Gear, Shirt } from "lucide-react";
 import { useAuth } from "../../lib/auth";
 import { fmt } from "../../lib/format";
 import { LoginNeeded, Modal, PageHead } from "../../components/ui";
@@ -108,14 +108,18 @@ export default function Wolf() {
 }
 
 // ── 대기실 ─────────────────────────────────────────────
-// 위: 맵 그림을 깐 큰 무대(제목·참가 버튼·내 캐릭터와 꾸미기) / 아래: 참가자 줄, 규칙, 관리자 버튼
+// 위: 맵 그림을 깐 큰 무대(제목·참가 버튼·내 전적 한 줄·내 캐릭터와 꾸미기, 오른쪽 위 하는 법·설정)
+// 아래: (관리자만) 진행 버튼 한 줄, 참가자 칸(늑대 맨 앞), 구경하는 사람은 이름표로
 function Lobby({ assets }: { assets: Assets | null }) {
   const st = useWolf();
   const me = st.players.find((p) => p.id === st.myId);
-  const joined = st.players.filter((p) => p.j);
   const running = st.phase === "release" || st.phase === "play";
-  // 참가한 사람 먼저, 그다음 구경하는 사람
-  const ordered = [...st.players].sort((a, b) => Number(b.j) - Number(a.j) || Number(st.wolf === b.id) - Number(st.wolf === a.id));
+  const [guide, setGuide] = useState(false);
+  const inGame = st.players.filter((p) => p.j || st.wolf === p.id);
+  const watchers = st.players.filter((p) => !p.j && st.wolf !== p.id);
+  const joinedCount = st.players.filter((p) => p.j).length;
+  // 늑대 먼저, 그다음 들어온 순서
+  const lineup = [...inGame].sort((a, b) => Number(st.wolf === b.id) - Number(st.wolf === a.id));
 
   return (
     <div className={styles.lobby}>
@@ -129,7 +133,7 @@ function Lobby({ assets }: { assets: Assets | null }) {
             <span className={`${styles.liveDot} ${running ? styles.liveRed : ""}`} />
             {running ? "판 진행 중" : st.phase === "end" ? "판이 끝났어요" : "참가자 모집 중"}
             <span className={styles.heroCount}>
-              참가 <b className="num">{joined.length}</b> · 접속 <b className="num">{st.players.length}</b>
+              참가 <b className="num">{joinedCount}</b> · 접속 <b className="num">{st.players.length}</b>
             </span>
           </div>
           {running ? (
@@ -151,60 +155,72 @@ function Lobby({ assets }: { assets: Assets | null }) {
               </span>
             </div>
           )}
+          <StatsStrip onGuide={() => setGuide(true)} />
         </div>
         {assets && <MyLook assets={assets} isWolf={st.wolf === st.myId} />}
-        <SettingsButton className={styles.heroGear} />
+        <div className={styles.heroBtns}>
+          <button type="button" className={styles.heroPill} onClick={() => setGuide(true)}>
+            <BookOpen size={16} aria-hidden="true" />
+            <span>하는 법</span>
+          </button>
+          <SettingsButton className={styles.heroPill} />
+        </div>
       </section>
 
       {st.phase === "end" && st.result && <ResultBox />}
+      {st.admin && <AdminBar />}
 
-      <div className={styles.lobbyGrid}>
-        <div className={styles.mainCol}>
-          <section className={`card ${styles.rosterCard}`}>
-            <div className={styles.cardHead}>
-              <h3>참가자</h3>
-              <span className="num">
-                {joined.length}
-                <small> / {st.players.length}명 접속</small>
-              </span>
-            </div>
-            {st.players.length === 0 ? (
-              <p className={styles.empty}>아직 아무도 없어요.</p>
-            ) : (
-              <ul className={styles.lineup}>
-                {ordered.map((p) => {
-                  const wolf = st.wolf === p.id;
-                  return (
-                    <li key={p.id} className={`${styles.tile} ${p.j ? "" : styles.tileIdle} ${wolf ? styles.tileWolf : ""}`}>
-                      <Sprite look={p.look} scale={2} />
-                      <span className={styles.tileName}>{p.n}</span>
-                      <span className={`${styles.tileRole} ${wolf ? styles.roleWolf : p.j ? styles.roleSheep : ""}`}>
-                        {wolf ? "늑대" : p.j ? "플레이어" : "구경"}
-                      </span>
-                      {st.admin && !running && !wolf && (
-                        <button type="button" className={styles.tileAction} onClick={() => send({ t: "admin", cmd: "wolf", id: p.id })}>
-                          늑대로
-                        </button>
-                      )}
-                    </li>
-                  );
-                })}
-              </ul>
+      <section className={`card ${styles.rosterCard}`}>
+        <div className={styles.cardHead}>
+          <h3>참가자</h3>
+          <span className="num">
+            {joinedCount}
+            <small> / {st.players.length}명 접속</small>
+          </span>
+        </div>
+        {lineup.length === 0 ? (
+          <p className={styles.empty}>아직 참가한 사람이 없어요. 먼저 참가해 보세요!</p>
+        ) : (
+          <ul className={styles.lineup}>
+            {lineup.map((p) => {
+              const wolf = st.wolf === p.id;
+              return (
+                <li key={p.id} className={`${styles.tile} ${wolf ? styles.tileWolf : ""} ${p.id === st.myId ? styles.tileMe : ""}`}>
+                  {wolf && <span className={styles.wolfTag}>늑대</span>}
+                  <Sprite look={p.look} scale={1.5} />
+                  <span className={styles.tileName}>{p.n}</span>
+                  {st.admin && !running && !wolf && (
+                    <button type="button" className={styles.tileAction} onClick={() => send({ t: "admin", cmd: "wolf", id: p.id })}>
+                      늑대로
+                    </button>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+        {watchers.length > 0 && (
+          <p className={styles.watchers}>
+            <span>구경 중 {watchers.length}명</span>
+            {watchers.map((p) =>
+              st.admin && !running ? (
+                <button key={p.id} type="button" title="늑대로 정하기" onClick={() => send({ t: "admin", cmd: "wolf", id: p.id })}>
+                  {p.n}
+                </button>
+              ) : (
+                <i key={p.id}>{p.n}</i>
+              ),
             )}
-          </section>
-          <MyStats />
-        </div>
+          </p>
+        )}
+      </section>
 
-        <div className={styles.sideCol}>
-          <HowTo />
-          {st.admin && <AdminBar />}
-        </div>
-      </div>
+      <Guide open={guide} onClose={() => setGuide(false)} />
     </div>
   );
 }
 
-// 불러오는 동안 대기실 모양 그대로 자리표시(무대 + 참가자 칸 + 옆 카드)
+// 불러오는 동안 대기실 모양 그대로 자리표시(무대 + 참가자 칸)
 function LobbySkeleton() {
   const ref = useSkelAlign<HTMLDivElement>();
   return (
@@ -216,60 +232,52 @@ function LobbySkeleton() {
           <span className="skeleton" style={{ width: "min(420px, 90%)", height: 18 }} />
           <span className="skeleton" style={{ width: 240, height: 32, borderRadius: 99 }} />
           <span className="skeleton" style={{ width: 168, height: 48, borderRadius: 14, marginTop: 8 }} />
+          <span className="skeleton" style={{ width: "min(460px, 100%)", height: 46, borderRadius: 14, marginTop: 10 }} />
         </div>
         <span className={`skeleton ${styles.heroSkelChar}`} />
         <p className={styles.heroSkelText}>게임 서버에 연결하는 중…</p>
       </div>
-      <div className={styles.lobbyGrid}>
-        <div className={`card ${styles.rosterCard}`}>
-          <span className="skeleton" style={{ width: 80, height: 20, marginBottom: 12 }} />
-          <div className={styles.lineup}>
-            {Array.from({ length: 5 }, (_, i) => (
-              <span key={i} className="skeleton" style={{ height: 160, borderRadius: 12 }} />
-            ))}
-          </div>
-        </div>
-        <div className={styles.sideCol}>
-          <span className="skeleton" style={{ height: 260, borderRadius: 16 }} />
-          <span className="skeleton" style={{ height: 150, borderRadius: 16 }} />
+      <div className={`card ${styles.rosterCard}`}>
+        <span className="skeleton" style={{ width: 80, height: 20, marginBottom: 12 }} />
+        <div className={styles.lineup}>
+          {Array.from({ length: 8 }, (_, i) => (
+            <span key={i} className="skeleton" style={{ height: 104, borderRadius: 10 }} />
+          ))}
         </div>
       </div>
     </div>
   );
 }
 
+// 관리자 진행 버튼 — 무대 아래 가로 한 줄
 function AdminBar() {
   const st = useWolf();
   const running = st.phase === "release" || st.phase === "play";
   const [copied, setCopied] = useState(false);
   const watchUrl = st.watchKey ? `${location.origin}${location.pathname}?watch=1&key=${st.watchKey}` : "";
   return (
-    <section className={`card ${styles.admin}`}>
-      <div className={styles.cardHead}>
-        <h3>진행</h3>
-        <small>관리자만 보여요</small>
-      </div>
+    <section className={styles.admin} aria-label="진행 (관리자만 보여요)">
+      <span className={styles.adminLabel}>
+        진행 <small>관리자만 보여요</small>
+      </span>
       <div className={styles.adminBtns}>
-        <button type="button" className="btn btn-primary" disabled={running} onClick={() => send({ t: "admin", cmd: "start" })}>
+        <button type="button" className="btn btn-primary btn-sm" disabled={running} onClick={() => send({ t: "admin", cmd: "start" })}>
           판 시작
         </button>
-        <button type="button" className="btn btn-danger" disabled={!running} onClick={() => send({ t: "admin", cmd: "abort" })}>
+        <button type="button" className="btn btn-danger btn-sm" disabled={!running} onClick={() => send({ t: "admin", cmd: "abort" })}>
           판 중단
         </button>
-      </div>
-      <div className={styles.adminBtns}>
         <button type="button" className="btn btn-ghost btn-sm" disabled={running} onClick={() => send({ t: "admin", cmd: "practice" })}>
-          플레이어 연습 (늑대 없이)
+          플레이어 연습
         </button>
         <button type="button" className="btn btn-ghost btn-sm" disabled={running} onClick={() => send({ t: "admin", cmd: "wolfpractice" })}>
-          늑대 연습 (연습용 양)
+          늑대 연습
         </button>
-      </div>
-      <div className={styles.watchBox}>
         <button
           type="button"
-          className="btn btn-sm btn-block"
+          className="btn btn-sm"
           disabled={!watchUrl}
+          title="OBS 브라우저 소스(1920×1080)에 넣으면 로그인 없이 내 시점으로 보여줘요. 주소는 다른 사람에게 보이지 않게 해 주세요."
           onClick={() => {
             navigator.clipboard?.writeText(watchUrl).then(
               () => {
@@ -280,16 +288,16 @@ function AdminBar() {
             );
           }}
         >
-          {copied ? "복사했어요 — OBS 브라우저 소스에 붙여넣으세요" : "방송용 관전 화면 주소 복사"}
+          {copied ? "복사했어요" : "관전 주소 복사"}
         </button>
-        <small>OBS 브라우저 소스(1920×1080)에 넣으면 로그인 없이 내 시점으로 보여줘요. 주소는 다른 사람에게 보이지 않게 해 주세요.</small>
       </div>
     </section>
   );
 }
 
-// 내 전적 — 판이 끝나면 서버가 기록하는 데 몇 초 걸려서, 끝난 뒤와 대기실로 돌아온 뒤 다시 불러옴
-function MyStats() {
+// 무대 안 내 전적 한 줄 — 판 수·승리·생존·보상 + 최근 10판(맵 첫 글자, 초록 승·빨강 패).
+// 판이 끝나면 서버가 기록하는 데 몇 초 걸려서, 끝난 뒤와 대기실로 돌아온 뒤 다시 불러옴. 기록이 없으면 하는 법으로 안내.
+function StatsStrip({ onGuide }: { onGuide: () => void }) {
   const phase = useWolf().phase;
   const q = useWolfStats(true);
   const { refetch } = q;
@@ -299,133 +307,200 @@ function MyStats() {
     return () => window.clearTimeout(t);
   }, [phase, refetch]);
   const d = q.data;
-  const rate = d && d.games ? Math.round((d.wins / d.games) * 100) : null;
-  return (
-    <section className={`card ${styles.stats}`}>
-      <div className={styles.cardHead}>
-        <h3>내 전적</h3>
-        <small>연습 판은 빠져요</small>
+  if (q.isError) return null;
+  if (!d) return <span className={`skeleton ${styles.statsSkel}`} aria-hidden="true" />;
+  if (d.games + d.wolfGames === 0)
+    return (
+      <div className={`${styles.statsStrip} ${styles.statsNew}`}>
+        <span>처음이세요? 한 판은 5분이면 끝나요.</span>
+        <button type="button" onClick={onGuide}>
+          하는 법 보기
+        </button>
       </div>
-      {q.isError ? (
-        <p className={styles.empty}>전적을 불러오지 못했어요. 잠시 후 다시 열어 주세요.</p>
-      ) : !d ? (
-        <div className={styles.statGrid} aria-hidden="true">
-          {[0, 1, 2, 3].map((i) => (
-            <div key={i} className={`${styles.stat} ${styles.statSkel}`} />
-          ))}
-        </div>
-      ) : d.games + d.wolfGames === 0 ? (
-        <p className={styles.empty}>아직 기록이 없어요. 판에 참가하면 여기에 쌓여요.</p>
-      ) : (
-        <>
-          <div className={styles.statGrid}>
-            <div className={styles.stat}>
-              <span>한 판</span>
-              <b className="num">{fmt(d.games)}</b>
-            </div>
-            <div className={styles.stat}>
-              <span>승리</span>
-              <b className="num">
-                {fmt(d.wins)}
-                {rate !== null && <small> {rate}%</small>}
-              </b>
-            </div>
-            <div className={styles.stat}>
-              <span>끝까지 생존</span>
-              <b className="num">{fmt(d.survived)}</b>
-            </div>
-            <div className={styles.stat}>
-              <span>잡힘</span>
-              <b className="num">{fmt(d.caught)}</b>
-            </div>
-          </div>
-          <p className={styles.statLine}>
-            끝낸 임무 <b className="num">{fmt(d.tasks)}</b>개 · 받은 보상 <b className={`num ${styles.statGold}`}>{fmt(d.points)}P</b>
-            {d.wolfGames > 0 && (
-              <>
-                {" "}· 늑대로 <b className="num">{fmt(d.wolfGames)}</b>판 <b className="num">{fmt(d.wolfWins)}</b>승
-              </>
-            )}
-          </p>
-          {d.recent.length > 0 && (
-            <>
-              <h4 className={styles.recentTitle}>최근 판</h4>
-              <ol className={styles.recent}>
-                {d.recent.map((r, i) => (
-                  <li key={`${r.at}-${i}`} className={r.won ? styles.recentWin : styles.recentLose} title={new Date(r.at).toLocaleString("ko-KR")}>
-                    <span className={styles.recentMap}>
-                      <b className={styles.recentRes}>{r.won ? "승" : "패"}</b>
-                      {MAP_SHORT[r.map] ?? "?"}
-                    </span>
-                    <span className={styles.recentNote}>
-                      {r.role === "wolf" ? "늑대" : r.survived ? "생존" : "유령"}
-                      {r.reward > 0 && <em className={styles.recentGain}>+{r.reward}P</em>}
-                    </span>
-                  </li>
-                ))}
-              </ol>
-            </>
-          )}
-        </>
+    );
+  const rate = d.games ? Math.round((d.wins / d.games) * 100) : 0;
+  return (
+    <div className={styles.statsStrip}>
+      <div className={styles.statsNums}>
+        <span className={styles.statsLabel}>내 전적</span>
+        {d.games > 0 && (
+          <>
+            <span>
+              <b className="num">{fmt(d.games)}</b>판
+            </span>
+            <span>
+              <b className="num">{fmt(d.wins)}</b>승 <em>{rate}%</em>
+            </span>
+            <span>
+              생존 <b className="num">{fmt(d.survived)}</b>
+            </span>
+            <span>
+              보상 <b className={`num ${styles.statsGold}`}>{fmt(d.points)}P</b>
+            </span>
+          </>
+        )}
+        {d.wolfGames > 0 && (
+          <span>
+            늑대 <b className="num">{fmt(d.wolfGames)}</b>판 <b className="num">{fmt(d.wolfWins)}</b>승
+          </span>
+        )}
+      </div>
+      {d.recent.length > 0 && (
+        <ol className={styles.statsDots} aria-label="최근 판 (왼쪽이 가장 최근)">
+          {d.recent.map((r, i) => {
+            const res = r.role === "wolf" ? "늑대" : r.survived ? "생존" : "유령";
+            const label = `${MAP_SHORT[r.map] ?? "?"} · ${r.won ? "승" : "패"} · ${res}${r.reward > 0 ? ` +${r.reward}P` : ""}`;
+            return (
+              <li key={`${r.at}-${i}`} className={r.won ? styles.dotWin : styles.dotLose} title={label} aria-label={label}>
+                {(MAP_SHORT[r.map] ?? "?")[0]}
+              </li>
+            );
+          })}
+        </ol>
       )}
-    </section>
+    </div>
   );
 }
 
-function HowTo() {
+// 하는 법 창 — 목표(역할 둘) → 한 판 흐름 → 조작 → 아이템 → 알아두면 좋은 것
+function Guide({ open, onClose }: { open: boolean; onClose: () => void }) {
   const k = useSettings().keys;
   const rules = useWolf().rules;
+  const touch = useMemo(() => typeof matchMedia !== "undefined" && matchMedia("(pointer: coarse)").matches, []);
+  const min = Math.round((rules?.gameSec ?? 300) / 60);
+  const cut = rules?.taskCutSec ?? 4;
   const hideSec = rules?.lockerMaxSec ?? 12;
   const hideUses = rules?.lockerUses ?? 3;
-  const cut = rules?.taskCutSec ?? 4;
+  const release = rules?.releaseSec ?? 10;
+  const key = (a: Action, t: string) => <kbd>{touch ? t : keyLabel(k[a])}</kbd>;
   return (
-    <section className={`card ${styles.howto}`}>
-      <div className={styles.cardHead}>
-        <h3>하는 법</h3>
+    <Modal
+      open={open}
+      onClose={onClose}
+      wide
+      title="하는 법"
+      subtitle={`늑대 1명 vs 플레이어 모두 · 한 판 ${min}분`}
+      actions={
+        <button type="button" className="btn btn-primary" onClick={onClose}>
+          알겠어요
+        </button>
+      }
+    >
+      <div className={styles.guide}>
+        <div className={styles.gGoals}>
+          <article className={`${styles.gGoal} ${styles.gSheep}`}>
+            <span className={styles.gRole}>플레이어</span>
+            <h4>끝까지 살아남기</h4>
+            <p>
+              임무를 끝낼 때마다 남은 시간이 <b>{cut}초</b>씩 줄어요. 시간이 다 가면 플레이어 승리!
+            </p>
+            <div className={styles.gReward}>
+              <span>
+                끝까지 생존 <b>+{fmt(500)}P</b>
+              </span>
+              <span>
+                잡혀도 이기면 <b>+{fmt(250)}P</b>
+              </span>
+            </div>
+          </article>
+          <article className={`${styles.gGoal} ${styles.gWolf}`}>
+            <span className={styles.gRole}>늑대 · 유진</span>
+            <h4>모두 잡기</h4>
+            <p>가까이 가서 잡고, 숨는 곳도 열어볼 수 있어요. 시간 안에 모두 잡으면 늑대 승리.</p>
+            <div className={styles.gReward}>
+              <span>
+                마지막 1분엔 <b>더 빨라져요</b>
+              </span>
+            </div>
+          </article>
+        </div>
+
+        <section className={styles.gSec}>
+          <h5>한 판 흐름</h5>
+          <ol className={styles.gFlow}>
+            <li>
+              <b>참가하기</b>
+              <span>눌러 두면 판이 시작될 때 자동으로 들어가요</span>
+            </li>
+            <li>
+              <b>흩어지기</b>
+              <span>늑대는 {release}초 뒤에 풀려나요</span>
+            </li>
+            <li>
+              <b>임무하며 버티기</b>
+              <span>임무 하나에 −{cut}초, 숨기·문으로 피하기</span>
+            </li>
+            <li>
+              <b>결과·보상</b>
+              <span>이기면 포인트가 바로 들어와요</span>
+            </li>
+          </ol>
+        </section>
+
+        <section className={styles.gSec}>
+          <h5>조작{touch && <small> 화면 아래 버튼으로 해요</small>}</h5>
+          <div className={styles.gKeys}>
+            <ul>
+              <li>
+                {key("act", "임무")} 빛나는 물건 앞에서 임무 시작
+              </li>
+              <li>
+                {key("skill", "화면 탭")} 원이 뜨면 바늘이 금색 칸에 올 때
+              </li>
+              <li>
+                {key("act", "임무")} 출입구 문 닫기·열기 (늑대는 부숴야 지나가요)
+              </li>
+            </ul>
+            <ul>
+              <li>
+                {key("locker", "숨기")} 숨는 곳(사물함·옷장·관)에 숨기·나오기
+              </li>
+              <li>
+                {key("sprint", "질주")} 잠깐 빨라져요
+              </li>
+              <li>
+                {key("item", "아이템")} 가진 아이템 쓰기
+              </li>
+            </ul>
+          </div>
+        </section>
+
+        <section className={styles.gSec}>
+          <h5>
+            아이템 <small>임무를 끝내면 가끔 받아요 · 한 번에 하나</small>
+          </h5>
+          <ul className={styles.gItems}>
+            {ITEMS.map((it) => (
+              <li key={it}>
+                <span className={styles.gItemIcon} aria-hidden="true">
+                  {ITEM_INFO[it].icon}
+                </span>
+                <div>
+                  <b>{ITEM_INFO[it].name}</b>
+                  <span>{ITEM_INFO[it].desc}</span>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        <section className={styles.gSec}>
+          <h5>알아두면 좋아요</h5>
+          <ul className={styles.gTips}>
+            <li>
+              숨는 곳은 한 판에 <b>{hideUses}번</b>, 한 번에 <b>{hideSec}초</b>까지. 넘으면 저절로 나와요.
+            </li>
+            <li>
+              마지막 1분엔 <b>{rules?.rageRevealEvery ?? 10}초마다</b> 플레이어 위치가 늑대에게 잠깐 보여요.
+            </li>
+            <li>
+              잡히면 유령이 돼요. 느리지만 임무를 도울 수 있고, 한 번에 {rules?.ghostTaskCutSec ?? 1}초씩(한 판 최대 {rules?.ghostCutMaxSec ?? 40}초) 줄어요.
+            </li>
+            <li>맵은 판마다 학교·병원·감옥·저택 중 하나가 무작위로 나와요.</li>
+          </ul>
+        </section>
       </div>
-      <div className={styles.role}>
-        <h4 className={styles.roleSheepTitle}>플레이어</h4>
-        <ul className={styles.keys2}>
-          <li>
-            <kbd>{keyLabel(k.act)}</kbd> 빛나는 물건 앞에서 임무 시작
-          </li>
-          <li>
-            <kbd>{keyLabel(k.act)}</kbd> 출입구 문 닫기·열기 — 닫힌 문은 아무도 못 지나가고, 늑대는 부숴야 해요
-          </li>
-          <li>
-            <kbd>{keyLabel(k.skill)}</kbd> 원이 뜨면 바늘이 금색 칸에 올 때
-          </li>
-          <li>
-            <kbd>{keyLabel(k.locker)}</kbd> 숨는 곳(사물함·옷장·관 등)에 숨기 · 나오기
-          </li>
-          <li>
-            <kbd>{keyLabel(k.sprint)}</kbd> 질주 — 잠깐 빨라져요 (플레이어만)
-          </li>
-          <li>
-            <kbd>{keyLabel(k.item)}</kbd> 아이템 쓰기 — 임무를 끝내면 가끔 받아요 (🧯🥤🍌⏰🔑🥽🧿)
-          </li>
-        </ul>
-        <p className={styles.roleNote}>
-          숨는 곳은 한 판에 {hideUses}번까지, 한 번에 {hideSec}초까지 숨을 수 있어요. 넘으면 저절로 밖으로 나와요. 맵은 판마다 학교·병원·감옥·저택 중 하나가 무작위로 나와요.
-        </p>
-      </div>
-      <div className={styles.role}>
-        <h4 className={styles.roleWolfTitle}>늑대</h4>
-        <ul className={styles.keys2}>
-          <li>
-            <kbd>{keyLabel(k.act)}</kbd> 가까운 플레이어 잡기
-          </li>
-          <li>
-            <kbd>{keyLabel(k.locker)}</kbd> 숨는 곳 열어보기
-          </li>
-        </ul>
-      </div>
-      <p className={styles.howtoFoot}>
-        모두 잡으면 늑대 승리, 시간이 다 가면 플레이어 승리. 임무 하나를 끝낼 때마다 남은 시간이 {cut}초씩 줄어요. 마지막 1분엔
-        늑대가 빨라지고, {rules?.rageRevealEvery ?? 10}초마다 플레이어 위치가 늑대에게 잠깐 보여요. 잡힌 플레이어는 유령이 되어 임무를 도울
-        수 있지만 느리고, 한 번에 {rules?.ghostTaskCutSec ?? 1}초씩(한 판 최대 {rules?.ghostCutMaxSec ?? 40}초)만 줄어요.
-      </p>
-    </section>
+    </Modal>
   );
 }
 
