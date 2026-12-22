@@ -25,7 +25,7 @@ const doTask = (g: Game, a: ReturnType<typeof mk>["a"], i: number) => {
   ok((g.privateState("a0") as any).quest.n === 0, "내 상태에 퀘스트");
 }
 { const { g, a, end } = mk("task2"); doTask(g, a, 0); ok(a.quest!.n === 1, "임무 1"); doTask(g, a, 1); ok(a.quest!.st === "done", "임무 2개 완료");
-  const r = end(); ok(r.bonus === 100 && r.reward === 500 && r.quest === "task2", "보너스 100 + 승리 500"); }
+  const r = end(); ok(r.bonus === 100 && r.reward === 360 && r.quest === "task2", "보너스 100 + 승리 300 + 임무 2개 60"); }
 { const { g, a, w } = mk("task2"); doTask(g, a, 0); doTask(g, a, 1);
   for (const id of ["a0", "a1", "a2"]) (g as any).catchSheep(w, g.players.get(id)); a.item = null; run(g, 0.2);
   for (const id of ["a0"]) if (!g.players.get(id)!.ghost) (g as any).catchSheep(w, g.players.get(id)); run(g, 0.2);

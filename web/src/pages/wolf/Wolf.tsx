@@ -439,10 +439,13 @@ function Guide({ open, onClose }: { open: boolean; onClose: () => void }) {
             </p>
             <div className={styles.gReward}>
               <span>
-                끝까지 생존 <b>+{fmt(500)}P</b>
+                이기고 생존 <b>+{fmt(rules?.winReward ?? 300)}P</b>
               </span>
               <span>
-                잡혀도 이기면 <b>+{fmt(250)}P</b>
+                잡혀도 이기면 <b>+{fmt(rules?.ghostReward ?? 150)}P</b>
+              </span>
+              <span>
+                이기면 임무마다 <b>+{fmt(rules?.taskReward ?? 30)}P</b> (최대 {rules?.taskRewardMax ?? 8}개)
               </span>
             </div>
           </article>
@@ -896,6 +899,7 @@ function ResultBox() {
   const mine = r.players.find((p) => p.id === st.myId);
   const win = mine?.reward ?? 0;
   const quest = mine?.bonus ?? 0;
+  const tasks = win ? (st.rules?.taskReward ?? 0) * Math.min(st.rules?.taskRewardMax ?? 0, mine?.tasks ?? 0) : 0;
   const myReward = win + quest;
   const looks = new Map(st.players.map((p) => [p.id, p.look]));
   const wolfWin = r.winner === "wolf";
@@ -915,9 +919,9 @@ function ResultBox() {
           <div className={styles.resultMine}>
             <small>내 보상</small>
             <b className="num">+{fmt(myReward)}P</b>
-            {quest > 0 && (
+            {quest + tasks > 0 && (
               <span className={styles.resultSplit}>
-                {win > 0 && <>승리 {fmt(win)} · </>}퀘스트 {fmt(quest)}
+                {[win > 0 && `승리 ${fmt(win - tasks)}`, tasks > 0 && `임무 ${fmt(tasks)}`, quest > 0 && `퀘스트 ${fmt(quest)}`].filter(Boolean).join(" · ")}
               </span>
             )}
           </div>
@@ -1385,8 +1389,7 @@ function Hud({ role, total, cutFlash, mapName }: { role: "sheep" | "wolf" | null
 }
 
 // 방송용 대기·결과 화면(OBS, 1920×1080) — 맵을 흐리게 깐 무대에 참가자들이 줄지어 서 있음
-// 방송 대기 화면 문구 — 플레이어 승리 보상, 참가 경로
-const WIN_REWARD = 500; // 게임 서버 RULES.winReward와 같게 (잡혀서 유령이 된 사람은 절반)
+// 방송 대기 화면 문구 — 참가 경로
 const JOIN_PATH = "eugene4lpha.com → 미니게임 → 늑대와 양떼 → 참가하기";
 
 // 관전 대기 화면 배경 — 어두운 바닥을 손전등 불빛 세 줄기가 훑음. 불빛 안에서만 바닥 무늬·먼지가 보이고,
@@ -1516,9 +1519,11 @@ function WatchLobby() {
             <div className={styles.wlReward}>
               <span>
                 플레이어 승리 보상
-                <small>잡혀서 유령이 되면 절반 (+{fmt(WIN_REWARD / 2)}P)</small>
+                <small>
+                  잡혔으면 +{fmt(rules?.ghostReward ?? 150)}P · 임무마다 +{fmt(rules?.taskReward ?? 30)}P
+                </small>
               </span>
-              <b className="num">+{fmt(WIN_REWARD)}P</b>
+              <b className="num">+{fmt(rules?.winReward ?? 300)}P</b>
             </div>
           </aside>
           {/* 참가자는 인원에 맞춰 크기를 줄여 위쪽부터 채움 — 오른쪽 아래(버츄얼 자리)로 내려오지 않게 */}

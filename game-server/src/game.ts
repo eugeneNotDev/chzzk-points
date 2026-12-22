@@ -133,7 +133,7 @@ export type Result = {
   winner: "sheep" | "wolf";
   map: string; // 이번 판 맵 id(전적용)
   practice: boolean;
-  // reward: 네루가 이겼을 때 받는 포인트(살아남음 500 · 유령 250). 연습 판·늑대 승리면 0.
+  // reward: 네루가 이겼을 때 받는 포인트(살아남음 300 · 유령 150 + 임무 하나당 30). 연습 판·늑대 승리면 0.
   players: { id: string; name: string; role: "sheep" | "wolf"; survived: boolean; tasks: number; reward: number; quest: QuestId | null; bonus: number; stats: Stats }[];
 };
 
@@ -1028,7 +1028,7 @@ export class Game {
           role: p.role!,
           survived: p.role === "wolf" || !p.ghost,
           tasks: p.taskCount,
-          reward: paid && p.role === "sheep" ? (p.ghost ? RULES.ghostReward : RULES.winReward) : 0,
+          reward: paid && p.role === "sheep" ? (p.ghost ? RULES.ghostReward : RULES.winReward) + RULES.taskReward * Math.min(RULES.taskRewardMax, p.taskCount) : 0,
           quest: p.quest?.st === "done" ? p.quest.id : null,
           bonus: !this.practice && p.quest?.st === "done" ? RULES.questReward : 0,
           stats: p.stats,

@@ -1,5 +1,5 @@
 // 늑대와 양떼 네루 승리 보상 — 게임 서버(Cloudflare Worker)만 부름(0133_wolf_rewards.sql).
-// POST { gameId, rewards: [{ id: channelId, amount: 500|250 }],
+// POST { gameId, rewards: [{ id: channelId, amount: 승리 보상(1~600) }],
 //        result?: { map, winner: "sheep"|"wolf", players: [{ id, role, survived, tasks, reward, quest?, bonus?, stats? }] } }
 //   헤더 x-wolf-secret: WOLF_REWARD_SECRET
 // → { paid: 지급한 인원 수, recorded: 전적 남긴 인원 수, achieved: { 아이디: [이번에 새로 달성한 업적] } }.
@@ -30,7 +30,7 @@ Deno.serve(async (req: Request) => {
   if (typeof gameId !== "string" || !/^[0-9a-f-]{36}$/.test(gameId)) return json({ error: "invalid_game" }, 400);
   const result = body?.result;
   if (!Array.isArray(rewards) || rewards.length > 30) return json({ error: "invalid_rewards" }, 400);
-  if (!rewards.every((r) => typeof r?.id === "string" && r.id.length <= 64 && (r.amount === 500 || r.amount === 250))) {
+  if (!rewards.every((r) => typeof r?.id === "string" && r.id.length <= 64 && Number.isInteger(r.amount) && r.amount >= 1 && r.amount <= 600)) {
     return json({ error: "invalid_rewards" }, 400);
   }
   const validResult =

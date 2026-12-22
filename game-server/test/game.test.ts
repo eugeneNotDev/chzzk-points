@@ -57,7 +57,7 @@ run(g, RULES.releaseSec + 0.1); b.ghost = true; g.timeLeft = 0.05; run(g, 0.2);
 assert(g.result?.winner === "sheep", "시간 끝나면 네루 승리");
 {
   const rw = new Map(g.result!.players.map((p) => [p.id, p.reward]));
-  assert(rw.get("a") === RULES.winReward && rw.get("b") === RULES.ghostReward && rw.get("OWNER") === 0, "네루 승리 보상: 생존 500 · 유령 250 · 늑대 0");
+  assert(rw.get("a") === RULES.winReward && rw.get("b") === RULES.ghostReward && rw.get("OWNER") === 0, "네루 승리 보상: 생존 300 · 유령 150 · 늑대 0");
 }
 const s = g.snapshot(); assert(Array.isArray(s.p) && s.p.length === 3, "상태 전송 형식");
 // 혼자 연습: 늑대 없이 주인도 네루로, 혼자서도 시작됨

@@ -29,7 +29,7 @@ export type Result = {
   at?: number; // 끝난 시각(ms)
   winner: "sheep" | "wolf";
   practice?: boolean;
-  // reward: 네루 승리 보상(살아남음 500P · 유령 250P, 연습 판·늑대 승리면 0) — 서버가 팬보드에 바로 지급
+  // reward: 네루 승리 보상(살아남음 300P · 유령 150P + 임무 하나당 30P, 연습 판·늑대 승리면 0) — 서버가 팬보드에 바로 지급
   players: { id: string; name: string; role: "sheep" | "wolf"; survived: boolean; tasks: number; reward?: number; bonus?: number }[]; // bonus: 퀘스트 보너스
 };
 export type QuestState = { id: string; n: number; st: "on" | "done" | "fail" };
@@ -38,6 +38,7 @@ export type Rules = {
   sprintMul?: number; sprintSec?: number; sprintCooldown?: number;
   boardDist?: number; boardBreakSec?: number; boardStunSec?: number; doorCooldown?: number;
   itemChance?: number; extRange?: number; extAngle?: number; extSec?: number; extSlowMul?: number; bananaSlipSec?: number;
+  winReward?: number; ghostReward?: number; taskReward?: number; taskRewardMax?: number;
   questReward?: number;
   alarmDelay?: number; alarmRingSec?: number; xraySec?: number; charmStunSec?: number;
   lockerMaxSec: number; taskCutSec: number; ghostTaskCutSec: number; ghostCutMaxSec: number; rageRevealEvery: number;

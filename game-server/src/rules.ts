@@ -2,8 +2,10 @@
 export const RULES = {
   tickHz: 15, // 서버 판정·화면 갱신 횟수(초당)
   maxPlayers: 24, // 한 판 최대 인원(늑대 포함)
-  winReward: 500, // 네루(플레이어) 승리 시 끝까지 살아남은 사람 보상(P)
-  ghostReward: 250, // 네루 승리 시 잡혀서 유령이 된 사람 보상(P) — 절반
+  winReward: 300, // 네루(플레이어) 승리 시 끝까지 살아남은 사람 기본 보상(P)
+  ghostReward: 150, // 네루 승리 시 잡혀서 유령이 된 사람 기본 보상(P) — 절반
+  taskReward: 30, // 네루 승리 시 끝낸 임무 하나당 더 받는 보상(P, 유령일 때 끝낸 것도). 지면 없음
+  taskRewardMax: 8, // 임무 보상은 한 판에 이 개수까지
   questReward: 100, // 판마다 받는 퀘스트를 깨면(이기든 지든) 받는 보너스(P)
   dangerRange: 11, // 늑대가 이 거리(칸) 안이면 심장 소리가 들림 — 화면 GameCanvas.tsx DANGER_RANGE와 같게
   dangerRangeRage: 15, // 마지막 1분
@@ -19,13 +21,13 @@ export const RULES = {
   sprintSec: 2, // 질주 시간
   sprintCooldown: 12, // 질주를 다시 쓰기까지(초, 쓴 순간부터) — 늑대와 기본 속도 차이가 커서 20→12로 줄임
   boardDist: 1.15, // 문 가운데에서 이 거리 안이면 닫기·열기·부수기 가능(칸) — 문 바로 앞에서만
-  boardBreakSec: 2.5, // 늑대가 닫힌 문을 부수는 시간(그동안 못 움직임). 부서진 문은 계속 열려 있음
+  boardBreakSec: 2, // 늑대가 닫힌 문을 부수는 시간(그동안 못 움직임). 부서진 문은 계속 열려 있음
   boardStunSec: 2, // 문을 닫을 때 늑대가 문 자리에 있으면 부딪혀서 못 움직이는 시간
   boardStunImmuneSec: 10, // 늑대가 문에 한 번 부딪힌 뒤 이 시간 동안은 다시 부딪혀도 안 멈춤(여닫기 반복으로 묶어 두기 방지)
   doorCooldown: 0.8, // 한 문을 다시 여닫기까지(초) — 연타 방지
   // 임무 보상 아이템 — 살아있는 네루가 임무를 끝내면 손이 비어 있을 때 이 확률로 하나 받음(한 번에 하나만 들 수 있음)
   itemChance: 0.5,
-  itemWeights: { ext: 20, drink: 18, banana: 18, alarm: 16, key: 14, xray: 12, charm: 3 }, // 뽑힐 비율. 부적은 한 판에 한 번만 나옴
+  itemWeights: { ext: 12, drink: 18, banana: 18, alarm: 16, key: 14, xray: 12, charm: 3 }, // 뽑힐 비율. 부적은 한 판에 한 번만 나옴
   extRange: 4, // 소화기가 닿는 거리(칸)
   extAngle: 50, // 소화기 퍼지는 각도(바라보는 방향 기준 양쪽 도)
   extSec: 4, // 소화기 맞은 늑대: 이 시간 동안 시야가 거의 가려지고 느려짐
