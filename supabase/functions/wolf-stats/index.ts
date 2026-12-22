@@ -1,5 +1,6 @@
 // 늑대와 양떼 내 전적. 늑대와 양떼 화면이 부름(Authorization: Bearer <세션토큰>).
 // GET → { games, wins, survived, caught, tasks, points, wolfGames, wolfWins,
+//         ach: { got: [달성한 업적], n: { 업적: 진행 수 } },
 //         recent: [{ at, map, role, won, survived, tasks, reward }] }   (최근 10판, 연습 판 제외)
 //   실패: 401 unauthorized
 import { getAdminClient } from "../_shared/db.ts";

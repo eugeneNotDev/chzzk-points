@@ -107,11 +107,12 @@ export class Room extends DurableObject<Env> {
   }
 
   // 판 결과 보내기 — 팬보드 wolf-reward 함수가 네루 승리 보상을 판 번호로 한 번만 지급하고 전적도 남김
+  // 퀘스트 보너스·업적도 같이 처리하고, 이번 판에 새로 달성한 업적을 돌려주면 그 사람 화면에 알려 줌
   // (두 번 보내도 중복 없음). 연습 판은 보상·전적 모두 없음.
   async payRewards(result: Result) {
     if (result.practice) return;
     const rewards = result.players.filter((p) => p.reward > 0).map((p) => ({ id: p.id, amount: p.reward }));
-    const players = result.players.map((p) => ({ id: p.id, role: p.role, survived: p.survived, tasks: p.tasks, reward: p.reward }));
+    const players = result.players.map((p) => ({ id: p.id, role: p.role, survived: p.survived, tasks: p.tasks, reward: p.reward, quest: p.quest, bonus: p.bonus, stats: p.stats }));
     if (!players.length) return;
     if (!this.env.REWARD_SECRET) {
       console.error("REWARD_SECRET이 없어 승리 보상을 보내지 않았어요");
@@ -125,7 +126,14 @@ export class Room extends DurableObject<Env> {
           headers: { "Content-Type": "application/json", "x-wolf-secret": this.env.REWARD_SECRET },
           body,
         });
-        if (res.ok) return;
+        if (res.ok) {
+          const out = (await res.json().catch(() => null)) as { achieved?: Record<string, string[]> } | null;
+          for (const c of this.conns) {
+            const ids = c.id && !c.watch ? out?.achieved?.[c.id] : undefined;
+            if (ids?.length) this.send(c.ws, JSON.stringify({ t: "ach", ids }));
+          }
+          return;
+        }
         console.error(`승리 보상 실패 ${res.status}: ${await res.text()}`);
         if (res.status < 500) return;
       } catch (e) {

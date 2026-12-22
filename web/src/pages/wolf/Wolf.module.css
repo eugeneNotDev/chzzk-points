@@ -755,6 +755,14 @@
   font-size: 24px;
   font-weight: 800;
 }
+.resultSplit {
+  color: var(--c-text-2);
+  font-size: 12px;
+}
+.resultSplit {
+  color: var(--c-text-2);
+  font-size: 12px;
+}
 .resultMineMuted {
   border-color: var(--c-border);
   background: var(--c-surface-2);

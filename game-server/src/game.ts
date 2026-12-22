@@ -1,6 +1,7 @@
 // 늑대와 양떼 — 판정 로직(네트워크와 분리돼 있어서 node에서 바로 테스트 가능).
 // 좌표 단위는 "칸"(타일 1개 = 1). 서버가 모든 위치·잡기·임무를 정하고, 화면은 받은 상태를 그리기만 함.
 import { RULES } from "./rules";
+import { emptyStats, QUEST_GOALS, type Quest, type QuestId, type Stats } from "./quests";
 
 export type MapData = {
   id: string;
@@ -115,6 +116,9 @@ export type Player = {
   breakUntil: number;
   item: ItemKind | null; // 들고 있는 아이템(네루)
   slowUntil: number; // 늑대: 소화기 맞아서 느리고 앞이 안 보이는 시각까지
+  quest: Quest | null; // 이번 판 퀘스트(플레이어만)
+  stats: Stats; // 업적용 이번 판 기록
+  lockerNear: boolean; // 숨어 있는 동안 늑대가 바로 앞까지 왔는지
   xrayUntil: number; // 네루: 투시 안경으로 늑대가 보이는 시각까지
   connected: boolean;
   awayAt: number; // 연결이 끊긴 시각(ms, Date.now). 연결돼 있으면 0
@@ -129,7 +133,7 @@ export type Result = {
   map: string; // 이번 판 맵 id(전적용)
   practice: boolean;
   // reward: 네루가 이겼을 때 받는 포인트(살아남음 500 · 유령 250). 연습 판·늑대 승리면 0.
-  players: { id: string; name: string; role: "sheep" | "wolf"; survived: boolean; tasks: number; reward: number }[];
+  players: { id: string; name: string; role: "sheep" | "wolf"; survived: boolean; tasks: number; reward: number; quest: QuestId | null; bonus: number; stats: Stats }[];
 };
 
 // 임무까지 거리 — 앞 칸 한 점(taskDist 안) 또는 물건이 막는 칸 네모(boxDist 안). 둘 다 멀면 Infinity.
@@ -168,7 +172,7 @@ export class Game {
   private boardAt = new Map<number, number>(); // 칸(y*w+x) → 문 번호
   events: unknown[] = []; // 이번 틱에 일어난 일(잡힘, 임무 완료 등) — 상태와 같이 보내고 비움
   private nextIdx = 1;
-  bananas: { x: number; y: number }[] = []; // 바닥에 놓인 바나나 껍질
+  bananas: { x: number; y: number; by: Player }[] = []; // 바닥에 놓인 바나나 껍질
   alarms: { x: number; y: number; ringAt: number }[] = []; // 놓인 알람시계(ringAt부터 울림)
   private charmGiven = false; // 이번 판에 부적이 나왔는지
 
@@ -267,6 +271,7 @@ export class Game {
         return true;
       }
       this.boards[k] = 1;
+      this.questAdd(p, "door3");
       const r = RULES.radius;
       const tiles = this.map.boards![k].tiles;
       const horiz = tiles[0][1] === tiles[1][1];
@@ -291,6 +296,8 @@ export class Game {
           w.stunUntil = this.t + RULES.boardStunSec;
           w.stunImmuneUntil = w.stunUntil + RULES.boardStunImmuneSec;
           this.events.push({ e: "stun", i: w.idx });
+          p.stats.stun++;
+          this.questAdd(p, "stun1");
         }
       }
       this.events.push({ e: "board", k, s: 1 });
@@ -321,7 +328,7 @@ export class Game {
       idx: this.nextIdx++, id, name, look: { body: 0, eyes: 0, outfit: 0, hair: 0, acc: -1, skin: -1, oc: 0, hc: 0, ac: 0 }, joined: false, role: null,
       x: 0, y: 0, dir: 3, dx: 0, dy: 0, trapUntil: 0, rescueIdx: -1, rescueProg: 0, ghost: false, locker: -1, lockerSince: 0, lockerUses: 0, lockerReadyAt: 0,
       acting: false, taskIdx: -1, taskProg: 0, partial: new Map(), doneTasks: new Set(), want: null, wantAt: -99, budget: 0, taskCount: 0, caughtAt: null, catchReadyAt: 0,
-      pingUntil: 0, sprintUntil: 0, sprintReadyAt: 0, stunUntil: 0, stunImmuneUntil: 0, breakBoard: -1, breakUntil: 0, item: null, slowUntil: 0, xrayUntil: 0, connected: true, awayAt: 0, trail: [],
+      pingUntil: 0, sprintUntil: 0, sprintReadyAt: 0, stunUntil: 0, stunImmuneUntil: 0, breakBoard: -1, breakUntil: 0, item: null, slowUntil: 0, xrayUntil: 0, quest: null, stats: emptyStats(), lockerNear: false, connected: true, awayAt: 0, trail: [],
     };
     this.players.set(id, p);
     return p;
@@ -464,6 +471,10 @@ export class Game {
       w.catchReadyAt = this.t + RULES.swingCooldownSec;
     }
     this.events.push({ e: "swing", i: w.idx, d: w.dir, hit });
+    // 가까이서 헛손질을 피한 플레이어
+    if (!hit)
+      for (const s of this.players.values())
+        if (s.role === "sheep" && !s.ghost && s.locker < 0 && Math.hypot(s.x - w.x, s.y - w.y) <= RULES.dodgeDist && this.lineClear(w.x, w.y, s.x, s.y)) s.stats.dodge++;
   }
 
   // 하던 임무를 멈춤 — 진행도는 기억해 둠
@@ -495,10 +506,13 @@ export class Game {
     const p = this.players.get(id);
     if (!p || p.role !== "sheep" || p.taskIdx < 0) return;
     if (ok) {
+      this.questAdd(p, "combo6");
       p.taskProg = Math.min(0.999, p.taskProg + RULES.skillOkBonus);
       return;
     }
     p.taskProg = Math.max(0, p.taskProg - RULES.skillFailLoss);
+    this.questReset(p, "combo6");
+    this.questReset(p, "clean3");
     if (!p.ghost) p.pingUntil = this.t + RULES.skillFailPingSec;
     this.events.push({ e: "fail", i: p.idx });
   }
@@ -559,6 +573,10 @@ export class Game {
       p.lockerSince = this.t;
       this.events.push({ e: "hide", i: p.idx, l: li });
       p.lockerUses++;
+      p.lockerNear = false;
+      p.stats.hide++;
+      this.questAdd(p, "hide2");
+      this.questFail(p, "nohide");
       this.stopTask(p);
       const l = this.map.lockers[li];
       p.x = l.x + 0.5;
@@ -646,6 +664,7 @@ export class Game {
       Object.assign(p, {
         role: null, ghost: false, locker: -1, lockerUses: 0, lockerReadyAt: 0, acting: false, taskIdx: -1, taskProg: 0,
         taskCount: 0, caughtAt: null, catchReadyAt: 0, pingUntil: 0, sprintUntil: 0, sprintReadyAt: 0, stunUntil: 0, stunImmuneUntil: 0, breakBoard: -1, breakUntil: 0, item: null, slowUntil: 0, xrayUntil: 0, dx: 0, dy: 0, dir: 3, trapUntil: 0, rescueIdx: -1, rescueProg: 0,
+        quest: null, stats: emptyStats(), lockerNear: false,
       });
       p.doneTasks = new Set();
       p.partial = new Map();
@@ -662,6 +681,10 @@ export class Game {
       }
     }
     this.practice = practice;
+    // 퀘스트 — 서로 다르게 하나씩(사람이 퀘스트 수보다 많으면 다시 돌아가며)
+    const ids = (Object.keys(QUEST_GOALS) as QuestId[]).map((id) => ({ id, r: Math.random() })).sort((a, b) => a.r - b.r);
+    let qi = 0;
+    for (const p of this.players.values()) if (p.role === "sheep") p.quest = { id: ids[qi++ % ids.length].id, n: 0, st: "on" };
     this.boards = (this.map.boards ?? []).map(() => 0);
     this.doorReadyAt = this.boards.map(() => 0);
     this.bananas = [];
@@ -749,6 +772,7 @@ export class Game {
           p.rescueProg += dt;
           if (p.rescueProg >= RULES.trapRescueSec) {
             this.freeTrapped(tg, p.idx);
+            p.stats.free++;
             p.rescueIdx = -1;
             p.rescueProg = 0;
           }
@@ -822,6 +846,7 @@ export class Game {
           p.rescueIdx = -1;
           p.sprintUntil = 0;
           p.pingUntil = Math.max(p.pingUntil, this.t + 3); // 늑대에게 위치 알림
+          p.stats.trapped++;
           this.events.push({ e: "trapped", i: p.idx });
         }
       }
@@ -834,9 +859,23 @@ export class Game {
         const bi = this.bananas.findIndex((b) => Math.hypot(b.x - w0.x, b.y - w0.y) <= RULES.bananaDist);
         if (bi >= 0) {
           const b = this.bananas.splice(bi, 1)[0];
+          b.by.stats.slip++;
           w0.stunUntil = this.t + RULES.bananaSlipSec;
           w0.want = null;
           this.events.push({ e: "slip", i: w0.idx, x: Math.round(b.x * 100), y: Math.round(b.y * 100) });
+        }
+      }
+      if (w0) {
+        const range = rage ? RULES.dangerRangeRage : RULES.dangerRange;
+        for (const s of this.players.values()) {
+          if (s.role !== "sheep" || s.ghost) continue;
+          const d = Math.hypot(w0.x - s.x, w0.y - s.y);
+          if (d < range) this.questAdd(s, "near15", dt);
+          // 숨은 곳 바로 앞까지 왔다가 그냥 가 버림
+          if (s.locker >= 0) {
+            if (d <= RULES.blindNear) s.lockerNear = true;
+            else if (s.lockerNear && d >= RULES.blindFar) s.stats.blind = true;
+          }
         }
       }
       // 알람시계 — 울리기 시작할 때 한 번 알리고, 다 울리면 없어짐
@@ -851,9 +890,27 @@ export class Game {
     }
   }
 
+  // ── 퀘스트 진행 ── 지금 받은 퀘스트가 그것일 때만 바뀜
+  private questAdd(p: Player, id: QuestId, n = 1) {
+    const q = p.quest;
+    if (!q || q.id !== id || q.st !== "on" || p.ghost) return;
+    q.n += n;
+    if (q.n < QUEST_GOALS[id] - 1e-6) return;
+    q.n = QUEST_GOALS[id];
+    q.st = "done";
+    this.events.push({ e: "quest", i: p.idx });
+  }
+  private questReset(p: Player, id: QuestId) {
+    if (p.quest?.id === id && p.quest.st === "on") p.quest.n = 0;
+  }
+  private questFail(p: Player, id?: QuestId) {
+    if (p.quest?.st === "on" && (!id || p.quest.id === id)) p.quest.st = "fail";
+  }
+
   private catchSheep(wolf: Player, s: Player) {
     // 부적이 있으면 대신 깨지고 늑대가 튕겨서 잠깐 못 움직임
     if (s.item === "charm") {
+      s.stats.charm++;
       s.item = null;
       wolf.stunUntil = this.t + RULES.charmStunSec;
       wolf.want = null;
@@ -869,6 +926,7 @@ export class Game {
     }
     s.ghost = true;
     s.caughtAt = this.t;
+    this.questFail(s);
     this.stopTask(s);
     s.pingUntil = 0;
     wolf.catchReadyAt = this.t + RULES.catchCooldownSec;
@@ -882,6 +940,12 @@ export class Game {
     if (p.taskProg >= 1) {
       p.doneTasks.add(p.taskIdx);
       p.taskCount++;
+      if (p.ghost) p.stats.ghostTasks++;
+      else {
+        this.questAdd(p, "task2");
+        this.questAdd(p, "clean3");
+        if (this.timeLeft <= RULES.rageSec) this.questAdd(p, "last1");
+      }
       // 유령 임무는 조금만, 그리고 한 판 합계에 한도
       // 유령 임무는 1인당 차감의 1/4(최대 1초), 판 합계 한도 따로
       const ghostCut = Math.min(RULES.ghostTaskCutSec, Math.round(this.cutPerTask * 2.5) / 10);
@@ -946,6 +1010,11 @@ export class Game {
     this.phase = "end";
     this.phaseUntil = this.t + RULES.endShowSec;
     const paid = winner === "sheep" && !this.practice;
+    const sheep = [...this.players.values()].filter((p) => p.role === "sheep");
+    const alive = sheep.filter((p) => !p.ghost);
+    if (winner === "sheep" && alive.length === 1 && sheep.length >= 3) alive[0].stats.last = true;
+    for (const p of alive) if (p.stats.hide === 0) this.questAdd(p, "nohide");
+    for (const p of sheep) this.questFail(p); // 아직 못 깬 것
     this.result = {
       winner,
       map: this.map.id,
@@ -959,6 +1028,9 @@ export class Game {
           survived: p.role === "wolf" || !p.ghost,
           tasks: p.taskCount,
           reward: paid && p.role === "sheep" ? (p.ghost ? RULES.ghostReward : RULES.winReward) : 0,
+          quest: p.quest?.st === "done" ? p.quest.id : null,
+          bonus: !this.practice && p.quest?.st === "done" ? RULES.questReward : 0,
+          stats: p.stats,
         })),
     };
     this.events.push({ e: "end", winner });
@@ -1012,7 +1084,7 @@ export class Game {
     } else if (k === "drink") {
       p.sprintReadyAt = this.t;
     } else if (k === "banana") {
-      this.bananas.push({ x: p.x, y: p.y });
+      this.bananas.push({ x: p.x, y: p.y, by: p });
     } else if (k === "alarm") {
       this.alarms.push({ x: p.x, y: p.y, ringAt: this.t + RULES.alarmDelay });
     } else if (k === "key") {
@@ -1020,6 +1092,7 @@ export class Game {
     } else if (k === "xray") {
       p.xrayUntil = this.t + RULES.xraySec;
     }
+    this.questAdd(p, "item1");
     this.events.push({ e: "item", i: p.idx, k, d: p.dir });
   }
 
@@ -1085,6 +1158,7 @@ export class Game {
       done: [...p.doneTasks],
       lockers: RULES.lockerUses - p.lockerUses,
       sprintIn: Math.max(0, Math.round((p.sprintReadyAt - this.t) * 10) / 10), // 질주 다시 쓰기까지 남은 초
+      quest: p.quest && { id: p.quest.id, n: Math.floor(p.quest.n), st: p.quest.st },
       item: p.item, // 들고 있는 아이템
       xrayIn: Math.max(0, Math.round((p.xrayUntil - this.t) * 10) / 10), // 투시 안경 남은 초
     };

@@ -1,8 +1,9 @@
 // 늑대와 양떼 네루 승리 보상 — 게임 서버(Cloudflare Worker)만 부름(0133_wolf_rewards.sql).
 // POST { gameId, rewards: [{ id: channelId, amount: 500|250 }],
-//        result?: { map, winner: "sheep"|"wolf", players: [{ id, role, survived, tasks, reward }] } }
+//        result?: { map, winner: "sheep"|"wolf", players: [{ id, role, survived, tasks, reward, quest?, bonus?, stats? }] } }
 //   헤더 x-wolf-secret: WOLF_REWARD_SECRET
-// → { paid: 지급한 인원 수, recorded: 전적 남긴 인원 수 }. 같은 gameId로 다시 보내도 중복 지급·중복 기록 없음.
+// → { paid: 지급한 인원 수, recorded: 전적 남긴 인원 수, achieved: { 아이디: [이번에 새로 달성한 업적] } }.
+// quest·bonus·stats가 오면 퀘스트 보너스와 업적(0135_wolf_goals.sql)까지 처리. 같은 gameId로 다시 보내도 중복 지급·중복 기록 없음.
 // result는 전적(0134_wolf_results.sql)용. 늑대가 이긴 판은 rewards가 비어 있고 result만 옴.
 import { getAdminClient } from "../_shared/db.ts";
 
@@ -72,9 +73,20 @@ Deno.serve(async (req: Request) => {
       if (error) console.error(`wolf_result_record 실패: ${error.message}`);
       else recorded = data ?? 0;
     }
-    return json({ paid, recorded });
+    // 퀘스트 보너스·업적 — 전적이 남은 뒤에(업적은 전적을 세어서 정함). 실패하면 500을 돌려줘서 게임 서버가 다시 보냄(중복 지급 없음)
+    let achieved: Record<string, string[]> = {};
+    const goals = validResult ? result.players.filter((p: Record<string, unknown>) => p.role === "sheep" && p.stats && typeof p.stats === "object") : [];
+    if (goals.length) {
+      const { data, error } = await admin.rpc("wolf_goals_apply", {
+        p_game: gameId,
+        p_rows: goals.map((p: Record<string, unknown>) => ({ id: p.id, quest: p.quest ?? null, done: p.bonus === 100, stats: p.stats })),
+      });
+      if (error) throw new Error(`wolf_goals_apply: ${error.message}`);
+      achieved = data ?? {};
+    }
+    return json({ paid, recorded, achieved });
   } catch (err) {
-    console.error(`wolf_reward_pay 실패: ${err instanceof Error ? err.message : err}`);
+    console.error(`늑대와 양떼 보상 실패: ${err instanceof Error ? err.message : err}`);
     return json({ error: "reward_failed" }, 500);
   }
 });

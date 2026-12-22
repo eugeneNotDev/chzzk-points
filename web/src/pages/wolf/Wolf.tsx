@@ -1,7 +1,7 @@
 // 늑대와 양떼 — 베타 전용 시참 게임. 유진(늑대)이 네루(양)를 쫓고, 네루는 임무를 끝내 시간을 줄이며 버팀.
 // 주소 뒤에 ?watch=1을 붙이면 방송 화면(OBS)용 관전 화면(주인 계정만, 사이드바 없이 맵 전체).
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
-import { BookOpen, Eye, EyeOff, HandHelping, RotateCw, Search, Settings as Gear, Shirt, Target, TriangleAlert } from "lucide-react";
+import { BookOpen, Eye, EyeOff, HandHelping, RotateCw, Search, Settings as Gear, Shirt, Target, TriangleAlert, Trophy } from "lucide-react";
 import { useAuth } from "../../lib/auth";
 import { fmt } from "../../lib/format";
 import { LoginNeeded, Modal, PageHead } from "../../components/ui";
@@ -29,6 +29,7 @@ import { GameCanvas } from "./GameCanvas";
 import { characterSheetUrl, DYES, loadAssets, MAP_IDS, partUrl, PARTS, SHEET_H, SHEET_W, thumbSheetUrl, useCharLoads, type AnyPart, type Assets, type Part } from "./sprites";
 import { previewBgm, setBgm, setBgmNear, stopBgm } from "./bgm";
 import { playSfx, setSfxSilent, unlockSfx } from "./sfx";
+import { AchieveDialog, NewAchievements, QuestCard } from "./Goals";
 import { ACTIONS, DEFAULT_SETTINGS, getSettings, keyLabel, setSettings, useSettings, type Action } from "./settings";
 import "@fontsource/hahmlet/800.css"; // 관전 대기 화면 제목 글꼴(함렛)
 import styles from "./Wolf.module.css";
@@ -174,6 +175,7 @@ function Lobby({ assets }: { assets: Assets | null }) {
             <BookOpen size={16} aria-hidden="true" />
             <span>하는 법</span>
           </button>
+          <AchieveButton className={styles.heroPill} />
           <SettingsButton className={styles.heroPill} />
         </div>
       </section>
@@ -387,6 +389,21 @@ function StatsStrip({ onGuide }: { onGuide: () => void }) {
   );
 }
 
+// 업적 버튼과 창
+function AchieveButton({ className }: { className: string }) {
+  const [open, setOpen] = useState(false);
+  const { data } = useWolfStats(true);
+  return (
+    <>
+      <button type="button" className={className} onClick={() => setOpen(true)}>
+        <Trophy size={16} aria-hidden="true" />
+        <span>업적</span>
+      </button>
+      <AchieveDialog open={open} onClose={() => setOpen(false)} ach={data?.ach} />
+    </>
+  );
+}
+
 // 하는 법 창 — 목표(역할 둘) → 한 판 흐름 → 조작 → 아이템 → 알아두면 좋은 것
 function Guide({ open, onClose }: { open: boolean; onClose: () => void }) {
   const k = useSettings().keys;
@@ -457,7 +474,7 @@ function Guide({ open, onClose }: { open: boolean; onClose: () => void }) {
             </li>
             <li>
               <b>결과·보상</b>
-              <span>이기면 포인트가 바로 들어와요</span>
+              <span>이기면 포인트가 바로 들어와요. 내 퀘스트를 깨면 져도 +{rules?.questReward ?? 100}P</span>
             </li>
           </ol>
         </section>
@@ -875,7 +892,10 @@ function ResultBox() {
   const r = st.result!;
   const sheep = r.players.filter((p) => p.role === "sheep");
   const alive = sheep.filter((p) => p.survived).length;
-  const myReward = r.players.find((p) => p.id === st.myId)?.reward ?? 0;
+  const mine = r.players.find((p) => p.id === st.myId);
+  const win = mine?.reward ?? 0;
+  const quest = mine?.bonus ?? 0;
+  const myReward = win + quest;
   const looks = new Map(st.players.map((p) => [p.id, p.look]));
   const wolfWin = r.winner === "wolf";
   const sorted = [...sheep].sort((a, b) => Number(b.survived) - Number(a.survived) || b.tasks - a.tasks);
@@ -894,6 +914,11 @@ function ResultBox() {
           <div className={styles.resultMine}>
             <small>내 보상</small>
             <b className="num">+{fmt(myReward)}P</b>
+            {quest > 0 && (
+              <span className={styles.resultSplit}>
+                {win > 0 && <>승리 {fmt(win)} · </>}퀘스트 {fmt(quest)}
+              </span>
+            )}
           </div>
         ) : r.practice ? (
           <div className={`${styles.resultMine} ${styles.resultMineMuted}`}>
@@ -902,6 +927,7 @@ function ResultBox() {
           </div>
         ) : null}
       </header>
+      <NewAchievements ids={st.newAch} />
       <ul className={styles.resultGrid}>
         {sorted.map((p) => {
           const look = looks.get(p.id);
@@ -912,9 +938,10 @@ function ResultBox() {
                 <b>{p.name}</b>
                 <span>
                   {p.survived ? "생존" : "잡힘"} · 임무 {p.tasks}
+                  {!!p.bonus && " · 퀘스트"}
                 </span>
               </div>
-              {!!p.reward && <em className="num">+{fmt(p.reward)}P</em>}
+              {(p.reward ?? 0) + (p.bonus ?? 0) > 0 && <em className="num">+{fmt((p.reward ?? 0) + (p.bonus ?? 0))}P</em>}
             </li>
           );
         })}
@@ -971,8 +998,8 @@ const SKIN_FREE_UNTIL = Date.parse("2026-12-22T15:00:00Z");
 const skinFree = () => Date.now() < SKIN_FREE_UNTIL;
 
 // ── 게임 화면 + 위에 겹치는 표시들 ─────────────────────
-type Toast = { id: number; title: string; sub?: string; tone?: "red" | "gold"; icon?: "trap" | "free" | "eye" | "hide" | "search" | "warn" };
-const TOAST_ICON = { trap: Target, free: HandHelping, eye: Eye, hide: EyeOff, search: Search, warn: TriangleAlert };
+type Toast = { id: number; title: string; sub?: string; tone?: "red" | "gold"; icon?: "trap" | "free" | "eye" | "hide" | "search" | "warn" | "quest" };
+const TOAST_ICON = { trap: Target, free: HandHelping, eye: Eye, hide: EyeOff, search: Search, warn: TriangleAlert, quest: Trophy };
 // 화면 위 가운데에 크게 뜨는 알림(임무 완료·잡힘·늑대 출발)
 type Banner = { id: number; tone: "gold" | "red" | "plain"; label: string; title: string; cut?: number; mine?: boolean };
 
@@ -1007,7 +1034,12 @@ function GameView({ assets }: { assets: Assets }) {
     if (e.e === "hunt") playSfx("hunt", 0.9);
     else if (e.e === "catch") playSfx("caught", mine ? 1 : 0.6);
     else if (e.e === "task") playSfx("task-done", mine ? 1 : 0.55);
-    if (e.e === "start") show({ tone: "plain", label: "판 시작", title: "늑대가 곧 풀려나요. 흩어지세요!" }, 3000);
+    if (e.e === "quest") {
+      if (mine && !st.watch) {
+        playSfx("item-get", 1);
+        push("퀘스트 완료", { sub: st.practice ? "연습 판은 보너스가 없어요" : `보너스 +${st.rules?.questReward ?? 100}P`, tone: "gold", icon: "quest" });
+      }
+    } else if (e.e === "start") show({ tone: "plain", label: "판 시작", title: "늑대가 곧 풀려나요. 흩어지세요!" }, 3000);
     else if (e.e === "hunt") show({ tone: "red", label: "사냥 시작", title: "늑대가 풀려났어요" });
     else if (e.e === "catch")
       show({ tone: "red", label: mine ? "잡혔어요" : "플레이어가 잡혔어요", title: mine ? "유령이 되어 남은 임무를 도와요" : `${n(e.i)} 님` }, 3000);
@@ -1301,6 +1333,9 @@ function Hud({ role, total, cutFlash, mapName }: { role: "sheep" | "wolf" | null
           )}
         </div>
       </div>
+      {role === "sheep" && st.quest && (snap.ph === "release" || snap.ph === "play") && (
+        <QuestCard q={st.quest} intro={release} reward={st.practice ? undefined : st.rules?.questReward} />
+      )}
       {role && (
         <div className={`${styles.roleChip} ${role === "wolf" ? styles.chipWolf : ghost ? styles.chipGhost : styles.chipSheep}`}>
           <span className={styles.chipDot} />
@@ -1400,7 +1435,7 @@ function WatchLobby() {
                   <small>
                     {p.survived ? "생존" : "잡힘"} · 임무 {p.tasks}
                   </small>
-                  {!!p.reward && <b className={`${styles.wlGain} num`}>+{fmt(p.reward)}P</b>}
+                  {(p.reward ?? 0) + (p.bonus ?? 0) > 0 && <b className={`${styles.wlGain} num`}>+{fmt((p.reward ?? 0) + (p.bonus ?? 0))}P</b>}
                 </li>
               ))}
           </ul>

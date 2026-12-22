@@ -1,0 +1,24 @@
+// 늑대와 양떼 — 판마다 플레이어가 하나씩 받는 퀘스트(글자·아이콘은 web/src/pages/wolf/Goals.tsx와 이름을 맞출 것)
+// 숫자는 채워야 하는 수. 깨면 이기든 지든 RULES.questReward를 받고, 깨기 전에 잡히면 실패
+export const QUEST_GOALS = {
+  task2: 2, // 임무 끝내기
+  hide2: 2, // 숨기
+  door3: 3, // 문 닫기
+  item1: 1, // 아이템 쓰기
+  combo6: 6, // 스킬 체크 연속 성공
+  near15: 15, // 심장 소리가 들리는 거리에서 버틴 시간(초)
+  clean3: 3, // 스킬 체크 실패 없이 임무 연속으로
+  last1: 1, // 마지막 1분에 임무 끝내기
+  stun1: 1, // 문을 닫아 늑대 멈춰 세우기
+  nohide: 1, // 한 번도 안 숨고 살아남기(판이 끝날 때 정함)
+} as const;
+export type QuestId = keyof typeof QUEST_GOALS;
+export type Quest = { id: QuestId; n: number; st: "on" | "done" | "fail" };
+
+// 업적용 이번 판 기록(DB wolf_results.stats로 감)
+export type Stats = {
+  hide: number; stun: number; slip: number; free: number; charm: number; trapped: number; dodge: number; ghostTasks: number;
+  blind: boolean; // 숨은 곳 바로 앞을 늑대가 그냥 지나감
+  last: boolean; // 혼자 남아서 이김
+};
+export const emptyStats = (): Stats => ({ hide: 0, stun: 0, slip: 0, free: 0, charm: 0, trapped: 0, dodge: 0, ghostTasks: 0, blind: false, last: false });

@@ -29,13 +29,15 @@ export type Result = {
   winner: "sheep" | "wolf";
   practice?: boolean;
   // reward: 네루 승리 보상(살아남음 500P · 유령 250P, 연습 판·늑대 승리면 0) — 서버가 팬보드에 바로 지급
-  players: { id: string; name: string; role: "sheep" | "wolf"; survived: boolean; tasks: number; reward?: number }[];
+  players: { id: string; name: string; role: "sheep" | "wolf"; survived: boolean; tasks: number; reward?: number; bonus?: number }[]; // bonus: 퀘스트 보너스
 };
+export type QuestState = { id: string; n: number; st: "on" | "done" | "fail" };
 export type Rules = {
   tickHz: number; gameSec: number; releaseSec: number; rageSec: number; taskSec: number; lockerUses: number; catchDist: number;
   sprintMul?: number; sprintSec?: number; sprintCooldown?: number;
   boardDist?: number; boardBreakSec?: number; boardStunSec?: number; doorCooldown?: number;
   itemChance?: number; extRange?: number; extAngle?: number; extSec?: number; extSlowMul?: number; bananaSlipSec?: number;
+  questReward?: number;
   alarmDelay?: number; alarmRingSec?: number; xraySec?: number; charmStunSec?: number;
   lockerMaxSec: number; taskCutSec: number; ghostTaskCutSec: number; ghostCutMaxSec: number; rageRevealEvery: number;
   sheepSpeed: number; wolfSpeed: number; trapMax?: number; trapCooldown?: number; trapPlaceSec?: number; trapEscapeSec?: number; trapRescueSec?: number; trapRescueDist?: number; trapRadius?: number; wolfRageSpeed: number; ghostSpeed: number; radius: number; taskDist: number; taskBoxDist?: number; lockerDist: number;
@@ -79,6 +81,7 @@ export type GameEvent =
   | { e: "slip"; i: number; x: number; y: number } | { e: "swing"; i: number; d: number; hit: boolean } | { e: "alarm"; x: number; y: number } | { e: "charm"; i: number; w: number }
   | { e: "emote"; i: number; k: number }
   | { e: "trap"; i: number; x: number; y: number } | { e: "trapped"; i: number } | { e: "freed"; i: number; by: number }
+  | { e: "quest"; i: number }
   | { e: "search"; i: number; l: number; found: boolean };
 
 export type MapInfo = {
@@ -110,6 +113,8 @@ type State = {
   sprintAt: number; // 위 값을 받은 시각(performance.now)
   item: ItemKind | null; // 들고 있는 아이템
   practice: boolean; // 지금 판이 연습 판인지
+  quest: QuestState | null; // 이번 판 내 퀘스트
+  newAch: string[]; // 방금 끝난 판에서 새로 달성한 업적(다음 판이 시작되면 비움)
   xrayIn: number; // 투시 안경 남은 초(sprintAt 기준)
   watchKey: string | null; // 방송용 관전 주소 열쇠(주인에게만 옴)
   followId: string | null; // 방송 화면이 따라갈 사람(주인)
@@ -117,7 +122,7 @@ type State = {
 
 const initial: State = {
   status: "idle", error: null, you: null, myId: null, admin: false, watch: false, phase: "lobby", map: "school", wolf: null, players: [],
-  result: null, rules: null, done: [], lockersLeft: 0, sprintIn: 0, sprintAt: 0, item: null, xrayIn: 0, practice: false, watchKey: null, followId: null,
+  result: null, rules: null, done: [], lockersLeft: 0, sprintIn: 0, sprintAt: 0, item: null, quest: null, newAch: [], xrayIn: 0, practice: false, watchKey: null, followId: null,
 };
 
 let state: State = initial;
@@ -220,6 +225,7 @@ function onMessage(data: string) {
     case "roster":
       set({ phase: m.ph as Phase, map: typeof m.map === "string" ? m.map : state.map, wolf: m.wolf as string | null, players: m.players as RosterPlayer[], result: (m.result as Result) ?? null, practice: m.practice === true });
       if (m.ph === "lobby") live.snaps = [];
+      if (m.ph === "release" && state.newAch.length) set({ newAch: [] });
       break;
     case "s": {
       const snap: Snap = { at: performance.now(), ph: m.ph as Phase, tl: m.tl as number, pu: m.pu as number, p: m.p as Row[], b: typeof m.b === "string" ? m.b : "",
@@ -232,7 +238,11 @@ function onMessage(data: string) {
     }
     case "me":
       set({ done: m.done as number[], lockersLeft: m.lockers as number, sprintIn: typeof m.sprintIn === "number" ? m.sprintIn : 0, sprintAt: performance.now(),
+        quest: (m.quest as QuestState | null) ?? null,
         item: (m.item as ItemKind | null) ?? null, xrayIn: typeof m.xrayIn === "number" ? m.xrayIn : 0 });
+      break;
+    case "ach":
+      if (Array.isArray(m.ids)) set({ newAch: m.ids as string[] });
       break;
     case "err": {
       const error = m.error as string;
@@ -308,6 +318,7 @@ export type WolfStats = {
   wolfGames: number;
   wolfWins: number;
   recent: WolfRecent[];
+  ach?: { got: string[]; n: Record<string, number> }; // 업적
 };
 export const MAP_SHORT: Record<string, string> = { school: "학교", hospital: "병원", jail: "감옥", mansion: "저택" };
 export function useWolfStats(enabled: boolean) {

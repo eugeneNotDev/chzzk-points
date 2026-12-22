@@ -4,6 +4,9 @@ export const RULES = {
   maxPlayers: 24, // 한 판 최대 인원(늑대 포함)
   winReward: 500, // 네루(플레이어) 승리 시 끝까지 살아남은 사람 보상(P)
   ghostReward: 250, // 네루 승리 시 잡혀서 유령이 된 사람 보상(P) — 절반
+  questReward: 100, // 판마다 받는 퀘스트를 깨면(이기든 지든) 받는 보너스(P)
+  dangerRange: 11, // 늑대가 이 거리(칸) 안이면 심장 소리가 들림 — 화면 GameCanvas.tsx DANGER_RANGE와 같게
+  dangerRangeRage: 15, // 마지막 1분
   releaseSec: 10, // 시작 후 네루가 먼저 흩어지는 시간(늑대는 못 움직임)
   gameSec: 300, // 기본 제한 시간(5분)
   endShowSec: 12, // 결과 화면 시간 → 끝나면 대기실로
@@ -39,6 +42,9 @@ export const RULES = {
   catchDist: 1.3, // 늑대가 E를 눌렀을 때 이 거리 안의 플레이어를 잡음(가로, 칸) — 앞으로 튀어 나가는 모션만큼 넉넉히
   catchDistY: 1.6, // 위아래 방향 잡기 거리 — 캐릭터 그림이 세로로 길어서 붙어 보이는데 안 잡히던 것 보정
   catchLagTicks: 3, // 잡기 판정 때 상대의 최근 위치를 이만큼(틱) 같이 봄 — 화면에 늦게 보이는 만큼 보정(15틱/초 기준 0.2초)
+  dodgeDist: 2.5, // 업적: 이 거리 안에서 늑대가 헛손질하면 "피함"으로 셈
+  blindNear: 1.8, // 업적: 숨은 곳에서 늑대가 이만큼 가까이 왔다가
+  blindFar: 3.5, // 이만큼 멀어지면 "그냥 지나감"
   swingCooldownSec: 0.45, // 헛손질하면 다시 휘두르기까지
   catchCooldownSec: 1.2,
   awayKeepSec: 300, // 대기실에서 참가해 둔 채 연결이 끊긴 사람(폰에서 채팅하러 앱 전환 등)을 명단에 남겨두는 시간
