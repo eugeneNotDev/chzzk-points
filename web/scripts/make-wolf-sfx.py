@@ -183,4 +183,32 @@ def power_down(sec=0.9):
     return (np.sin(p) + 0.5 * np.sin(2 * p) + 0.3 * np.sign(np.sin(p))) * np.clip(x / 0.01, 0, 1) * np.exp(-x / 0.32) * 0.7
 save("lights-out", mix((0, zap()), (0.14, zap() * 0.8), (0.28, zap() * 0.9), (0.33, power_down())))
 # 늑대 화면에 위치 신호("!")가 뜰 때 — 낮은 "둥" 위로 불길하게 올라가는 두 음 "띠-링"
+# 한 대 맞음 — 휙 하고 한 번에 가르는 소리 + 살짝 묵직한 충격 + 짧은 울림(잡혔을 때의 길고 낮은 소리와 구분)
+def wound():
+    r = np.random.default_rng(7)
+    sec = 0.2
+    n = r.standard_normal(int(SR * sec))
+    f = 900 * (5200 / 900) ** (np.linspace(0, 1, len(n)) ** 0.7)  # 900 → 5200Hz로 미끄러지는 대역
+    g = 2 * np.sin(np.pi * f / SR)
+    lo = band = 0.0
+    s = np.empty_like(n)
+    for i in range(len(n)):
+        lo += g[i] * band
+        band += g[i] * (n[i] - lo - band)
+        s[i] = band
+    s /= np.abs(s).max()
+    fall = lambda k, a, d, hold=0.0: np.minimum(1, t(k) / a) * np.where(t(k) < a + hold, 1, np.exp(-(t(k) - a - hold) / d))
+    hiss = r.standard_normal(int(SR * 0.12))
+    F = np.fft.rfft(hiss)
+    hz = np.fft.rfftfreq(len(hiss), 1 / SR)
+    hiss = np.fft.irfft(F * ((hz > 2500) & (hz < 8000)), len(hiss))
+    low = np.sin(2 * np.pi * np.cumsum(75 + 95 * np.exp(-t(0.25) / 0.03)) / SR)
+    y = mix((0, s * fall(sec, 0.035, 0.04, 0.02) * 0.9), (0.05, hiss * fall(0.12, 0.002, 0.025) * 0.5), (0.055, low * fall(0.25, 0.002, 0.06) * 0.8))
+    tail = r.standard_normal(int(SR * 0.22)) * np.exp(-t(0.22) / 0.05)
+    tail = np.convolve(tail, np.ones(9) / 9, "same")
+    wet = np.convolve(y, tail)
+    wet *= 0.12 * np.abs(y).max() / np.abs(wet).max()
+    wet[: len(y)] += y
+    return np.tanh(wet * 1.3)
+save("wound", wound())
 save("signal", mix((0, tone(110, 0.35, ((1, 1), (2, 0.4)), a=0.003, d=0.1) * 0.6), (0, tone(988, 0.3, bell, d=0.12) * 0.7), (0.11, tone(1397, 0.55, bell, d=0.22) * 0.9), (0.115, tone(1480, 0.5, bell, d=0.16) * 0.25)))
