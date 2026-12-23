@@ -3,10 +3,12 @@ import { RULES } from "../src/rules";
 import map from "./test-map.json";
 import school from "../src/maps/school.json";
 import { MAPS } from "../src/maps";
+// 한 대 버티기는 hits.test.ts에서 따로 확인 — 여기선 맞으면 바로 잡히게
+const oneHit = (g: Game) => { g.guardSec = -99; return g; };
 const assert = (c: unknown, msg: string) => { if (!c) { console.error("FAIL:", msg); process.exit(1); } else console.log("ok -", msg); };
 const run = (g: Game, sec: number) => { const n = Math.round(sec * RULES.tickHz); for (let i = 0; i < n; i++) g.tick(1 / RULES.tickHz); };
 
-const g = new Game(map as MapData, "OWNER");
+const g = oneHit(new Game(map as MapData, "OWNER"));
 g.join("OWNER", "유진"); g.join("a", "양1"); g.join("b", "양2");
 assert(g.start() === "no_wolf", "늑대(주인)가 참가 안 하면 시작 안 됨");
 g.setJoined("OWNER", true); assert(g.start() === "not_enough", "혼자면 시작 안 됨");
@@ -62,14 +64,14 @@ assert(g.result?.winner === "sheep", "시간 끝나면 네루 승리");
 const s = g.snapshot(); assert(Array.isArray(s.p) && s.p.length === 3, "상태 전송 형식");
 // 혼자 연습: 늑대 없이 주인도 네루로, 혼자서도 시작됨
 run(g, RULES.endShowSec + 0.5);
-const g2 = new Game(map as MapData, "OWNER");
+const g2 = oneHit(new Game(map as MapData, "OWNER"));
 g2.join("OWNER", "유진"); g2.setJoined("OWNER", true);
 assert(g2.start() === "not_enough" && g2.start(true) === null, "혼자 연습은 혼자서도 시작");
 assert(g2.players.get("OWNER")!.role === "sheep", "연습판에선 주인도 네루");
 run(g2, RULES.releaseSec + 5); assert(g2.phase === "play", "늑대 없어도 판이 끝나지 않음");
 // 화면이 보낸 위치: 정상 속도면 받아들이고, 순간이동·벽 통과는 무시
 {
-  const g3 = new Game(map as MapData, "OWNER");
+  const g3 = oneHit(new Game(map as MapData, "OWNER"));
   g3.join("OWNER", "유진"); g3.setJoined("OWNER", true); g3.start(true); run(g3, RULES.releaseSec + 0.2);
   const o = g3.players.get("OWNER")!;
   const sx = o.x, sy = o.y;
@@ -84,7 +86,7 @@ run(g2, RULES.releaseSec + 5); assert(g2.phase === "play", "늑대 없어도 판
 }
 // 사물함: 한 번 들어가면 횟수 1만 줄고, 오래 숨으면 튕겨 나오며 "out" 알림(forced)
 {
-  const g4 = new Game(map as MapData, "OWNER");
+  const g4 = oneHit(new Game(map as MapData, "OWNER"));
   g4.join("OWNER", "유진"); g4.setJoined("OWNER", true); g4.start(true); run(g4, RULES.releaseSec + 0.2);
   const o = g4.players.get("OWNER")!;
   o.x = 8.5; o.y = 2.4; g4.locker("OWNER");
@@ -95,7 +97,7 @@ run(g2, RULES.releaseSec + 5); assert(g2.phase === "play", "늑대 없어도 판
 }
 // 유령 임무: 줄이는 시간 합계에 한도
 {
-  const g5 = new Game(map as MapData, "OWNER");
+  const g5 = oneHit(new Game(map as MapData, "OWNER"));
   g5.join("OWNER", "유진"); g5.setJoined("OWNER", true); g5.join("z", "양"); g5.setJoined("z", true); g5.start(true); run(g5, RULES.releaseSec + 0.2);
   const o = g5.players.get("OWNER")!;
   o.ghost = true; g5.ghostCut = RULES.ghostCutMaxSec - 0.5;
@@ -104,14 +106,14 @@ run(g2, RULES.releaseSec + 5); assert(g2.phase === "play", "늑대 없어도 판
 }
 // 연습 판은 네루가 이겨도 보상 없음
 {
-  const g6 = new Game(map as MapData, "OWNER");
+  const g6 = oneHit(new Game(map as MapData, "OWNER"));
   g6.join("OWNER", "유진"); g6.setJoined("OWNER", true); g6.start(true); run(g6, RULES.releaseSec + 0.2);
   g6.timeLeft = 0.05; run(g6, 0.2);
   assert(g6.result?.winner === "sheep" && g6.result.practice && g6.result.players.every((p) => p.reward === 0), "연습 판은 보상 없음");
 }
 // 늑대 연습: 주인이 늑대, 가만히 선 연습용 양을 잡으면 늑대 승리, 보상 없음, 끝나면 연습용 양은 사라짐
 {
-  const g7 = new Game(map as MapData, "OWNER");
+  const g7 = oneHit(new Game(map as MapData, "OWNER"));
   g7.join("OWNER", "유진");
   assert(g7.start(false, true) === null, "늑대 연습은 혼자서 시작");
   const o = g7.players.get("OWNER")!, d = g7.players.get(DUMMY_ID)!;
@@ -146,7 +148,7 @@ run(g2, RULES.releaseSec + 5); assert(g2.phase === "play", "늑대 없어도 판
 }
 // 질주: 네루만, 쓰면 빨라지고 쿨타임 동안 다시 못 씀
 {
-  const g8 = new Game(map as MapData, "OWNER");
+  const g8 = oneHit(new Game(map as MapData, "OWNER"));
   g8.join("OWNER", "유진"); g8.join("s", "양"); g8.setJoined("OWNER", true); g8.setJoined("s", true); g8.start();
   const s8 = g8.players.get("s")!;
   g8.sprint("OWNER");
@@ -160,7 +162,7 @@ run(g2, RULES.releaseSec + 5); assert(g2.phase === "play", "늑대 없어도 판
 }
 // 문: 네루가 닫으면 모두 막힘(유령 빼고), 네루는 다시 열 수 있음, 늑대는 부숴야 지나감, 문 너머로는 못 잡음, 닫힐 때 늑대가 끼면 잠깐 못 움직임
 {
-  const g9 = new Game(school as unknown as MapData, "OWNER");
+  const g9 = oneHit(new Game(school as unknown as MapData, "OWNER"));
   g9.join("OWNER", "유진"); g9.join("s", "양"); g9.setJoined("OWNER", true); g9.setJoined("s", true); g9.start();
   run(g9, RULES.releaseSec + 0.1);
   const w = g9.players.get("OWNER")!, sh = g9.players.get("s")!;
@@ -227,7 +229,7 @@ run(g2, RULES.releaseSec + 5); assert(g2.phase === "play", "늑대 없어도 판
 }
 // 아이템
 {
-  const g = new Game(school as unknown as MapData, "OWNER");
+  const g = oneHit(new Game(school as unknown as MapData, "OWNER"));
   g.join("OWNER", "유진"); g.join("s", "양"); g.join("s2", "양2");
   g.setJoined("OWNER", true); g.setJoined("s", true); g.setJoined("s2", true); g.start();
   run(g, RULES.releaseSec + 0.1);
@@ -303,7 +305,7 @@ run(g2, RULES.releaseSec + 5); assert(g2.phase === "play", "늑대 없어도 판
 {
   const ids = new Set<string>();
   for (let i = 0; i < 40; i++) {
-    const gm = new Game(MAPS, "OWNER");
+    const gm = oneHit(new Game(MAPS, "OWNER"));
     gm.join("OWNER", "유진"); gm.join("s", "양");
     gm.setJoined("OWNER", true); gm.setJoined("s", true);
     gm.start();
@@ -345,7 +347,7 @@ console.log("모든 판정 테스트 통과");
 
 // 대기실에서 참가해 둔 채 잠깐 끊긴 사람(폰에서 채팅하러 앱 전환)은 명단에 남고, 판 시작 때 같이 들어감
 {
-  const g = new Game(MAPS, "owner");
+  const g = oneHit(new Game(MAPS, "owner"));
   g.join("owner", "유진");
   g.join("a", "네루A");
   g.join("b", "네루B");
@@ -370,7 +372,7 @@ console.log("모든 판정 테스트 통과");
   console.log("ok 대기실 자리 비움 — 잠깐은 남고 오래면 빠짐");
 }
 {
-  const g = new Game(MAPS, "owner");
+  const g = oneHit(new Game(MAPS, "owner"));
   g.join("owner", "유진");
   g.join("a", "네루A");
   g.setJoined("a", true);
@@ -381,7 +383,7 @@ console.log("모든 판정 테스트 통과");
 
 // 문을 닫을 때 문 칸을 빠져나가던 사람은 가던 쪽으로 밀림(뒤로 되돌아가지 않음)
 {
-  const g = new Game(MAPS, "OWNER");
+  const g = oneHit(new Game(MAPS, "OWNER"));
   g.join("OWNER", "유진"); g.join("s", "네루"); g.join("m", "지나가는 네루");
   g.setJoined("OWNER", true); g.setJoined("s", true); g.setJoined("m", true);
   assert(!g.start(false, false), "시작");
@@ -406,7 +408,7 @@ console.log("모든 판정 테스트 통과");
 // 늑대 잡기 — 위아래로는 그림 키만큼 더 멀리 닿고, 옆으로는 그보다 짧게
 {
   const mk = () => {
-    const g = new Game(MAPS, "OWNER");
+    const g = oneHit(new Game(MAPS, "OWNER"));
     g.join("OWNER", "유진"); g.join("s", "네루");
     g.setJoined("OWNER", true); g.setJoined("s", true);
     assert(!g.start(false, false), "시작");

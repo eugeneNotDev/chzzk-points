@@ -57,6 +57,11 @@ export const RULES = {
   blindNear: 1.8, // 업적: 숨은 곳에서 늑대가 이만큼 가까이 왔다가
   blindFar: 3.5, // 이만큼 멀어지면 "그냥 지나감"
   swingCooldownSec: 0.45, // 헛손질하면 다시 휘두르기까지
+  // 한 대 맞고 버티기(부상) — 1대 규칙: 풀려난 뒤 guardSec 동안만 · 2대 규칙: 마지막 1분 전까지
+  guardSec: 30,
+  hurtRunSec: 2, // 부상당한 순간 이 시간 동안 질주 속도로 도망
+  hurtStunSec: 1.5, // 때린 늑대는 이 시간 동안 못 움직임
+  hurtPingSec: 3, // 부상자 위치가 늑대에게 보이는 시간
   catchCooldownSec: 1.2,
   awayKeepSec: 300, // 대기실에서 참가해 둔 채 연결이 끊긴 사람(폰에서 채팅하러 앱 전환 등)을 명단에 남겨두는 시간
   awayJoinSec: 120, // 판 시작 때 끊긴 지 이 시간 안이면 그대로 판에 넣음(돌아오면 이어서 함)
@@ -89,3 +94,6 @@ export const RULES = {
   lockerMaxSec: 12, // 한 번에 숨어 있을 수 있는 시간
   lockerCooldownSec: 4,
 } as const;
+
+// 2대 규칙일 때 바뀌는 숫자(나머지는 RULES 그대로). 보상 합계는 600P(지급 함수 한도)를 넘지 않게
+export const RULES2 = { gameSec: 420, taskSec: 20, wolfSpeed: 3.7, taskReward: 40, taskRewardMax: 7 } as const;

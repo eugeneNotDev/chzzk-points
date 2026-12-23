@@ -157,6 +157,7 @@ function Lobby({ assets }: { assets: Assets | null }) {
             <span className={styles.heroCount}>
               참가 <b className="num">{joinedCount}</b> · 접속 <b className="num">{st.players.length}</b>
             </span>
+            <span className={styles.heroCount}>{st.hits}대 규칙</span>
           </div>
           {running ? (
             <div className={styles.heroCta}>
@@ -329,6 +330,20 @@ function AdminBar() {
         <button type="button" className="btn btn-primary btn-sm" disabled={running} onClick={() => send({ t: "admin", cmd: "start" })}>
           판 시작
         </button>
+        <div className={styles.hitPick} role="group" aria-label="몇 대 맞으면 잡히는지">
+          {([1, 2] as const).map((n) => (
+            <button
+              key={n}
+              type="button"
+              aria-pressed={st.hits === n}
+              disabled={running}
+              title={n === 1 ? `한 대 맞으면 잡혀요. 늑대가 풀린 뒤 ${st.rules?.guardSec ?? 30}초 동안은 한 대 버텨요.` : "두 대 맞으면 잡혀요. 마지막 1분은 한 대예요. 7분 진행해요."}
+              onClick={() => send({ t: "admin", cmd: "hits", n })}
+            >
+              {n}대
+            </button>
+          ))}
+        </div>
         <button type="button" className="btn btn-sm" disabled={running || push.busy} onClick={() => void recruit()}>
           모집 알림
         </button>
@@ -385,7 +400,7 @@ function StatsStrip({ onGuide }: { onGuide: () => void }) {
   if (d.games + d.wolfGames === 0)
     return (
       <div className={`${styles.statsStrip} ${styles.statsNew}`}>
-        <span>처음이세요? 한 판은 5분이면 끝나요.</span>
+        <span>처음이세요? 한 판은 {wolfState().hits === 2 ? 7 : 5}분이면 끝나요.</span>
         <button type="button" onClick={onGuide}>
           하는 법 보기
         </button>
@@ -462,7 +477,7 @@ function AchieveButton({ className }: { className: string }) {
 // 하는 법 창 — 목표(역할 둘) → 한 판 흐름 → 조작 → 아이템 → 알아두면 좋은 것
 function Guide({ open, onClose }: { open: boolean; onClose: () => void }) {
   const k = useSettings().keys;
-  const rules = useWolf().rules;
+  const { rules, hits } = useWolf();
   const touch = useMemo(() => typeof matchMedia !== "undefined" && matchMedia("(pointer: coarse)").matches, []);
   const min = Math.round((rules?.gameSec ?? 300) / 60);
   const cut = rules?.taskCutSec ?? 4;
@@ -598,6 +613,12 @@ function Guide({ open, onClose }: { open: boolean; onClose: () => void }) {
             </li>
             <li>
               마지막 1분엔 <b>{rules?.rageRevealEvery ?? 10}초마다</b> 플레이어 위치가 늑대에게 잠깐 보여요.
+            </li>
+            <li>
+              {hits === 2
+                ? "두 대 맞으면 잡혀요. 마지막 1분에는 한 대만 맞아도 잡혀요."
+                : `한 대 맞으면 잡혀요. 늑대가 풀려난 뒤 ${rules?.guardSec ?? 30}초 동안은 한 대까지 버텨요.`}{" "}
+              부상을 입으면 잠깐 빨라지지만 지나간 자리에 핏자국이 남아요.
             </li>
             <li>
               잡히면 유령이 돼요. 느리지만 임무를 도울 수 있고, 한 번에 {rules?.ghostTaskCutSec ?? 1}초씩(한 판 최대 {rules?.ghostCutMaxSec ?? 40}초) 줄어요.
@@ -1106,6 +1127,13 @@ function GameView({ assets }: { assets: Assets }) {
     else if (e.e === "hunt") show({ tone: "red", label: "사냥 시작", title: "늑대가 풀려났어요" });
     else if (e.e === "catch")
       show({ tone: "red", label: mine ? "잡혔어요" : "플레이어가 잡혔어요", title: mine ? "유령이 되어 임무를 돕고 늑대를 방해해요" : `${n(e.i)} 님` }, 3000);
+    else if (e.e === "hurt")
+      show(
+        mine
+          ? { tone: "red", label: "부상", title: "도망치세요! 한 대 더 맞으면 잡혀요" }
+          : { tone: "red", label: "부상당한 플레이어", title: `${n(e.i)} 님` },
+        2200,
+      );
     else if (e.e === "task") {
       const task = assets.info.tasks[e.k]?.name ?? "임무";
       show({ tone: "gold", label: mine ? "임무 완료!" : `${n(e.i)} 님 임무 완료`, title: task, cut: e.cut, mine });
@@ -1442,6 +1470,8 @@ function Hud({ role, total, cutFlash, mapName }: { role: "sheep" | "wolf" | null
   const myRow = snap.p.find((r) => r[0] === st.you);
   const ghost = !!myRow && (myRow[4] & 2) !== 0;
   const lockerMax = st.rules?.lockerUses ?? 3;
+  const hurt = !!myRow && (myRow[4] & 256) !== 0;
+  const guard = snap.gd ?? 0; // 한 대 버티기 — 남은 초, -1이면 2대 규칙
   return (
     <>
       <div className={`${styles.clock} ${rage ? styles.clockRage : ""} ${release ? styles.clockRelease : ""}`}>
@@ -1460,7 +1490,7 @@ function Hud({ role, total, cutFlash, mapName }: { role: "sheep" | "wolf" | null
               </>
             ) : rage ? (
               <>
-                마지막 1분<span className={styles.clockSub}> · 늑대가 빨라져요</span>
+                마지막 1분<span className={styles.clockSub}> · {st.hits === 2 ? "한 대면 잡혀요" : "늑대가 빨라져요"}</span>
               </>
             ) : (
               "남은 시간"
@@ -1509,10 +1539,19 @@ function Hud({ role, total, cutFlash, mapName }: { role: "sheep" | "wolf" | null
         <QuestCard q={st.quest} intro={release} reward={st.practice ? undefined : st.rules?.questReward} />
       )}
       {role && (
-        <div className={`${styles.roleChip} ${role === "wolf" ? styles.chipWolf : ghost ? styles.chipGhost : styles.chipSheep}`}>
+        <div className={`${styles.roleChip} ${role === "wolf" ? styles.chipWolf : hurt ? styles.chipHurt : ghost ? styles.chipGhost : styles.chipSheep}`}>
           <span className={styles.chipDot} />
           <div>
-            <strong>{role === "wolf" ? "늑대" : ghost ? "유령" : "플레이어"}</strong>
+            <strong>
+              {role === "wolf" ? "늑대" : ghost ? "유령" : hurt ? "부상" : "플레이어"}
+              {role === "sheep" && !ghost && snap.ph !== "end" && (st.hits === 2 || guard > 0) && (
+                <span className={`${styles.life} ${hurt ? styles.lifeHurt : ""}`} aria-label={hurt || guard === 0 ? "한 대 맞으면 잡혀요" : "한 대까지 버틸 수 있어요"}>
+                  <i />
+                  <i className={hurt || (guard === 0 && !release) ? styles.lifeOff : ""} />
+                  {guard > 0 && !hurt && <em className="num">보호 {guard}초</em>}
+                </span>
+              )}
+            </strong>
             <small>
               {role === "wolf" ? (
                 "플레이어를 모두 잡으면 승리"

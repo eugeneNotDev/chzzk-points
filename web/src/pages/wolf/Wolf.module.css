@@ -1221,6 +1221,83 @@
 .chipGhost .chipDot {
   background: rgba(241, 244, 246, 0.5);
 }
+/* 부상 — 체력 두 칸(한 칸 잃으면 붉게) + 보호 남은 시간 */
+.chipHurt {
+  border-color: rgba(255, 77, 90, 0.55);
+}
+.chipHurt .chipDot {
+  background: #ff4d5a;
+  box-shadow: 0 0 10px rgba(255, 77, 90, 0.9);
+  animation: hurtDot 1.2s ease-in-out infinite;
+}
+.chipHurt strong {
+  color: #ff8a8a;
+}
+@keyframes hurtDot {
+  50% {
+    opacity: 0.35;
+  }
+}
+.roleChip strong {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  white-space: nowrap;
+}
+.life {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+.life i {
+  width: 16px;
+  height: 7px;
+  border-radius: 2px;
+  background: #3dffc4;
+  box-shadow: 0 0 7px rgba(0, 229, 160, 0.65);
+  transform: skewX(-18deg);
+}
+.lifeHurt i {
+  background: #ff4d5a;
+  box-shadow: 0 0 7px rgba(255, 77, 90, 0.75);
+}
+.life .lifeOff {
+  background: rgba(255, 255, 255, 0.12);
+  box-shadow: none;
+}
+.life em {
+  margin-left: 5px;
+  color: #bff7e4;
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 600;
+}
+.hitPick {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--c-surface-2);
+}
+.hitPick button {
+  padding: 0 11px;
+  min-height: 28px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--c-text-3);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.hitPick button[aria-pressed="true"] {
+  background: var(--c-accent);
+  color: #04130d;
+}
+.hitPick button:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
 .pips {
   display: inline-flex;
   gap: 3px;

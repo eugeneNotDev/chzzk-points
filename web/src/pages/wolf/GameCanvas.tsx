@@ -421,6 +421,11 @@ export function GameCanvas({ assets, onEvent }: Props) {
       tintCtx.fillRect(0, 0, w, h);
       return tintCanvas;
     };
+    // 한 대 맞은 순간(발톱 자국) · 부상자가 지나간 바닥의 핏자국
+    const wounds: { idx: number; x: number; y: number; at: number }[] = [];
+    let myWoundAt = -1e9;
+    const drips: { x: number; y: number; at: number; s: number }[] = [];
+    const dripFrom = new Map<number, { x: number; y: number }>();
     // 부적이 깨질 때 번쩍이는 빛
     const flashes: { x: number; y: number; at: number; color: string }[] = [];
     let sprintKey = "";
@@ -486,6 +491,7 @@ export function GameCanvas({ assets, onEvent }: Props) {
         const lastRows = live.snaps[live.snaps.length - 1]?.p;
         const rowOf = (i: number) => lastRows?.find((r) => r[0] === i);
         const myRow = st.you != null ? rowOf(st.you) : undefined;
+        const povId = st.watch || st.spec ? st.players.find((p) => p.id === (st.watch ? st.followId : st.spec))?.i : st.you;
         // 내 위치에서 멀수록 작게(최소 0.2)
         const volAt = (x: number, y: number, base = 1) =>
           myRow ? base * Math.max(0.2, 1 - Math.hypot(x - myRow[1] / 100, y - myRow[2] / 100) / 22) : base * 0.6;
@@ -525,6 +531,20 @@ export function GameCanvas({ assets, onEvent }: Props) {
           if (r) playSfx("caught", e.i === st.you ? 1 : volAt(r[1] / 100, r[2] / 100, 0.9));
           if (e.i === st.you || (wr && wr[0] === st.you)) shakeUntil = now + 420;
         }
+        else if (e.e === "hurt") {
+          const r = rowOf(e.i);
+          if (r) {
+            wounds.push({ idx: e.i, x: r[1] / 100, y: r[2] / 100, at: now });
+            playSfx("wound", e.i === st.you ? 1 : volAt(r[1] / 100, r[2] / 100, 0.8));
+          }
+          if (e.i === povId) myWoundAt = now;
+          if (e.i === povId || e.w === povId) shakeUntil = now + 380;
+          if (e.i === st.you) sprint.current.until = now + (rules?.hurtRunSec ?? 2) * 1000; // 서버도 같은 시간 동안 빨라짐
+          if (e.w === povId) {
+            stunWhy = "한 대 맞혔어요!";
+            stunWhyUntil = now + 2000;
+          }
+        }
         else if (e.e === "item") {
           const r = rowOf(e.i);
           if (r) {
@@ -554,14 +574,14 @@ export function GameCanvas({ assets, onEvent }: Props) {
           }
           if (e.i === st.you && e.k === "xray") xrayUntil.current = now + (rules?.xraySec ?? 5) * 1000;
           if (e.i === st.you && e.k === "drink") sprint.current.readyAt = now;
-        } else if (e.e === "exthit" && e.i === st.you) {
+        } else if (e.e === "exthit" && e.i === povId) {
           shakeUntil = now + 400;
           stunWhy = "소화기를 맞았어요!";
           stunWhyUntil = now + 2500;
         } else if (e.e === "slip") {
           bursts.push({ x: e.x / 100, y: e.y / 100 + 0.3, at: now });
           playSfx("slip", volAt(e.x / 100, e.y / 100));
-          if (e.i === st.you) {
+          if (e.i === povId) {
             shakeUntil = now + 450;
             stunWhy = "바나나에 미끄러졌어요!";
             stunWhyUntil = now + 3000;
@@ -570,7 +590,7 @@ export function GameCanvas({ assets, onEvent }: Props) {
           playSfx("alarm", volAt(e.x / 100, e.y / 100, 1));
         } else if (e.e === "trap") {
           playSfx("trap-set", volAt(e.x / 100, e.y / 100));
-          if (e.i === st.you) {
+          if (e.i === povId) {
             stunWhy = "덫 까는 중…";
             stunWhyUntil = now + 1200;
           }
@@ -592,7 +612,7 @@ export function GameCanvas({ assets, onEvent }: Props) {
           if (r) flashes.push({ x: r[1] / 100, y: r[2] / 100 - 0.5, at: now, color: "160,220,255" });
           playSfx("charm", r ? volAt(r[1] / 100, r[2] / 100) : 0.8);
           if (e.w === st.you || e.i === st.you) shakeUntil = now + 450;
-          if (e.w === st.you) {
+          if (e.w === povId) {
             stunWhy = "부적에 튕겨났어요!";
             stunWhyUntil = now + 3000;
           }
@@ -1133,6 +1153,22 @@ export function GameCanvas({ assets, onEvent }: Props) {
           });
         });
       }
+      // 부상자가 흘린 자국 — 걸을 때마다 바닥에 남고 4초에 걸쳐 옅어짐
+      {
+        for (const [i, p] of pos) {
+          if (!(p.flags & F.hurt) || p.flags & F.locker) continue;
+          const o = dripFrom.get(i);
+          if (o && Math.hypot(o.x - p.x, o.y - p.y) < 0.3) continue;
+          dripFrom.set(i, { x: p.x, y: p.y });
+          if (o && Math.random() < 0.62) drips.push({ x: p.x + (Math.random() - 0.5) * 0.35, y: p.y + (Math.random() - 0.5) * 0.32, at: now, s: Math.floor(Math.random() * 1000) });
+        }
+        for (let i = drips.length - 1; i >= 0; i--) {
+          const d = drips[i];
+          const k = (now - d.at) / 4000;
+          if (k >= 1) drips.splice(i, 1);
+          else drawDrip(g, d.x * TILE, d.y * TILE + 3, 1 - k * k, d.s);
+        }
+      }
       // 사물함 — 쓸 수 있을 때 하얗고 푸른 빛으로 은은하게(네루: 숨을 수 있을 때, 늑대: 열어볼 수 있을 때)
       const lockerOn =
         snap.ph === "play" && !!me && !iAmGhost && (iAmWolf || (st.lockersLeft > 0 && !myTaskNow && (me.flags & F.locker) === 0));
@@ -1212,8 +1248,11 @@ export function GameCanvas({ assets, onEvent }: Props) {
         if (lg && hk >= 1) lunges.delete(p.idx);
         // 동작 고르기: 휘두르는 중 → 휘두르기, 임무 중(제자리) → 줍기 반복, 그 밖엔 서 있기·걷기
         const swingDir = lg ? (Math.abs(Math.cos(lg.ang)) > 0.5 ? (Math.cos(lg.ang) > 0 ? 0 : 2) : Math.sin(lg.ang) < 0 ? 1 : 3) : p.dir;
+        const wd = wounds.find((w) => w.idx === p.idx);
         const fr =
-          lg && hk < 1
+          wd && now - wd.at < 360
+            ? animRect("hurt", p.dir, Math.min(2, Math.floor((now - wd.at) / 120)))
+            : lg && hk < 1
             ? animRect("hit", swingDir, Math.min(5, Math.floor(hk * 6)))
             : (p.flags & F.task && !(p.flags & F.moving)) || (p.flags & F.wolf && p.flags & F.stun && placing(p.x, p.y))
               ? animRect("pickup", p.dir, Math.floor((t + p.idx * 0.37) * 8))
@@ -1246,6 +1285,20 @@ export function GameCanvas({ assets, onEvent }: Props) {
           }
           g.globalAlpha = alpha;
           g.drawImage(sheet, fr.sx, fr.sy, FRAME_W, FRAME_H, p.x * TILE - FRAME_W / 2 + lx, p.y * TILE - FRAME_H + 8 + ly, FRAME_W, FRAME_H);
+          // 부상 — 몸 아래쪽부터 붉은 기운이 숨 쉬듯 올라왔다 가라앉음
+          if (p.flags & F.hurt) {
+            const breath = 0.5 + 0.5 * Math.sin(t * 5.2 + p.idx);
+            const red = tinted(sheet, fr.sx, fr.sy, "rgb(255,38,58)");
+            tintCtx.globalCompositeOperation = "destination-in";
+            const top = FRAME_H * (0.62 - 0.14 * breath);
+            const gr = tintCtx.createLinearGradient(0, top, 0, FRAME_H);
+            gr.addColorStop(0, "rgba(0,0,0,0)");
+            gr.addColorStop(1, "rgba(0,0,0,1)");
+            tintCtx.fillStyle = gr;
+            tintCtx.fillRect(0, 0, FRAME_W, FRAME_H);
+            g.globalAlpha = alpha * (0.45 + 0.4 * breath);
+            g.drawImage(red, 0, 0, FRAME_W, FRAME_H, p.x * TILE - FRAME_W / 2 + lx, p.y * TILE - FRAME_H + 8 + ly, FRAME_W, FRAME_H);
+          }
           g.globalAlpha = 1;
         };
         shown.push({ p, draw: drawChar });
@@ -1390,6 +1443,29 @@ export function GameCanvas({ assets, onEvent }: Props) {
         }
         g.restore();
       }
+      // 한 대 맞음 — 맞은 사람 위로 발톱 자국 세 줄이 빛나며 그어지고 불티가 튐
+      for (let i = wounds.length - 1; i >= 0; i--) {
+        const w = wounds[i];
+        const el = now - w.at;
+        if (el > 520) {
+          wounds.splice(i, 1);
+          continue;
+        }
+        const p = pos.get(w.idx);
+        const cx = (p?.x ?? w.x) * TILE, cy = ((p?.y ?? w.y) - 0.75) * TILE;
+        g.save();
+        g.globalCompositeOperation = "lighter";
+        clawMarks(g, cx, cy, TILE * 0.95, el / 520);
+        const k = el / 520;
+        for (let j = 0; j < 12; j++) {
+          const a = (j / 12) * Math.PI * 2 + i;
+          const d = (8 + ((j * 29) % 17)) * (1 - (1 - k) ** 3) * 1.5;
+          g.globalAlpha = 1 - k;
+          g.fillStyle = j % 3 ? "#ff4d5e" : "#ffd0c4";
+          g.fillRect(Math.round((cx + Math.cos(a) * d) / 2) * 2, Math.round((cy + Math.sin(a) * d + 14 * k * k) / 2) * 2, 2, k < 0.5 ? 4 : 2);
+        }
+        g.restore();
+      }
       // 부적이 깨지는 빛 — 하늘색으로 번쩍 퍼짐
       for (let i = flashes.length - 1; i >= 0; i--) {
         const fl = flashes[i];
@@ -1519,7 +1595,7 @@ export function GameCanvas({ assets, onEvent }: Props) {
         if (!rp) continue;
         const [sx, sy] = toScreen(p.x, p.y - 1.95);
         const wolf = (p.flags & F.wolf) !== 0;
-        nameTag(g, rp.n, sx, sy, udpr, wolf ? "wolf" : ghost ? "ghost" : p.idx === st.you ? "me" : "sheep");
+        nameTag(g, rp.n, sx, sy, udpr, wolf ? "wolf" : ghost ? "ghost" : p.idx === st.you ? "me" : "sheep", (p.flags & F.hurt) !== 0 ? 0.5 + 0.5 * Math.sin(t * 5.2 + p.idx) : -1);
         // 이모티콘 말풍선 — 이름표 위에 2.4초
         const em = emotes.get(p.idx);
         if (em) {
@@ -1742,6 +1818,17 @@ export function GameCanvas({ assets, onEvent }: Props) {
         }
       }
 
+      // 내가 맞은 순간 — 화면 전체에 발톱 자국이 번쩍
+      if (now - myWoundAt < 620) {
+        const k = (now - myWoundAt) / 620;
+        g.save();
+        g.fillStyle = `rgba(190,8,30,${0.42 * (1 - k) ** 2})`;
+        g.fillRect(0, 0, canvas.width, canvas.height);
+        g.globalCompositeOperation = "lighter";
+        g.globalAlpha = 0.8;
+        clawMarks(g, canvas.width / 2, canvas.height / 2, Math.min(canvas.width, canvas.height) * 0.7, k);
+        g.restore();
+      }
       if (dangerK === 0) beatFill = 1;
       setSfxDuck(dangerK);
       if (!st.watch && (snap.ph === "play" || snap.ph === "release")) {
@@ -2449,7 +2536,49 @@ function drawEmoteBubble(g: CanvasRenderingContext2D, em: { icon: string; text: 
   g.restore();
 }
 
-function nameTag(g: CanvasRenderingContext2D, text: string, x: number, y: number, dpr: number, kind: "wolf" | "sheep" | "ghost" | "me") {
+// 발톱 자국 세 줄 — 위에서 아래로 빠르게 드러났다가(가리개를 내림) 가늘어지며 사라짐. k 0~1
+function clawMarks(g: CanvasRenderingContext2D, cx: number, cy: number, size: number, k: number) {
+  const thin = k < 0.25 ? 1 : (1 - (k - 0.25) / 0.75) ** 1.4;
+  for (let i = -1; i <= 1; i++) {
+    const shown = Math.max(0, Math.min(1, (k - (i + 1) * 0.03) / 0.13));
+    if (shown <= 0) continue;
+    const len = size * (i === 0 ? 1.15 : 0.92);
+    const x0 = cx + i * size * 0.27 + len * 0.24, y0 = cy - len * 0.5 + i * size * 0.05;
+    const x1 = x0 - len * 0.5, y1 = y0 + len;
+    const bend = size * 0.07;
+    g.save();
+    g.beginPath();
+    g.rect(cx - size * 2, y0 - size * 0.1, size * 4, len * shown + size * 0.1);
+    g.clip();
+    for (const [w, c] of [[0.075, "rgba(255,24,48,0.4)"], [0.042, "rgba(255,62,78,0.95)"], [0.016, "rgba(255,232,222,1)"]] as const) {
+      const t = size * w * thin;
+      const mx = (x0 + x1) / 2 + bend, my = (y0 + y1) / 2 + bend * 0.5;
+      g.fillStyle = c;
+      g.beginPath();
+      g.moveTo(x0, y0);
+      g.quadraticCurveTo(mx + t, my + t * 0.4, x1, y1);
+      g.quadraticCurveTo(mx - t, my - t * 0.4, x0, y0);
+      g.fill();
+    }
+    g.restore();
+  }
+}
+// 바닥 핏자국 — 도트 몇 방울(모양·크기는 seed로 제각각)
+function drawDrip(g: CanvasRenderingContext2D, x: number, y: number, alpha: number, seed: number) {
+  const px = Math.round(x / 2) * 2, py = Math.round(y / 2) * 2;
+  const wide = 2 + (seed % 3) * 2; // 2·4·6
+  g.save();
+  g.globalAlpha = alpha * 0.8;
+  g.fillStyle = "#6d0c1b";
+  g.fillRect(px, py, wide + 2, 2);
+  if (seed % 3) g.fillRect(px + (seed % 2) * 2, py + 2, wide, 2);
+  if (seed % 4 > 1) g.fillRect(px - 6 + (seed % 5) * 4, py - 4 + (seed % 7 > 3 ? 8 : 0), 2, 2);
+  g.fillStyle = "#a81b30";
+  g.fillRect(px + (seed % 2) * 2, py, 2, 2);
+  g.restore();
+}
+
+function nameTag(g: CanvasRenderingContext2D, text: string, x: number, y: number, dpr: number, kind: "wolf" | "sheep" | "ghost" | "me", hurt = -1) {
   const label = text.length > 10 ? text.slice(0, 10) + "…" : text;
   const w = g.measureText(label).width + 12 * dpr;
   const h = 17 * dpr;
@@ -2458,8 +2587,8 @@ function nameTag(g: CanvasRenderingContext2D, text: string, x: number, y: number
   g.roundRect(x - w / 2, y - h / 2, w, h, h / 2);
   g.fill();
   if (kind === "sheep" || kind === "me") {
-    g.strokeStyle = kind === "me" ? "#00e5a0" : "rgba(255,255,255,0.85)";
-    g.lineWidth = 1.2 * dpr;
+    g.strokeStyle = hurt >= 0 ? `rgba(255,${70 + 60 * hurt},${84 + 50 * hurt},1)` : kind === "me" ? "#00e5a0" : "rgba(255,255,255,0.85)";
+    g.lineWidth = (hurt >= 0 ? 1.6 : 1.2) * dpr;
     g.stroke();
   }
   g.fillStyle = kind === "ghost" ? "rgba(241,244,246,0.6)" : "#f1f4f6";

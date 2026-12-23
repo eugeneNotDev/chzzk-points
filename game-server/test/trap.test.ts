@@ -1,9 +1,11 @@
 import { Game, type MapData } from "../src/game";
 import { RULES } from "../src/rules";
 import map from "./test-map.json";
+// 한 대 버티기는 hits.test.ts에서 따로 확인 — 여기선 맞으면 바로 잡히게
+const oneHit = (g: Game) => { g.guardSec = -99; return g; };
 const ok = (c: unknown, m: string) => console.log(c ? "ok - " + m : "FAIL - " + m);
 const run = (g: Game, sec: number) => { const n = Math.round(sec * RULES.tickHz); for (let i = 0; i < n; i++) g.tick(1 / RULES.tickHz); };
-const g = new Game(map as MapData, "OWNER");
+const g = oneHit(new Game(map as MapData, "OWNER"));
 g.join("OWNER", "유진"); g.join("a", "양1"); g.join("b", "양2");
 for (const id of ["OWNER","a","b"]) g.setJoined(id, true);
 g.start(); run(g, RULES.releaseSec + 0.2);

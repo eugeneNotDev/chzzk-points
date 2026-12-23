@@ -6,7 +6,7 @@
 // 방(판)은 하나뿐이라 Durable Object 하나("main")가 모든 연결과 판정을 맡음.
 import { DurableObject } from "cloudflare:workers";
 import { Game, type MapData, type Result } from "./game";
-import { RULES } from "./rules";
+import { RULES, RULES2 } from "./rules";
 import { DYE_COUNT, LOOK_LIMITS } from "./looks";
 import { MAPS } from "./maps";
 
@@ -54,6 +54,8 @@ export class Room extends DurableObject<Env> {
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
     this.game = new Game(MAPS, env.OWNER_ID);
+    // 고른 규칙(1대·2대)은 모두 나갔다 와도 그대로
+    void ctx.blockConcurrencyWhile(async () => this.game.setHits((await ctx.storage.get<number>("hits")) ?? 1));
   }
 
   async fetch(_req: Request): Promise<Response> {
@@ -248,6 +250,10 @@ export class Room extends DurableObject<Env> {
           const err = this.game.start(m.cmd === "practice", m.cmd === "wolfpractice");
           if (err) this.send(conn.ws, JSON.stringify({ t: "err", error: err }));
         } else if (m.cmd === "abort") this.game.abort();
+        else if (m.cmd === "hits") {
+          this.game.setHits(Number(m.n));
+          await this.ctx.storage.put("hits", this.game.hits);
+        }
         else if (m.cmd === "wolf" && typeof m.id === "string") this.game.setWolf(m.id);
         else if (m.cmd === "give" && typeof m.k === "string") this.game.giveTest(id, m.k);
         this.rosterDirty = true;
@@ -275,7 +281,7 @@ export class Room extends DurableObject<Env> {
       if (m.key !== (await this.watchKey())) return conn.ws.close(4003, "bad_key");
       conn.watch = true;
       // 방송 화면은 주인 캐릭터를 따라감(follow)
-      this.send(conn.ws, JSON.stringify({ t: "hello", you: null, id: null, admin: false, rules: RULES, follow: this.env.OWNER_ID }));
+      this.send(conn.ws, JSON.stringify({ t: "hello", you: null, id: null, admin: false, rules: RULES, rules2: RULES2, follow: this.env.OWNER_ID }));
       this.send(conn.ws, JSON.stringify(this.game.roster()));
       return;
     }
@@ -319,7 +325,7 @@ export class Room extends DurableObject<Env> {
     }
     const me = conn.id ? this.game.players.get(conn.id) : null;
     const watchKey = conn.admin ? await this.watchKey() : undefined;
-    this.send(conn.ws, JSON.stringify({ t: "hello", you: me ? me.idx : null, id: conn.id, admin: conn.admin, rules: RULES, watchKey, follow: this.env.OWNER_ID }));
+    this.send(conn.ws, JSON.stringify({ t: "hello", you: me ? me.idx : null, id: conn.id, admin: conn.admin, rules: RULES, rules2: RULES2, watchKey, follow: this.env.OWNER_ID }));
     this.send(conn.ws, JSON.stringify(this.game.roster()));
     this.rosterDirty = true;
   }

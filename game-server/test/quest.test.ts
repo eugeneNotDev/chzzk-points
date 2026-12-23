@@ -3,10 +3,12 @@ import { QUEST_GOALS, type QuestId } from "../src/quests";
 import { RULES } from "../src/rules";
 import map from "./test-map.json";
 import hospital from "../src/maps/hospital.json"; // 문이 있는 맵
+// 한 대 버티기는 hits.test.ts에서 따로 확인 — 여기선 맞으면 바로 잡히게
+const oneHit = (g: Game) => { g.guardSec = -99; return g; };
 const ok = (c: unknown, m: string) => console.log(c ? "ok - " + m : "FAIL - " + m);
 const run = (g: Game, sec: number) => { const n = Math.round(sec * RULES.tickHz); for (let i = 0; i < n; i++) g.tick(1 / RULES.tickHz); };
 const mk = (q: QuestId, n = 3, m: unknown = map) => {
-  const g = new Game(m as MapData, "OWNER");
+  const g = oneHit(new Game(m as MapData, "OWNER"));
   g.join("OWNER", "유진"); g.setJoined("OWNER", true);
   for (let i = 0; i < n; i++) { g.join("a" + i, "양" + i); g.setJoined("a" + i, true); }
   g.start(); run(g, RULES.releaseSec + 0.2);
@@ -18,7 +20,7 @@ const doTask = (g: Game, a: ReturnType<typeof mk>["a"], i: number) => {
   const t = (map as MapData).tasks[i]; a.x = t.x + 0.5; a.y = t.y + 0.5; a.want = null; a.taskIdx = i; a.acting = true; a.taskProg = 0.999; a.dx = a.dy = 0; run(g, 0.1);
 };
 { // 서로 다른 퀘스트, 늑대는 없음
-  const g = new Game(map as MapData, "OWNER"); g.join("OWNER", "u"); g.setJoined("OWNER", true);
+  const g = oneHit(new Game(map as MapData, "OWNER")); g.join("OWNER", "u"); g.setJoined("OWNER", true);
   for (let i = 0; i < 10; i++) { g.join("a" + i, "x"); g.setJoined("a" + i, true); }
   g.start(); const qs = [...g.players.values()].map((p) => p.quest?.id);
   ok(qs[0] === undefined, "늑대는 퀘스트 없음"); ok(new Set(qs.slice(1)).size === 10, "10명 모두 다른 퀘스트");
@@ -43,5 +45,5 @@ const doTask = (g: Game, a: ReturnType<typeof mk>["a"], i: number) => {
     ok(a.quest!.st === "done", "문 3번 닫기"); } }
 { const { g, a, w } = mk("task2"); a.x = 12.5; a.y = 3.5; w.x = 14.6; w.y = 3.5; for (let i = 0; i < 3; i++) { w.catchReadyAt = 0; (g as any).wolfSwing(w, false); } ok(a.stats.dodge === 3, "헛손질 피하기 " + a.stats.dodge); }
 { const { g, w, end } = mk("task2"); for (const id of ["a1", "a2"]) { g.players.get(id)!.item = null; (g as any).catchSheep(w, g.players.get(id)); } ok(end().stats.last, "혼자 남아 승리"); }
-{ const g = new Game(map as MapData, "OWNER"); g.join("OWNER", "u"); g.join("a0", "x"); g.setJoined("a0", true); g.start(true); run(g, 11); const a = g.players.get("a0")!; a.quest = { id: "nohide", n: 0, st: "on" }; g.timeLeft = 0; run(g, 0.2); ok(g.result!.players.find((p) => p.id === "a0")!.bonus === 0, "연습 판은 보너스 없음"); }
+{ const g = oneHit(new Game(map as MapData, "OWNER")); g.join("OWNER", "u"); g.join("a0", "x"); g.setJoined("a0", true); g.start(true); run(g, 11); const a = g.players.get("a0")!; a.quest = { id: "nohide", n: 0, st: "on" }; g.timeLeft = 0; run(g, 0.2); ok(g.result!.players.find((p) => p.id === "a0")!.bonus === 0, "연습 판은 보너스 없음"); }
 void QUEST_GOALS;
