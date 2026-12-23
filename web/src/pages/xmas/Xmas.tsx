@@ -160,6 +160,10 @@ function XmasPage() {
   );
 }
 
+// 트리의 눈·별똥별·반짝임은 이벤트 연출이라 운영체제에서 애니메이션을 꺼 둔 PC에서도 움직임(칭호와 같은 방식).
+// 움직임 값을 --mv에 담아 두면 .mv가 그 설정보다 우선해서 적용함
+const mv = (animation?: string) => (animation ? { "--mv": animation } : {}) as CSSProperties;
+
 // ---------- 트리 ----------
 function Tree({ state, selectedId, onSelect, onOpenOwner, live, fresh }: { state?: TreeState; selectedId: number | null; onSelect: (id: number) => void; onOpenOwner: () => void; live?: boolean; fresh?: number | null }) {
   const count = state?.count ?? 0;
@@ -174,23 +178,23 @@ function Tree({ state, selectedId, onSelect, onOpenOwner, live, fresh }: { state
   return (
     <section className={`${styles.tree} ${live ? styles.treeLive : ""}`} aria-label="편지 트리">
       {sky.map((k, i) => (
-        <span key={i} aria-hidden="true" className={styles.dot} style={{ left: `${k.x}%`, top: `${k.y}%`, width: k.s, height: k.s, background: "#dfe7ff", opacity: k.op, animation: k.anim ? `xmasTwinkle ${k.anim}` : undefined }} />
+        <span key={i} aria-hidden="true" className={`${styles.dot} ${styles.mv}`} style={{ left: `${k.x}%`, top: `${k.y}%`, width: k.s, height: k.s, background: "#dfe7ff", opacity: k.op, ...mv(k.anim ? `xmasTwinkle ${k.anim}` : undefined) }} />
       ))}
       {count >= 20 &&
         mets.map((m, i) => (
-          <span key={i} aria-hidden="true" className={styles.meteor} style={{ left: pctX(m.x), top: pctY(m.y), width: m.len, animation: `xmasMeteor ${m.dur}s cubic-bezier(.3,.1,.6,1) ${m.delay}s infinite` }}>
+          <span key={i} aria-hidden="true" className={`${styles.meteor} ${styles.mv}`} style={{ left: pctX(m.x), top: pctY(m.y), width: m.len, ...mv(`xmasMeteor ${m.dur}s cubic-bezier(.3,.1,.6,1) ${m.delay}s infinite`) }}>
             <span />
             <i />
           </span>
         ))}
       {count >= 10 &&
         snow.map((f, i) => (
-          <span key={i} aria-hidden="true" className={styles.flakeFall} style={{ left: `${f.left}%`, animationDuration: `${f.dur}s`, animationDelay: `${f.delay}s` }}>
-            <span className={styles.flake} style={{ top: `${f.top}%`, width: f.size, height: f.size, opacity: f.op, filter: f.blur ? `blur(${f.blur}px)` : undefined, animationDuration: `${f.sway}s`, animationDelay: `${f.delay}s` }} />
+          <span key={i} aria-hidden="true" className={`${styles.flakeFall} ${styles.mv}`} style={{ left: `${f.left}%`, ...mv(`xmasFall ${f.dur}s linear ${f.delay}s infinite`) }}>
+            <span className={`${styles.flake} ${styles.mv}`} style={{ top: `${f.top}%`, width: f.size, height: f.size, opacity: f.op, filter: f.blur ? `blur(${f.blur}px)` : undefined, ...mv(`xmasSway ${f.sway}s ease-in-out ${f.delay}s infinite alternate`) }} />
           </span>
         ))}
       {dust.map((d, i) => (
-        <span key={i} aria-hidden="true" className={styles.dot} style={{ left: pctX(d.x), top: pctY(d.y), width: d.s, height: d.s, background: d.c, opacity: d.op, animation: d.anim ? `xmasTwinkle ${d.anim}` : undefined }} />
+        <span key={i} aria-hidden="true" className={`${styles.dot} ${styles.mv}`} style={{ left: pctX(d.x), top: pctY(d.y), width: d.s, height: d.s, background: d.c, opacity: d.op, ...mv(d.anim ? `xmasTwinkle ${d.anim}` : undefined) }} />
       ))}
 
       <div aria-hidden="true" className={`${styles.apex} ${lit ? styles.apexLit : ""}`} style={{ left: pctX(APEX.x), top: pctY(APEX.y) }}>
@@ -246,7 +250,7 @@ function StarButton({ star, at, selected, onSelect, fresh }: { star: Star; at: {
       onClick={() => onSelect(star.id)}
       style={{ left: pctX(at.x), top: pctY(at.y), "--tint": c[1], "--halo": c[2] } as CSSProperties}
     >
-      <span aria-hidden="true" className={styles.rays} style={{ animation: anim }}>
+      <span aria-hidden="true" className={`${styles.rays} ${styles.mv}`} style={mv(anim)}>
         <span style={{ width: lk.ray }} />
         <span style={{ height: lk.ray }} />
       </span>

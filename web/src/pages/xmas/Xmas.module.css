@@ -51,15 +51,15 @@
   background: #fff;
   box-shadow: 0 0 6px 2px rgba(255, 255, 255, 0.9), 0 0 16px 4px rgba(170, 200, 255, 0.6);
 }
+.tree .mv {
+  animation: var(--mv) !important;
+}
 .flakeFall {
   position: absolute;
   top: 0;
   height: 100%;
   width: 8px;
   pointer-events: none;
-  animation-name: xmasFall;
-  animation-timing-function: linear;
-  animation-iteration-count: infinite;
 }
 .flake {
   position: absolute;
@@ -67,10 +67,6 @@
   display: block;
   border-radius: 50%;
   background: radial-gradient(circle, #fff 0%, rgba(255, 255, 255, 0.85) 45%, rgba(255, 255, 255, 0) 100%);
-  animation-name: xmasSway;
-  animation-timing-function: ease-in-out;
-  animation-iteration-count: infinite;
-  animation-direction: alternate;
 }
 
 /* 꼭대기 별 */
