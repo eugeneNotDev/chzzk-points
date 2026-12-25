@@ -40,6 +40,8 @@ export type Rules = {
   itemChance?: number; extRange?: number; extAngle?: number; extSec?: number; extSlowMul?: number; bananaSlipSec?: number;
   winReward?: number; ghostReward?: number; taskReward?: number; taskRewardMax?: number;
   questReward?: number;
+  dangerRange?: number; dangerRangeRage?: number; wolfView?: number; catchDistY?: number; whiffStunSec?: number;
+  trapDisarmSec?: number; trapDisarmDist?: number; ghostDoorCooldown?: number; timeSwingSec?: number;
   guardSec?: number; hurtRunSec?: number; hurtMul?: number; bleedSec?: number; hurtStunSec?: number;
   fakeSec?: number; fakeCooldown?: number; lightsTasks?: number; lightsSec?: number; lightsView?: number;
   alarmDelay?: number; alarmRingSec?: number; xraySec?: number; charmStunSec?: number;
@@ -84,7 +86,7 @@ export type GameEvent =
   | { e: "got"; i: number; k: ItemKind } | { e: "item"; i: number; k: ItemKind; d: number } | { e: "exthit"; i: number }
   | { e: "slip"; i: number; x: number; y: number } | { e: "swing"; i: number; d: number; hit: boolean } | { e: "alarm"; x: number; y: number } | { e: "charm"; i: number; w: number } | { e: "hurt"; i: number; w: number }
   | { e: "emote"; i: number; k: number }
-  | { e: "trap"; i: number; x: number; y: number } | { e: "trapped"; i: number } | { e: "freed"; i: number; by: number }
+  | { e: "trap"; i: number; x: number; y: number } | { e: "trapped"; i: number } | { e: "freed"; i: number; by: number } | { e: "disarm"; i: number; x: number; y: number }
   | { e: "quest"; i: number } | { e: "fake"; i: number } | { e: "lights"; i: number }
   | { e: "search"; i: number; l: number; found: boolean };
 
@@ -117,6 +119,7 @@ type State = {
   sprintAt: number; // 위 값을 받은 시각(performance.now)
   item: ItemKind | null; // 들고 있는 아이템
   hits: 1 | 2; // 몇 대 맞으면 잡히는지
+  total: number | null; // 이번 판 전체 시간(초) — 사람 수에 따라 다름
   practice: boolean; // 지금 판이 연습 판인지
   lights: { n: number; ready: boolean; wait: number } | null; // 유령: 불 끄기까지 끝낸 임무 수·쓸 수 있는지·기다릴 초
   quest: QuestState | null; // 이번 판 내 퀘스트
@@ -129,7 +132,7 @@ type State = {
 
 const initial: State = {
   status: "idle", error: null, you: null, myId: null, admin: false, watch: false, phase: "lobby", map: "school", wolf: null, players: [],
-  result: null, rules: null, done: [], lockersLeft: 0, sprintIn: 0, sprintAt: 0, item: null, lights: null, quest: null, newAch: [], xrayIn: 0, practice: false, hits: 1, watchKey: null, spec: null, followId: null,
+  result: null, rules: null, done: [], lockersLeft: 0, sprintIn: 0, sprintAt: 0, item: null, lights: null, quest: null, newAch: [], xrayIn: 0, total: null, practice: false, hits: 1, watchKey: null, spec: null, followId: null,
 };
 
 let state: State = initial;
@@ -237,7 +240,7 @@ function onMessage(data: string) {
       if (m.you != null) send({ t: "look", look: savedLook() });
       break;
     case "roster":
-      set({ phase: m.ph as Phase, map: typeof m.map === "string" ? m.map : state.map, wolf: m.wolf as string | null, players: m.players as RosterPlayer[], result: (m.result as Result) ?? null, practice: m.practice === true, ...(m.hits !== undefined && m.hits !== state.hits ? { hits: m.hits as 1 | 2, rules: rulesFor(m.hits as number) } : {}) });
+      set({ phase: m.ph as Phase, map: typeof m.map === "string" ? m.map : state.map, wolf: m.wolf as string | null, players: m.players as RosterPlayer[], result: (m.result as Result) ?? null, practice: m.practice === true, total: typeof m.total === "number" ? m.total : null, ...(m.hits !== undefined && m.hits !== state.hits ? { hits: m.hits as 1 | 2, rules: rulesFor(m.hits as number) } : {}) });
       if (m.ph === "lobby") live.snaps = [];
       if (m.ph === "release" && state.newAch.length) set({ newAch: [] });
       break;

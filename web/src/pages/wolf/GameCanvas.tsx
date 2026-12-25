@@ -18,9 +18,9 @@ import trapUrl from "./trap.png"; // 덫 도트 그림(scripts/make-wolf-trap.py
 type Props = { assets: Assets; onEvent: (e: GameEvent) => void };
 
 // 시야 반지름(칸)
-const VIEW = { sheep: 5, ghost: 9, wolf: 6 }; // 시야(칸) — 늑대가 조금 더 멀리 봄(네루는 질주·문·사물함으로 버팀)
-const DANGER_RANGE_RAGE = 15; // 마지막 1분
-const DANGER_RANGE = 11; // 늑대가 이 거리(칸) 안이면 심장 소리·붉은 테두리 — 시야(5칸)보다 넉넉히 멀리서부터 알려줌
+const VIEW = { sheep: 5, ghost: 9, wolf: 5.2 }; // 시야(칸). 늑대는 서버 규칙(wolfView)이 오면 그 값을 씀
+const DANGER_RANGE_RAGE = 18; // 마지막 1분
+const DANGER_RANGE = 14; // 늑대가 이 거리(칸) 안이면 심장 소리·붉은 테두리 — 시야(5칸)보다 넉넉히 멀리서부터 알려줌
 const TOUCH = typeof matchMedia !== "undefined" && matchMedia("(pointer: coarse)").matches;
 const SKILL_MS = 1150; // 바늘이 한 바퀴 도는 시간
 const SKILL_ZONE = 46; // 성공 구간 크기(도)
@@ -113,7 +113,7 @@ function makeMover(info: MapInfo) {
   return Object.assign(mover, { hit });
 }
 
-type Hint = { kind: "task" | "locker" | "inLocker" | "open" | "board" | "break" | "stuck" | "rescue"; text: string } | null;
+type Hint = { kind: "task" | "locker" | "inLocker" | "open" | "board" | "break" | "stuck" | "rescue" | "disarm"; text: string } | null;
 type SkillResult = "ok" | "fail" | null;
 
 export function GameCanvas({ assets, onEvent }: Props) {
@@ -150,6 +150,9 @@ export function GameCanvas({ assets, onEvent }: Props) {
   // 겹쳐 그리는 HTML — 바뀔 때만 React 상태를 바꿈(매 프레임 다시 그리지 않게)
   const [hint, setHint] = useState<Hint>(null);
   const hintKey = useRef("");
+  const hintKind = useRef<NonNullable<Hint>["kind"] | null>(null); // 지금 안내에 뜬 것 — 행동 키를 누르면 이걸 함
+  const actWait = useRef(0); // 스킬 체크나 임무가 막 끝난 뒤 잠깐 — 연타하다가 옆의 문·숨는 곳까지 눌리지 않게
+  const ghostDoorAt = useRef(0); // 유령: 문을 다시 쓸 수 있는 시각
   const [taskName, setTaskName] = useState<string | null>(null);
   const [skillOn, setSkillOn] = useState<{ zone: number } | null>(null);
   const [skillResult, setSkillResult] = useState<SkillResult>(null);
@@ -179,13 +182,38 @@ export function GameCanvas({ assets, onEvent }: Props) {
     }
   }
 
-  // 임무 시작/그만두기 — 지금 임무 중이면 그만두고, 아니면 시작
+  // 행동 키(기본 Space) 하나로 — 스킬 체크 → (늑대) 잡기·문·숨는 곳 → (플레이어) 화면 안내에 뜬 것
+  function pressMain() {
+    const now = performance.now();
+    if (skill.current) {
+      actWait.current = now + 450;
+      return pressSkill();
+    }
+    const st = wolfState();
+    const snap = live.snaps[live.snaps.length - 1];
+    const row = snap?.p.find((r) => r[0] === st.you);
+    if (!snap || !row || now < actWait.current) return;
+    if (row[4] & F.wolf) {
+      // 닿는 플레이어가 있으면 잡기가 먼저. 없을 때만 숨는 곳 열어보기(열어보기는 헛손질이 아님)
+      const r = st.rules;
+      const reach = snap.p.some((q) => !(q[4] & (F.wolf | F.ghost | F.locker)) && Math.hypot((q[1] - row[1]) / 100 / (r?.catchDist ?? 1.05), (q[2] - row[2]) / 100 / (r?.catchDistY ?? 1.3)) <= 1.15);
+      return send(!reach && hintKind.current === "open" ? { t: "locker" } : { t: "act", on: true });
+    }
+    if (row[4] & F.task) return; // 임무 중엔 스킬 체크에만 씀 — 연타하다 임무가 꺼지지 않게(그만두려면 움직이기)
+    const k = hintKind.current;
+    if (k === "locker" || k === "inLocker") send({ t: "locker" });
+    else if (k === "task" || k === "board" || k === "rescue" || k === "disarm") toggleTask();
+  }
+
+  // 임무 시작/그만두기 — 지금 임무 중이면 그만두고, 아니면 시작(폰 임무 버튼도 이걸 씀)
   function toggleTask() {
     const st = wolfState();
     const snap = live.snaps[live.snaps.length - 1];
     const row = snap?.p.find((r) => r[0] === st.you);
     const starting = !(row && row[4] & F.task);
-    send({ t: "act", on: starting });
+    const k = hintKind.current;
+    send({ t: "act", on: starting, ...(k === "board" || k === "task" ? { k } : {}) });
+    if (starting && k === "board" && row && row[4] & F.ghost) ghostDoorAt.current = performance.now() + (st.rules?.ghostDoorCooldown ?? 5) * 1000;
     if (starting && hintKey.current.startsWith("task")) playSfx("task-start", 0.8);
   }
 
@@ -261,13 +289,13 @@ export function GameCanvas({ assets, onEvent }: Props) {
         return;
       }
       e.preventDefault();
+      // 설정을 닫은 뒤 설정 버튼에 남은 선택을 풂 — 행동 키(Space)가 그 버튼을 다시 누르지 않게
+      if (document.activeElement instanceof HTMLElement && document.activeElement !== document.body) document.activeElement.blur();
       if (MOVE.has(a)) {
         keys.current.add(e.code);
         pushInput();
       } else if (e.repeat) return;
-      else if (a === "act") toggleTask();
-      else if (a === "locker") send({ t: "locker" });
-      else if (a === "skill") pressSkill();
+      else if (a === "act") pressMain();
       else if (a === "sprint") trySprint();
       else if (a === "item") fireItem();
     };
@@ -342,6 +370,7 @@ export function GameCanvas({ assets, onEvent }: Props) {
       const key = h ? h.kind + h.text : "";
       if (key === hintKey.current) return;
       hintKey.current = key;
+      hintKind.current = h?.kind ?? null;
       setHint(h);
     };
     let shownTask: string | null = null;
@@ -457,7 +486,7 @@ export function GameCanvas({ assets, onEvent }: Props) {
             setRoleUi(r);
           }
         }
-        const can = !!row && (row[4] & F.ghost ? st.phase === "play" : row[4] & F.wolf ? st.phase === "play" && !!rules?.trapCooldown : st.phase === "play" || st.phase === "release") && !!rules?.sprintSec;
+        const can = !!row && (row[4] & F.ghost ? st.phase === "play" && (live.snaps[live.snaps.length - 1]?.tl ?? 0) > (rules?.rageSec ?? 60) : row[4] & F.wolf ? st.phase === "play" && !!rules?.trapCooldown : st.phase === "play" || st.phase === "release") && !!rules?.sprintSec;
         const trapsLeft = row && row[4] & F.wolf ? Math.max(0, (rules?.trapMax ?? 3) - (live.snaps[live.snaps.length - 1]?.tr?.length ?? 0) / 6) : undefined;
         const ui = can ? { left: Math.max(0, Math.ceil((sprint.current.readyAt - now) / 1000)), active: now < sprint.current.until, traps: trapsLeft } : null;
         const key = ui ? `${ui.left}:${ui.active}:${ui.traps}` : "";
@@ -518,6 +547,10 @@ export function GameCanvas({ assets, onEvent }: Props) {
             swings.push({ x: r[1] / 100, y: r[2] / 100, ang, at: now, hit: e.hit });
             lunges.set(e.i, { at: now, ang });
             if (!e.hit) playSfx("swing", volAt(r[1] / 100, r[2] / 100, 0.8));
+            if (!e.hit && e.i === povId) {
+              stunWhy = "헛손질! 잠깐 못 움직여요";
+              stunWhyUntil = now + 1800;
+            }
           }
         } else if (e.e === "catch") {
           // 잡힌 자리에서 붉게 번쩍 — 잡힌 사람과 늑대 화면은 흔들림
@@ -608,6 +641,9 @@ export function GameCanvas({ assets, onEvent }: Props) {
         } else if (e.e === "freed") {
           const r = rowOf(e.i);
           if (r) flashes.push({ x: r[1] / 100, y: r[2] / 100 - 0.5, at: now, color: "62,230,168" });
+        } else if (e.e === "disarm") {
+          flashes.push({ x: e.x / 100, y: e.y / 100 - 0.2, at: now, color: "62,230,168" });
+          playSfx("item-use", volAt(e.x / 100, e.y / 100, 0.8));
         } else if (e.e === "emote") {
           emotes.set(e.i, { k: e.k, at: now });
         } else if (e.e === "charm") {
@@ -838,7 +874,7 @@ export function GameCanvas({ assets, onEvent }: Props) {
           }
         });
         // 문 — 네루는 열린 문·닫힌 문 둘 다(여닫기), 늑대는 닫힌 문(부수기)
-        const want = (me.flags & F.wolf) !== 0 ? "1" : (me.flags & F.ghost) === 0 ? "01" : "";
+        const want = (me.flags & F.wolf) !== 0 ? "1" : (me.flags & F.ghost) === 0 || now >= ghostDoorAt.current ? "01" : "";
         let bb = rules.boardDist ?? 0;
         (info.boards ?? []).forEach((b, k) => {
           if (!want || !want.includes((snap.b ?? "")[k] ?? "0")) return;
@@ -869,8 +905,12 @@ export function GameCanvas({ assets, onEvent }: Props) {
       const viewR = (canvas.width - ox) / s / TILE + 3;
       const viewT = -oy / s / TILE - 3;
       const viewB = (canvas.height - oy) / s / TILE + 4;
+      // 화면 안이면서 내 시야 근처인지(칸) — 어둠에 완전히 가려질 것까지 빛 번짐으로 그리느라 느려지지 않게
+      const sight = watch ? Infinity : (iAmGhost ? VIEW.ghost : Math.max(VIEW.sheep, rules?.wolfView ?? VIEW.wolf)) + 2;
+      const seen = (x0: number, y0: number, x1: number, y1: number) =>
+        x1 >= viewL && x0 <= viewR && y1 >= viewT && y0 <= viewB && (!me || Math.hypot(Math.max(x0 - me.x, 0, me.x - x1), Math.max(y0 - me.y, 0, me.y - y1)) <= sight);
       for (const f of info.front ?? []) {
-        if (f.base < viewT || f.y / TILE > viewB || (f.x + f.w) / TILE < viewL || f.x / TILE > viewR) continue;
+        if (!seen(f.x / TILE, f.y / TILE, (f.x + f.w) / TILE, Math.max(f.base, (f.y + f.h) / TILE))) continue;
         items.push({ key: f.base, draw: () => g.drawImage(assets.front, f.x, f.y, f.w, f.h, f.x, f.y, f.w, f.h) });
       }
       // 문 — 유리 미닫이문. 가로 출입구는 문 두 짝이 양쪽 벽으로 밀려 들어가고(시트 0 닫힘 → 7 열림),
@@ -910,6 +950,7 @@ export function GameCanvas({ assets, onEvent }: Props) {
           // 0 닫힘 ~ 1 활짝 열림
           const open = st0 === "1" ? 1 - p : st0 === "0" ? p : 1;
           const [[x0, y0], [, y1]] = b.tiles;
+          if (!seen(x0 - 1, Math.min(y0, y1) - 2, x0 + 3, Math.max(y0, y1) + 2)) return;
           const horiz = y0 === y1;
           const near = k === nearBoard;
           if (!horiz) {
@@ -1047,10 +1088,12 @@ export function GameCanvas({ assets, onEvent }: Props) {
       // 덫 — 모두에게 보임(어둠 속이면 시야 안에서만). 걸린 사람 번호·남은 시간·풀어 주는 진행
       const trArr = snap.tr ?? [];
       const trapKeys = new Set<string>();
+      const disarming: { x: number; y: number; prog: number }[] = []; // 누가 해체 중인 덫
       const trappedSet = new Map<number, { left: number; prog: number; x: number; y: number }>();
       for (let i = 0; i + 5 < trArr.length; i += 6) {
         const tx = trArr[i] / 100, ty = trArr[i + 1] / 100, tst = trArr[i + 2], tprog = trArr[i + 3] / 100, tleft = trArr[i + 4] / 10, tby = trArr[i + 5];
         if (tst === 2 && tby >= 0) trappedSet.set(tby, { left: tleft, prog: tprog, x: tx, y: ty });
+        if (tst === 1 && tprog > 0) disarming.push({ x: tx, y: ty, prog: tprog });
         const tk = `${trArr[i]},${trArr[i + 1]}`;
         trapKeys.add(tk);
         let fx = trapFx.get(tk);
@@ -1136,7 +1179,7 @@ export function GameCanvas({ assets, onEvent }: Props) {
       if (!iAmWolf) {
         info.tasks.forEach((tk, i) => {
           const o = tk.obj;
-          if (!o || (!watch && done.has(i))) return;
+          if (!o || (!watch && done.has(i)) || !seen(o.x / TILE, o.y / TILE, (o.x + o.w) / TILE, (o.y + o.h) / TILE)) return;
           const near = i === nearTask;
           items.push({
             key: (o.y + o.h) / TILE + 0.001,
@@ -1178,7 +1221,7 @@ export function GameCanvas({ assets, onEvent }: Props) {
       if (lockerOn) {
         info.lockers.forEach((l, i) => {
           const o = l.obj;
-          if (!o) return;
+          if (!o || !seen(o.x / TILE, o.y / TILE, (o.x + o.w) / TILE, (o.y + o.h) / TILE)) return;
           const near = i === nearLocker;
           items.push({
             key: (o.y + o.h) / TILE + 0.001,
@@ -1235,7 +1278,7 @@ export function GameCanvas({ assets, onEvent }: Props) {
         if (ghost && !(watch || iAmGhost)) continue;
         const rp = byIdx.get(p.idx);
         if (!rp) continue;
-        const sheet = characterSheet(rp.look);
+        const sheet = characterSheet(rp.look, true);
         if (!sheet) continue; // 외형 그림을 받는 중
         // 휘두를 때 앞으로 튀어 나갔다 돌아옴(0.24초) + 휘두르기 동작(6칸, 0.3초)
         const lg = lunges.get(p.idx);
@@ -1500,7 +1543,7 @@ export function GameCanvas({ assets, onEvent }: Props) {
       dg.fillRect(0, 0, dark.width, dark.height);
       let radius = 0;
       if (me && !(iAmWolf && snap.ph === "release")) {
-        radius = iAmWolf ? VIEW.wolf : iAmGhost ? VIEW.ghost : VIEW.sheep;
+        radius = iAmWolf ? (rules?.wolfView ?? VIEW.wolf) : iAmGhost ? VIEW.ghost : VIEW.sheep;
         // 소화기 맞은 늑대는 바로 앞만 보임
         if (iAmWolf && me.flags & F.ext) radius = 1.6;
         else if (iAmWolf) {
@@ -1633,6 +1676,21 @@ export function GameCanvas({ assets, onEvent }: Props) {
           g.fillStyle = "#ffd27a";
           g.fillRect(sx - w / 2, sy + 11 * udpr, w * (p.prog / 100), 3 * udpr);
         }
+      }
+
+      // 덫 해체 진행 막대 — 덫 위에
+      for (const q of disarming) {
+        if (me && Math.hypot(q.x - me.x, q.y - me.y) > radius * 0.85) continue;
+        const [sx, sy] = toScreen(q.x, q.y - 0.75);
+        const w = 46 * udpr, h = 5 * udpr;
+        g.fillStyle = "rgba(10,12,20,0.85)";
+        g.beginPath();
+        g.roundRect(sx - w / 2 - 1.5 * udpr, sy - 1.5 * udpr, w + 3 * udpr, h + 3 * udpr, 4 * udpr);
+        g.fill();
+        g.fillStyle = "#3ee6a8";
+        g.beginPath();
+        g.roundRect(sx - w / 2, sy, Math.max(h, w * q.prog), h, h / 2);
+        g.fill();
       }
 
       // 위치 공개 표시 — 두 가지를 모양·색으로 구분
@@ -1802,12 +1860,12 @@ export function GameCanvas({ assets, onEvent }: Props) {
         if (wolf) {
           const d = Math.hypot(wolf.x - me.x, wolf.y - me.y);
           // 마지막 1분엔 더 멀리서부터 들림(늑대 위치를 안 보여주는 대신)
-          const range = rage ? DANGER_RANGE_RAGE : DANGER_RANGE;
+          const range = rage ? (rules?.dangerRangeRage ?? DANGER_RANGE_RAGE) : (rules?.dangerRange ?? DANGER_RANGE);
           if (d < range) {
-            // 거리만 보고 정해지게(마지막 1분에 범위가 넓어져도 같은 거리면 같은 박자). k: 11칸 이상 0 ~ 1.5칸 이하 1
-            const k = Math.max(0.01, Math.min(1, 1 - (d - 1.5) / 9.5));
+            // 거리만 보고 정해지게(마지막 1분에 범위가 넓어져도 같은 거리면 같은 박자). k: 14칸 이상 0 ~ 1.5칸 이하 1
+            const k = Math.max(0.01, Math.min(1, 1 - (d - 1.5) / 12.5));
             dangerK = k;
-            // 박자 간격 — 11칸 1.4초 · 8칸 0.9초 · 5칸 0.56초 · 3칸 0.41초 · 바로 옆 0.33초.
+            // 박자 간격 — 13칸부터 1.8초 · 11칸 1.4초 · 8칸 0.9초 · 5칸 0.56초 · 3칸 0.41초 · 바로 옆 0.33초.
             // 기다리는 동안 거리가 바뀌면 바로 따라가게, 정해 둔 시각 대신 조금씩 채움
             beatFill += (sdt * 1000) / Math.min(1800, 330 * Math.exp(0.152 * Math.max(0, d - 1.5)));
             if (beatFill >= 1) {
@@ -1868,6 +1926,29 @@ export function GameCanvas({ assets, onEvent }: Props) {
       // 방송 관전 화면도 주인 시점 안내(E 임무 등)를 똑같이 보여줌
       const pov = mine || (st.watch && !!me);
       const myTask = pov && !!me && (me.flags & F.task) !== 0;
+      // 늑대가 가까우면(8칸) 임무·덫보다 숨기가 먼저 — 임무 물건 옆에 숨는 곳이 있는 자리에서 급할 때 바로 숨게
+      const wolfPos = list.find((p) => p.flags & F.wolf);
+      const canHide = nearLocker >= 0 && !iAmGhost && st.lockersLeft > 0;
+      const hideFirst = canHide && !!me && !!wolfPos && Math.hypot(wolfPos.x - me.x, wolfPos.y - me.y) <= 8;
+      // 해체할 수 있는 덫 — 벽·닫힌 문 너머는 빼고(서버 nearTrap과 같은 판정)
+      let trapNear: { prog: number } | null = null;
+      if (me && !iAmWolf && !iAmGhost) {
+        let bt = rules?.trapDisarmDist ?? 0;
+        for (let i = 0; i + 5 < trArr.length; i += 6) {
+          if (trArr[i + 2] !== 1) continue;
+          const tx = trArr[i] / 100, ty = trArr[i + 1] / 100, d = Math.hypot(tx - me.x, ty - me.y);
+          if (d > bt) continue;
+          let clear = true;
+          for (let f = 0; f <= 1 && clear; f += 0.05) {
+            const qx = Math.floor(me.x + (tx - me.x) * f), qy = Math.floor(me.y + (ty - me.y) * f);
+            const bk = boardTile.get(qy * info.w + qx);
+            clear = info.solid[qy]?.[qx] !== "#" && !(bk !== undefined && (snap.b ?? "")[bk] === "1");
+          }
+          if (!clear) continue;
+          bt = d;
+          trapNear = { prog: trArr[i + 3] };
+        }
+      }
       const inLocker = !!povRow && (povRow[4] & F.locker) !== 0;
       if (!pov || (!me && !inLocker)) setHintOnce(null);
       else if (inLocker) {
@@ -1884,9 +1965,11 @@ export function GameCanvas({ assets, onEvent }: Props) {
       else if (iAmWolf)
         setHintOnce(nearBoard >= 0 ? { kind: "break", text: "문 부수기" } : nearLocker >= 0 ? { kind: "open", text: "사물함 열어보기" } : null);
       else if (myTask) setHintOnce(null);
+      else if (hideFirst) setHintOnce({ kind: "locker", text: `사물함에 숨기 · 남은 ${st.lockersLeft}번` });
+      else if (trapNear) setHintOnce({ kind: "disarm", text: trapNear.prog > 0 ? "덫 해체하는 중…" : "덫 해체" });
       else if (nearTask >= 0) setHintOnce({ kind: "task", text: info.tasks[nearTask].name });
       else if (nearBoard >= 0) setHintOnce({ kind: "board", text: (snap.b ?? "")[nearBoard] === "1" ? "문 열기" : "문 닫기" });
-      else if (nearLocker >= 0 && !iAmGhost && st.lockersLeft > 0) setHintOnce({ kind: "locker", text: `사물함에 숨기 · 남은 ${st.lockersLeft}번` });
+      else if (canHide) setHintOnce({ kind: "locker", text: `사물함에 숨기 · 남은 ${st.lockersLeft}번` });
       else setHintOnce(null);
 
       // 임무 진행 — 서버 값을 따라가되 사이를 부드럽게
@@ -1896,6 +1979,7 @@ export function GameCanvas({ assets, onEvent }: Props) {
         if (barRef.current) barRef.current.style.transform = `scaleX(${shownProg / 100})`;
         if (pctRef.current) pctRef.current.textContent = `${Math.round(shownProg)}%`;
       } else {
+        if (shownTask !== null) actWait.current = now + 450;
         setTaskOnce(null);
         shownProg = 0;
       }
@@ -1981,16 +2065,17 @@ export function GameCanvas({ assets, onEvent }: Props) {
           {hint.kind !== "stuck" && (
             <kbd className={styles.key}>
               {(() => {
-                const useAct = hint.kind === "task" || hint.kind === "board" || hint.kind === "break" || hint.kind === "rescue";
-                return TOUCH ? (useAct ? "임무" : "숨기") : keyLabel(getSettings().keys[useAct ? "act" : "locker"]);
+                const hide = hint.kind === "locker" || hint.kind === "inLocker" || hint.kind === "open";
+                return TOUCH ? (hide ? "숨기" : "임무") : keyLabel(getSettings().keys.act);
               })()}
             </kbd>
           )}
           <div className={styles.hintText}>
             {hint.kind === "task" && <small>눌러서 임무 시작</small>}
-            {hint.kind === "inLocker" && <small>{TOUCH ? "숨기를 누르면 나가요" : `${keyLabel(getSettings().keys.locker)}를 누르면 나가요`}</small>}
+            {hint.kind === "inLocker" && <small>{TOUCH ? "숨기를 누르면 나가요" : `${keyLabel(getSettings().keys.act)}를 누르면 나가요`}</small>}
+            {hint.kind === "disarm" && <small>{wolfState().rules?.trapDisarmSec ?? 3}초 걸려요 · 움직이면 처음부터</small>}
             {hint.kind === "open" && <small>안에 플레이어가 있으면 잡혀요</small>}
-            {hint.kind === "board" && <small>{hint.text === "문 닫기" ? "닫히면 아무도 못 지나가요 · 늑대는 부숴야 해요" : "닫힌 문은 나도 못 지나가요"}</small>}
+            {hint.kind === "board" && <small>{roleUi === "ghost" ? `유령은 ${wolfState().rules?.ghostDoorCooldown ?? 5}초마다 한 번` : hint.text === "문 닫기" ? "닫히면 아무도 못 지나가요 · 늑대는 부숴야 해요" : "닫힌 문은 나도 못 지나가요"}</small>}
             {hint.kind === "break" && <small>{wolfState().rules?.boardBreakSec ?? 2.5}초 동안 제자리에서 부숴요</small>}
             <strong>{hint.text}</strong>
           </div>
@@ -2016,7 +2101,7 @@ export function GameCanvas({ assets, onEvent }: Props) {
                 ? "좋아요!"
                 : TOUCH
                   ? "원이 뜨면 탭 · 임무 버튼을 다시 누르면 그만둬요"
-                  : `원이 뜨면 ${keyLabel(getSettings().keys.skill)} · 움직이거나 ${keyLabel(getSettings().keys.act)}를 다시 누르면 그만둬요`}
+                  : `원이 뜨면 ${keyLabel(getSettings().keys.act)} · 움직이면 그만둬요`}
           </small>
         </div>
       )}
@@ -2039,7 +2124,7 @@ export function GameCanvas({ assets, onEvent }: Props) {
         </div>
         {(() => {
           const wolf = roleUi === "wolf";
-          const actReady = !!hint && (hint.kind === "task" || hint.kind === "board" || hint.kind === "break" || hint.kind === "rescue");
+          const actReady = !!hint && (hint.kind === "task" || hint.kind === "board" || hint.kind === "break" || hint.kind === "rescue" || hint.kind === "disarm");
           const hideReady = !!hint && (hint.kind === "locker" || hint.kind === "inLocker" || hint.kind === "open");
           const door = hint?.kind === "board";
           const act = wolf
@@ -2048,6 +2133,8 @@ export function GameCanvas({ assets, onEvent }: Props) {
               : { icon: <Hand />, label: "잡기" }
             : hint?.kind === "rescue"
               ? { icon: <HandHelping />, label: "구출" }
+              : hint?.kind === "disarm"
+                ? { icon: <Wrench />, label: "해체" }
               : door
                 ? { icon: hint!.text === "문 닫기" ? <DoorClosed /> : <DoorOpen />, label: "문" }
               : { icon: <Wrench />, label: "임무" };
@@ -2219,7 +2306,7 @@ function SkillRing({ zone, needleRef }: { zone: number; needleRef: React.RefObje
         </g>
         <circle cx="60" cy="60" r="22" className={styles.skillHub} />
       </svg>
-      <span className={styles.skillKey}>{TOUCH ? "탭" : keyLabel(getSettings().keys.skill)}</span>
+      <span className={styles.skillKey}>{TOUCH ? "탭" : keyLabel(getSettings().keys.act)}</span>
     </div>
   );
 }

@@ -1,7 +1,7 @@
 // 늑대와 양떼 — 기기마다 저장하는 설정(소리 크기, 단축키).
 import { useSyncExternalStore } from "react";
 
-export type Action = "up" | "down" | "left" | "right" | "act" | "locker" | "skill" | "sprint" | "item";
+export type Action = "up" | "down" | "left" | "right" | "act" | "sprint" | "item";
 export type Settings = {
   sfx: number; // 효과음 크기 0~1
   heartbeat: number; // 심장 박동 크기 0~1(효과음 크기에 한 번 더 곱함)
@@ -15,11 +15,9 @@ export const ACTIONS: { id: Action; label: string }[] = [
   { id: "down", label: "아래로" },
   { id: "left", label: "왼쪽으로" },
   { id: "right", label: "오른쪽으로" },
-  { id: "act", label: "임무 시작 · 잡기" },
-  { id: "locker", label: "사물함 숨기 · 열기" },
-  { id: "skill", label: "스킬 체크" },
-  { id: "sprint", label: "질주 (플레이어)" },
-  { id: "item", label: "아이템 쓰기 (플레이어)" },
+  { id: "act", label: "행동 (임무 · 스킬 체크 · 문 · 숨기 · 잡기)" },
+  { id: "sprint", label: "질주 (늑대는 덫 놓기)" },
+  { id: "item", label: "아이템 쓰기 (유령은 불 끄기)" },
 ];
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -27,12 +25,25 @@ export const DEFAULT_SETTINGS: Settings = {
   heartbeat: 1,
   bgm: 0.8,
   vibrate: true,
-  keys: { up: "KeyW", down: "KeyS", left: "KeyA", right: "KeyD", act: "KeyE", locker: "KeyQ", skill: "Space", sprint: "ShiftLeft", item: "KeyF" },
+  keys: { up: "KeyW", down: "KeyS", left: "KeyA", right: "KeyD", act: "Space", sprint: "ShiftLeft", item: "KeyF" },
 };
+// 행동 키를 하나로 합치기 전에 쓰던 E — 다른 동작에 안 쓰면 계속 행동 키로 같이 됨
+const OLD_ACT = "KeyE";
 // 방향키는 바꾼 이동키와 상관없이 항상 같이 됨
 export const ARROWS: Partial<Record<Action, string>> = { up: "ArrowUp", down: "ArrowDown", left: "ArrowLeft", right: "ArrowRight" };
 
 const KEY = "chzzk_points_wolf_settings";
+// 저장된 단축키 — 예전(임무 E · 숨기 Q · 스킬 체크 Space 따로)에 저장한 것도 읽음.
+// 임무 키를 직접 바꿔 둔 사람은 그 키를 행동 키로, 그대로였으면 Space로
+function loadKeys(v: unknown): Settings["keys"] {
+  const d = DEFAULT_SETTINGS.keys;
+  if (!v || typeof v !== "object") return d;
+  const old = v as Record<string, unknown>;
+  const keys = { ...d };
+  for (const a of Object.keys(d) as Action[]) if (typeof old[a] === "string") keys[a] = old[a] as string;
+  if ("skill" in old && keys.act === OLD_ACT) keys.act = typeof old.skill === "string" ? old.skill : d.act;
+  return keys;
+}
 function load(): Settings {
   try {
     const v = JSON.parse(localStorage.getItem(KEY) || "null");
@@ -43,7 +54,7 @@ function load(): Settings {
         heartbeat: num(v.heartbeat, DEFAULT_SETTINGS.heartbeat),
         bgm: num(v.bgm, DEFAULT_SETTINGS.bgm),
         vibrate: v.vibrate !== false,
-        keys: { ...DEFAULT_SETTINGS.keys, ...(v.keys && typeof v.keys === "object" ? v.keys : {}) },
+        keys: loadKeys(v.keys),
       };
     }
   } catch {
@@ -125,5 +136,6 @@ export function actionOf(code: string): Action | null {
   const k = current.keys;
   for (const a of Object.keys(k) as Action[]) if (k[a] === code) return a;
   for (const a of Object.keys(ARROWS) as Action[]) if (ARROWS[a] === code) return a;
+  if (code === OLD_ACT) return "act";
   return null;
 }

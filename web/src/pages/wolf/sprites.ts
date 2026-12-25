@@ -102,9 +102,9 @@ export function useCharLoads() {
 }
 
 export type Assets = {
-  map: HTMLImageElement;
-  objects: HTMLImageElement; // 임무 물건·사물함만 따로 모은 그림(빛 테두리용)
-  front: HTMLImageElement; // 캐릭터 앞에 그려질 벽 앞면·가구만 모은 투명 그림
+  map: CanvasImageSource;
+  objects: CanvasImageSource; // 임무 물건·사물함만 따로 모은 그림(빛 테두리용)
+  front: CanvasImageSource; // 캐릭터 앞에 그려질 벽 앞면·가구만 모은 투명 그림
   doorH: HTMLImageElement | null; // 가로 출입구 유리 미닫이문(64×64, 8프레임 닫힘→열림). 없는 맵이면 null
   doorV: HTMLImageElement | null; // 세로 출입구 문 옆면(4×64 띠)
   info: MapInfo;
@@ -138,6 +138,21 @@ export function loadAssets(mapId = "school"): Promise<Assets> {
   }
   return p;
 }
+// 판에 들어가기 전에 큰 맵 그림 세 장을 미리 풀어 둠 — 안 그러면 게임 첫 화면에서 한꺼번에 풀리느라 시작하자마자 멈칫함.
+// 푼 그림은 메모리를 많이 써서(한 장 9MB쯤) 지금 맵 것만 갖고, 맵이 바뀌면 앞 맵 것은 버림
+let ready: { id: string; imgs: ImageBitmap[] } | null = null;
+export async function readyAssets(a: Assets): Promise<Assets> {
+  if (typeof createImageBitmap !== "function") return a;
+  try {
+    const imgs = await Promise.all([a.map, a.front, a.objects].map((i) => createImageBitmap(i as HTMLImageElement)));
+    const old = ready;
+    ready = { id: a.info.id, imgs };
+    if (old) setTimeout(() => old.imgs.forEach((i) => i.close()), 3000);
+    return { ...a, map: imgs[0], front: imgs[1], objects: imgs[2] };
+  } catch {
+    return a;
+  }
+}
 async function fetchJson<T>(url: string) {
   const r = await fetch(url);
   if (!r.ok) throw new Error("게임 정보를 못 불러왔어요");
@@ -170,11 +185,14 @@ export function partImage(part: AnyPart, i: number) {
 // 외형마다 다섯 부위를 한 번 합쳐 둔 그림(1536×320) — 매 프레임 여러 겹을 따로 그리지 않게.
 // 아직 받는 중인 부위가 있으면 null(다음 프레임에 다시 물어봄)
 const composed = new Map<string, HTMLCanvasElement>();
-export function characterSheet(look: Look): HTMLCanvasElement | null {
+// gentle: 게임 화면에서 부를 때 — 한 번에 한 명씩만 합쳐서(색 입히기가 무거움) 한 프레임에 몰리지 않게
+let composedAt = -1e9;
+export function characterSheet(look: Look, gentle = false): HTMLCanvasElement | null {
   const skin = look.skin ?? -1;
   const key = skin >= 0 ? `skin${skin}` : `${look.body}-${look.eyes}-${look.outfit}-${look.hair}-${look.acc}-${look.oc ?? 0}-${look.hc ?? 0}-${look.ac ?? 0}`;
   const c0 = composed.get(key);
   if (c0) return c0;
+  if (gentle && performance.now() - composedAt < 40) return null;
   const imgs: (HTMLImageElement | HTMLCanvasElement)[] = [];
   let waiting = false;
   const layers: [AnyPart, number][] = skin >= 0 ? [["skin", skin]] : PARTS.filter((p) => !(p === "acc" && look.acc < 0)).map((p) => [p, look[p]]);
@@ -191,6 +209,7 @@ export function characterSheet(look: Look): HTMLCanvasElement | null {
   const g = c.getContext("2d")!;
   for (const img of imgs) g.drawImage(img, 0, 0);
   composed.set(key, c);
+  composedAt = performance.now();
   return c;
 }
 

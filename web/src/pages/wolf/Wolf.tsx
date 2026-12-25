@@ -31,7 +31,7 @@ import {
   sendWolfPush,
 } from "../../lib/wolf";
 import { GameCanvas } from "./GameCanvas";
-import { characterSheetUrl, DYES, loadAssets, MAP_IDS, partUrl, PARTS, SHEET_H, SHEET_W, thumbSheetUrl, useCharLoads, type AnyPart, type Assets, type Part } from "./sprites";
+import { characterSheetUrl, DYES, loadAssets, MAP_IDS, readyAssets, partUrl, PARTS, SHEET_H, SHEET_W, thumbSheetUrl, useCharLoads, type AnyPart, type Assets, type Part } from "./sprites";
 import { previewBgm, setBgm, setBgmNear, stopBgm } from "./bgm";
 import { playSfx, setSfxSilent, unlockSfx } from "./sfx";
 import { AchieveDialog, NewAchievements, QuestCard } from "./Goals";
@@ -60,7 +60,7 @@ export default function Wolf() {
   useEffect(() => {
     if (!canEnter) return;
     let alive = true;
-    loadAssets(st.map).then(
+    loadAssets(st.map).then(readyAssets).then(
       (a) => {
         if (!alive) return;
         setAssets(a);
@@ -338,7 +338,7 @@ function AdminBar() {
               type="button"
               aria-pressed={st.hits === n}
               disabled={running}
-              title={n === 1 ? `한 대 맞으면 잡혀요. 늑대가 풀린 뒤 ${st.rules?.guardSec ?? 30}초 동안은 한 대 버텨요.` : "두 대 맞으면 잡혀요. 마지막 1분은 한 대예요. 6분 진행해요."}
+              title={n === 1 ? `한 대 맞으면 잡혀요. 늑대가 풀린 뒤 ${st.rules?.guardSec ?? 30}초 동안은 한 대 버텨요.` : "두 대 맞으면 잡혀요. 마지막 1분은 한 대예요. 6분쯤 진행해요."}
               onClick={() => send({ t: "admin", cmd: "hits", n })}
             >
               {n}대
@@ -401,7 +401,7 @@ function StatsStrip({ onGuide }: { onGuide: () => void }) {
   if (d.games + d.wolfGames === 0)
     return (
       <div className={`${styles.statsStrip} ${styles.statsNew}`}>
-        <span>처음이세요? 한 판은 {wolfState().hits === 2 ? 6 : 5}분이면 끝나요.</span>
+        <span>처음이세요? 한 판은 {wolfState().hits === 2 ? 6 : 5}분 안팎이면 끝나요.</span>
         <button type="button" onClick={onGuide}>
           하는 법 보기
         </button>
@@ -492,7 +492,7 @@ function Guide({ open, onClose }: { open: boolean; onClose: () => void }) {
       onClose={onClose}
       wide
       title="하는 법"
-      subtitle={`늑대 1명 vs 플레이어 모두 · 한 판 ${min}분`}
+      subtitle={`늑대 1명 vs 플레이어 모두 · 한 판 ${min}분쯤(사람 수에 따라 1분까지 달라져요)`}
       actions={
         <button type="button" className="btn btn-primary" onClick={onClose}>
           알겠어요
@@ -558,30 +558,38 @@ function Guide({ open, onClose }: { open: boolean; onClose: () => void }) {
           <div className={styles.gKeys}>
             <ul>
               <li>
-                {key("act", "임무")} 빛나는 물건 앞에서 임무 시작
+                {key("act", "임무")}
+                <span>
+                  {touch ? "임무·문·덫 해체·구출" : "임무·문·숨기·덫 해체·구출을 이 키 하나로"} — 가까이 가면 뜨는 안내대로 눌러요
+                </span>
               </li>
               <li>
-                {key("skill", "화면 탭")} 원이 뜨면 바늘이 금색 칸에 올 때
+                {key("act", "화면 탭")} <span>임무 중 원이 뜨면 바늘이 금색 칸에 올 때</span>
               </li>
+              {touch && (
+                <li>
+                  <kbd>숨기</kbd> <span>숨는 곳(사물함·옷장·관)에 숨기·나오기</span>
+                </li>
+              )}
               <li>
-                {key("act", "임무")} 출입구 문 닫기·열기 (늑대는 부숴야 지나가요)
+                {key("act", "잡기")} <span>늑대는 잡기·문 부수기{touch ? "" : "·숨는 곳 열어보기"} — 헛손질하면 {rules?.whiffStunSec ?? 1.5}초 멈춰요</span>
               </li>
             </ul>
             <ul>
               <li>
-                {key("locker", "숨기")} 숨는 곳(사물함·옷장·관)에 숨기·나오기
-              </li>
-              <li>
                 {key("sprint", "질주")}
                 <span>
-                  {rules?.sprintSec ?? 2}초 동안 빨라져요 · {rules?.sprintCooldown ?? 12}초마다 · 늑대는 같은 키로 <b>덫 놓기</b>(최대 {rules?.trapMax ?? 3}개, {rules?.trapCooldown ?? 15}초마다 · 모두에게 보여요)
+                  {rules?.sprintSec ?? 2}초 동안 빨라져요 · {rules?.sprintCooldown ?? 12}초마다 · 늑대는 같은 키로 <b>덫 놓기</b>(최대 {rules?.trapMax ?? 3}개, {rules?.trapCooldown ?? 15}초마다)
                 </span>
               </li>
               <li>
-                {key("item", "아이템")} 가진 아이템 쓰기
+                {key("item", "아이템")} <span>가진 아이템 쓰기</span>
               </li>
               <li>
-                {key("act", "구출")} 늑대 덫에 걸린 동료 옆에서 누르면 {rules?.trapRescueSec ?? 1.5}초 만에 풀어 줘요(혼자서는 {rules?.trapEscapeSec ?? 10}초 뒤 빠져나와요)
+                <kbd>덫</kbd>
+                <span>
+                  옆에서 {rules?.trapDisarmSec ?? 3}초 동안 해체할 수 있어요. 걸린 동료는 {rules?.trapRescueSec ?? 1.5}초 만에 구해요(혼자서는 {rules?.trapEscapeSec ?? 10}초)
+                </span>
               </li>
             </ul>
           </div>
@@ -601,7 +609,7 @@ function Guide({ open, onClose }: { open: boolean; onClose: () => void }) {
 
         <section className={styles.gSec}>
           <h5>
-            아이템 <small>임무를 끝내면 가끔 받아요 · 한 번에 하나</small>
+            아이템 <small>임무를 끝내면 가끔 받아요 · 한 번에 하나, 새로 받으면 바뀌어요</small>
           </h5>
           <ul className={styles.gItems}>
             {ITEMS.map((it) => (
@@ -637,8 +645,8 @@ function Guide({ open, onClose }: { open: boolean; onClose: () => void }) {
               잡히면 유령이 돼요. 느리지만 임무를 도울 수 있고, 한 번에 {rules?.ghostTaskCutSec ?? 1}초씩(한 판 최대 {rules?.ghostCutMaxSec ?? 40}초) 줄어요.
             </li>
             <li>
-              유령은 {key("sprint", "가짜 신호")} <b>가짜 신호</b>로 늑대에게 엉뚱한 곳을 표시하고({rules?.fakeCooldown ?? 25}초마다), 임무 {rules?.lightsTasks ?? 2}개를 끝낼 때마다{" "}
-              {key("item", "불 끄기")} <b>불 끄기</b>로 늑대 시야를 {rules?.lightsSec ?? 3}초 동안 좁힐 수 있어요.
+              유령은 {key("sprint", "가짜 신호")} <b>가짜 신호</b>로 늑대에게 엉뚱한 곳을 표시하고({rules?.fakeCooldown ?? 25}초마다, 마지막 1분엔 못 써요), 임무 {rules?.lightsTasks ?? 2}개를 끝낼 때마다{" "}
+              {key("item", "불 끄기")} <b>불 끄기</b>로 늑대 시야를 {rules?.lightsSec ?? 3}초 동안 좁힐 수 있어요. <b>문</b>도 {rules?.ghostDoorCooldown ?? 5}초마다 여닫을 수 있어요.
             </li>
             <li>맵은 판마다 학교·병원·감옥·저택 중 하나가 무작위로 나와요.</li>
           </ul>
@@ -1095,6 +1103,7 @@ const SKIN_FREE_UNTIL = Date.parse("2026-12-22T15:00:00Z");
 const skinFree = () => Date.now() < SKIN_FREE_UNTIL;
 
 // ── 게임 화면 + 위에 겹치는 표시들 ─────────────────────
+const touchDevice = typeof matchMedia !== "undefined" && matchMedia("(pointer: coarse)").matches; // 폰이면 키 대신 버튼 이름으로 안내
 type Toast = { id: number; title: string; sub?: string; tone?: "red" | "gold"; icon?: "trap" | "free" | "eye" | "hide" | "search" | "warn" | "quest" | "ghost" | "lights" };
 const TOAST_ICON = { trap: Target, free: HandHelping, eye: Eye, hide: EyeOff, search: Search, warn: TriangleAlert, quest: Trophy, ghost: Ghost, lights: LightbulbOff };
 // 화면 위 가운데에 크게 뜨는 알림(임무 완료·잡힘·늑대 출발)
@@ -1158,10 +1167,14 @@ function GameView({ assets }: { assets: Assets }) {
       const iAmWolf = st.players.find((p) => p.id === st.myId)?.r === "wolf";
       if (e.i === youRef.current) push("덫에 걸렸어요", { sub: `동료가 풀어 줄 수 있어요 · ${st.rules?.trapEscapeSec ?? 10}초 뒤 빠져나와요`, tone: "red", icon: "trap" });
       else if (iAmWolf) push("덫에 걸렸어요", { sub: `${n(e.i)} 님 · 위치가 보여요`, tone: "red", icon: "trap" });
-      else push(`${n(e.i)} 님이 덫에 걸렸어요`, { sub: "가까이 가서 E로 풀어 줄 수 있어요", tone: "red", icon: "trap" });
+      else push(`${n(e.i)} 님이 덫에 걸렸어요`, { sub: touchDevice ? "가까이 가서 임무 버튼으로 풀어 줄 수 있어요" : `가까이 가서 ${keyLabel(getSettings().keys.act)}로 풀어 줄 수 있어요`, tone: "red", icon: "trap" });
     } else if (e.e === "freed" && !st.watch) {
       if (e.i === youRef.current) push("풀려났어요", { sub: e.by >= 0 ? `${n(e.by)} 님이 구해 줬어요` : "혼자 빠져나왔어요", tone: "gold", icon: "free" });
       else if (e.by === youRef.current) push("구해 줬어요", { sub: `${n(e.i)} 님`, tone: "gold", icon: "free" });
+    } else if (e.e === "disarm" && !st.watch && !st.spec) {
+      const iAmWolf = st.players.find((p) => p.id === st.myId)?.r === "wolf";
+      if (e.i === youRef.current) push("덫을 해체했어요", { tone: "gold", icon: "free" });
+      else if (iAmWolf) push("덫이 해체됐어요", { sub: `${n(e.i)} 님`, tone: "red", icon: "trap" });
     } else if (e.e === "fake" && e.i === youRef.current) {
       push("가짜 신호를 보냈어요", { sub: "늑대 화면에 여기가 표시돼요", tone: "gold", icon: "ghost" });
     } else if (e.e === "lights") {
@@ -1173,7 +1186,8 @@ function GameView({ assets }: { assets: Assets }) {
       });
     } else if (e.e === "reveal" && !st.watch && !st.spec) {
       const iAmWolf = st.players.find((p) => p.id === st.myId)?.r === "wolf";
-      push(iAmWolf ? "플레이어 위치가 보여요" : "위치가 드러났어요", { sub: iAmWolf ? "마지막 1분 · 잠깐 동안" : "늑대에게 잠깐 보였어요", tone: "red", icon: "eye" });
+      const myRow = live.snaps[live.snaps.length - 1]?.p.find((r) => r[0] === youRef.current);
+      if (iAmWolf || (myRow && !(myRow[4] & 2))) push(iAmWolf ? "플레이어 위치가 보여요" : "위치가 드러났어요", { sub: iAmWolf ? "마지막 1분 · 잠깐 동안" : "늑대에게 잠깐 보였어요", tone: "red", icon: "eye" });
     }
   };
 
@@ -1473,7 +1487,7 @@ function Hud({ role, total, cutFlash, mapName }: { role: "sheep" | "wolf" | null
   const release = snap.ph === "release";
   // 풀려나기 전엔 풀려날 때까지 남은 초, 그다음부턴 판 남은 시간
   const left = release ? snap.pu : snap.tl;
-  const full = release ? (st.rules?.releaseSec ?? 10) : (st.rules?.gameSec ?? 300);
+  const full = release ? (st.rules?.releaseSec ?? 10) : (st.total ?? st.rules?.gameSec ?? 300);
   const sec = Math.max(0, Math.ceil(left));
   const time = `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`;
   const sheep = snap.p.filter((r) => !(r[4] & 8));
@@ -1685,17 +1699,19 @@ function WatchLobby() {
                 <li>
                   <kbd>{keyLabel(DEFAULT_SETTINGS.keys.act)}</kbd>
                   <p>
-                    빛나는 물건에서 임무 — 끝낼 때마다 남은 시간이 <b>줄어요</b>(사람이 많을수록 하나당 조금씩) · 출입구 <b>문</b>을 닫아 늑대를 막아요
+                    임무·<b>문</b>·숨기·덫 해체를 이 키 하나로 — 가까이 가면 뜨는 안내대로 누르기
                   </p>
                 </li>
                 <li>
-                  <kbd>{keyLabel(DEFAULT_SETTINGS.keys.skill)}</kbd>
-                  <p>원이 뜨면 바늘이 금색 칸에 올 때 누르기</p>
+                  <span className={styles.wlKey}>임무</span>
+                  <p>
+                    끝낼 때마다 남은 시간이 <b>줄어요</b> · 원이 뜨면 바늘이 금색 칸에 올 때 {keyLabel(DEFAULT_SETTINGS.keys.act)}
+                  </p>
                 </li>
                 <li>
-                  <kbd>{keyLabel(DEFAULT_SETTINGS.keys.locker)}</kbd>
+                  <span className={styles.wlKey}>숨기</span>
                   <p>
-                    숨는 곳(사물함·옷장·관)에 숨기 — 한 판 <b>{rules?.lockerUses ?? 3}번</b>, 한 번에 {rules?.lockerMaxSec ?? 12}초까지
+                    사물함·옷장·관에 한 판 <b>{rules?.lockerUses ?? 3}번</b>, 한 번에 {rules?.lockerMaxSec ?? 12}초까지
                   </p>
                 </li>
                 <li>

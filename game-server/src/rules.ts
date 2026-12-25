@@ -7,14 +7,18 @@ export const RULES = {
   taskReward: 30, // 네루 승리 시 끝낸 임무 하나당 더 받는 보상(P, 유령일 때 끝낸 것도). 지면 없음
   taskRewardMax: 8, // 임무 보상은 한 판에 이 개수까지
   questReward: 100, // 판마다 받는 퀘스트를 깨고 이기면 받는 보너스(P)
-  dangerRange: 11, // 늑대가 이 거리(칸) 안이면 심장 소리가 들림 — 화면 GameCanvas.tsx DANGER_RANGE와 같게
-  dangerRangeRage: 15, // 마지막 1분
+  dangerRange: 14, // 늑대가 이 거리(칸) 안이면 심장 소리가 들림 — 화면 GameCanvas.tsx DANGER_RANGE와 같게
+  dangerRangeRage: 18, // 마지막 1분
   releaseSec: 10, // 시작 후 네루가 먼저 흩어지는 시간(늑대는 못 움직임)
-  gameSec: 300, // 기본 제한 시간(5분)
+  gameSec: 300, // 기본 제한 시간(5분) — 플레이어 basePlayers명 기준
+  basePlayers: 8, // 플레이어가 이보다 많으면 한 명마다 perPlayerSec씩 길게, 적으면 짧게(최대 timeSwingSec까지)
+  perPlayerSec: 15,
+  timeSwingSec: 60,
   endShowSec: 12, // 결과 화면 시간 → 끝나면 대기실로
   sheepSpeed: 3.1, // 칸/초
   wolfSpeed: 3.5,
-  wolfRageSpeed: 4.5, // 마지막 1분 늑대 속도(평소보다 약 30% 빠름)
+  wolfRageSpeed: 4.1, // 마지막 1분 늑대 속도(평소보다 조금 빠름)
+  wolfView: 5.2, // 늑대 시야(칸) — 화면에서 씀. 플레이어는 5
   rageSec: 60, // 남은 시간이 이 아래면 늑대가 빨라짐(네루 심장 소리는 더 멀리서부터)
   practiceDummies: 3, // 늑대 연습 판에 세워 두는 연습용 양 수
   sprintMul: 2.1, // 질주(네루만) 속도 배수
@@ -23,9 +27,10 @@ export const RULES = {
   boardDist: 1.15, // 문 가운데에서 이 거리 안이면 닫기·열기·부수기 가능(칸) — 문 바로 앞에서만
   boardBreakSec: 2, // 늑대가 닫힌 문을 부수는 시간(그동안 못 움직임). 부서진 문은 계속 열려 있음
   boardStunSec: 2, // 문을 닫을 때 늑대가 문 자리에 있으면 부딪혀서 못 움직이는 시간
+  ghostDoorCooldown: 5, // 유령이 문을 여닫은 뒤 다시 쓰기까지(초). 유령이 닫은 문에는 늑대가 부딪혀도 안 멈춤(밀려나기만)
   boardStunImmuneSec: 10, // 늑대가 문에 한 번 부딪힌 뒤 이 시간 동안은 다시 부딪혀도 안 멈춤(여닫기 반복으로 묶어 두기 방지)
   doorCooldown: 0.8, // 한 문을 다시 여닫기까지(초) — 연타 방지
-  // 임무 보상 아이템 — 살아있는 네루가 임무를 끝내면 손이 비어 있을 때 이 확률로 하나 받음(한 번에 하나만 들 수 있음)
+  // 임무 보상 아이템 — 살아있는 네루가 임무를 끝내면 이 확률로 하나 받음(한 번에 하나만 — 들고 있던 게 있으면 새것으로 바뀜)
   itemChance: 0.5,
   itemWeights: { ext: 12, drink: 18, banana: 18, alarm: 16, key: 14, xray: 12, charm: 3 }, // 뽑힐 비율. 부적은 한 판에 한 번만 나옴
   extRange: 4, // 소화기가 닿는 거리(칸)
@@ -50,13 +55,13 @@ export const RULES = {
   lightsShared: 15, // 한 번 꺼지면 다시 끌 수 있기까지(유령 전체)
   ghostSpeed: 3.6,
   radius: 0.3, // 캐릭터 충돌 반지름(칸)
-  catchDist: 1.3, // 늑대가 E를 눌렀을 때 이 거리 안의 플레이어를 잡음(가로, 칸) — 앞으로 튀어 나가는 모션만큼 넉넉히
-  catchDistY: 1.6, // 위아래 방향 잡기 거리 — 캐릭터 그림이 세로로 길어서 붙어 보이는데 안 잡히던 것 보정
+  catchDist: 1.05, // 늑대가 E를 눌렀을 때 이 거리 안의 플레이어를 잡음(가로, 칸) — 앞으로 튀어 나가는 모션만큼 넉넉히
+  catchDistY: 1.3, // 위아래 방향 잡기 거리 — 캐릭터 그림이 세로로 길어서 붙어 보이는데 안 잡히던 것 보정
   catchLagTicks: 3, // 잡기 판정 때 상대의 최근 위치를 이만큼(틱) 같이 봄 — 화면에 늦게 보이는 만큼 보정(15틱/초 기준 0.2초)
   dodgeDist: 2.5, // 업적: 이 거리 안에서 늑대가 헛손질하면 "피함"으로 셈
   blindNear: 1.8, // 업적: 숨은 곳에서 늑대가 이만큼 가까이 왔다가
   blindFar: 3.5, // 이만큼 멀어지면 "그냥 지나감"
-  swingCooldownSec: 0.45, // 헛손질하면 다시 휘두르기까지
+  whiffStunSec: 1.5, // 헛손질하면 못 움직이고 못 휘두르는 시간 — 때렸을 때(hurtStunSec)와 같게
   // 한 대 맞고 버티기(부상) — 1대 규칙: 풀려난 뒤 guardSec 동안만 · 2대 규칙: 마지막 1분 전까지
   guardSec: 30,
   hurtRunSec: 2, // 부상당한 순간 이 시간 동안 빨라져서 도망
@@ -76,17 +81,19 @@ export const RULES = {
   trapMax: 3, // 늑대 스킬 "덫 놓기"(질주 키) — 한 번에 깔려 있을 수 있는 덫 수
   trapCooldown: 15, // 다음 덫까지
   trapPlaceSec: 1, // 까는 동안 늑대는 제자리
-  trapRadius: 0.45, // 덫 가운데에서 이 거리 안에 발이 들어오면 걸림(칸)
+  trapRadius: 0.75, // 덫 가운데에서 이 거리 안을 지나가면 걸림(칸). 한 틱에 지나온 길 전체로 봄(빨리 달려도 안 뚫림)
   trapEscapeSec: 10, // 걸린 사람이 혼자 빠져나오기까지
   trapRescueSec: 1.5, // 다른 플레이어가 옆에서 E로 풀어 주는 시간
   trapRescueDist: 1.3,
+  trapDisarmSec: 3, // 플레이어가 안 걸린 덫을 옆에서 해체하는 시간(움직이면 처음부터)
+  trapDisarmDist: 1.6, // 이 거리 안에서 해체(trapRadius보다 넉넉히 커야 안전하게 할 수 있음)
   emoteCount: 8, // 이모티콘 종류 수(화면 EMOTES와 같아야 함)
   emoteCooldownSec: 3,
   taskCutMaxSec: 130, // 한 판에 살아있는 네루 임무로 줄일 수 있는 시간 합계
   ghostTaskCutSec: 1, // 유령이 끝내면 줄어드는 시간
   ghostTaskSlow: 2, // 유령은 임무가 이 배수만큼 오래 걸림
   ghostCutMaxSec: 40, // 한 판에 유령 임무로 줄일 수 있는 시간 합계(한 명만 숨고 유령들이 다 끝내버리는 걸 막음)
-  rageRevealEvery: 10, // 마지막 1분엔 이 초마다 살아있는 플레이어 위치가 늑대에게 잠깐 보임
+  rageRevealEvery: 15, // 마지막 1분엔 이 초마다 살아있는 플레이어 위치가 늑대에게 잠깐 보임
   rageRevealSec: 2,
   skillFailPingSec: 3, // 스킬 체크 실패 시 늑대에게 위치가 보이는 시간
   skillFailLoss: 0.15, // 실패하면(놓쳐도) 임무 진행도가 이만큼 깎임(전체 대비 비율)

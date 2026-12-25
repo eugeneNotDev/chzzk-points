@@ -75,6 +75,14 @@ const DUMMY_LOOKS = [
   { body: 1, eyes: 5, outfit: 95, hair: 140, acc: -1 },
 ];
 
+// 점 (px,py)에서 선분 (ax,ay)-(bx,by)까지 거리 — 한 틱 사이에 지나온 길로 덫을 밟았는지 봄
+function segDist(px: number, py: number, ax: number, ay: number, bx: number, by: number) {
+  const dx = bx - ax, dy = by - ay;
+  const l2 = dx * dx + dy * dy;
+  const k = l2 ? Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / l2)) : 0;
+  return Math.hypot(px - ax - dx * k, py - ay - dy * k);
+}
+
 export type Player = {
   idx: number; // 상태 전송용 짧은 번호
   id: string; // 치지직 channelId
@@ -111,6 +119,9 @@ export type Player = {
   hurt: boolean; // 한 대 맞은 상태
   sprintUntil: number; // 질주가 끝나는 시각(판 시간 t 기준)
   hurtRunUntil: number; // 부상당해 빨라진 시간이 끝나는 시각
+  disarm: { x: number; y: number } | null; // 해체 중인 덫
+  disarmProg: number; // 해체한 시간(초)
+  doorAt: number; // 유령: 문을 다시 여닫을 수 있는 시각
   sprintReadyAt: number; // 질주를 다시 쓸 수 있는 시각
   stunUntil: number; // 늑대: 닫히는 문에 부딪혀 못 움직이는 시각까지
   stunImmuneUntil: number; // 늑대: 이 시각까지는 문에 부딪혀도 안 멈춤
@@ -172,6 +183,7 @@ export class Game {
   wolfId: string | null = null; // 늑대로 정해진 사람(기본은 주인)
   result: Result | null = null;
   practice = false;
+  totalSec: number = RULES.gameSec; // 이번 판 전체 시간(사람 수에 따라 다름)
   guardSec: number = RULES.guardSec; // 1대 규칙: 풀려난 뒤 이 시간 동안 한 대 버팀(테스트에서 끔)
   hits: 1 | 2 = 1; // 몇 대 맞으면 잡히는지(관리자가 대기실에서 고름, 다음 판에도 유지)
   R: { gameSec: number; taskSec: number; wolfSpeed: number; taskReward: number; taskRewardMax: number } = RULES;
@@ -269,20 +281,22 @@ export class Game {
   // 문 — 네루: 열린 문을 닫고 닫힌 문을 엶(닫을 때 문 자리에 늑대가 있으면 부딪혀서 잠깐 못 움직이고, 사람은 가까운 쪽으로 밀려남).
   // 늑대: 닫힌 문을 부숨(그동안 제자리). 부서진 문은 계속 열려 있음. 임무보다 먼저 봄(문은 출입구에만 있어서 임무 자리와 안 겹침)
   private boardAct(p: Player) {
-    if (this.phase !== "play" || p.ghost || p.locker >= 0) return false;
+    if (this.phase !== "play" || p.locker >= 0) return false;
     if (p.role === "sheep") {
       const k = this.nearBoard(p, [0, 1]);
       if (k < 0) return false;
-      if (this.t < (this.doorReadyAt[k] ?? 0)) return true;
+      if (this.t < (this.doorReadyAt[k] ?? 0) || (p.ghost && this.t < p.doorAt)) return true;
       this.doorReadyAt[k] = this.t + RULES.doorCooldown;
       if (this.boards[k] === 1) {
         // 늑대가 부수기 시작한 문은 못 엶(열었다 닫았다로 늑대를 묶어 두지 못하게)
         if ([...this.players.values()].some((w) => w.breakBoard === k)) return true;
         this.boards[k] = 0;
+        if (p.ghost) p.doorAt = this.t + RULES.ghostDoorCooldown;
         this.events.push({ e: "board", k, s: 0 });
         return true;
       }
       this.boards[k] = 1;
+      if (p.ghost) p.doorAt = this.t + RULES.ghostDoorCooldown;
       this.questAdd(p, "door3");
       const r = RULES.radius;
       const tiles = this.map.boards![k].tiles;
@@ -304,7 +318,7 @@ export class Game {
           w.x = fx < tx + 0.5 ? tx - r - 0.01 : tx + 1 + r + 0.01;
         }
         w.want = null;
-        if (w.role === "wolf" && this.t >= w.stunImmuneUntil) {
+        if (w.role === "wolf" && !p.ghost && this.t >= w.stunImmuneUntil) {
           w.stunUntil = this.t + RULES.boardStunSec;
           w.stunImmuneUntil = w.stunUntil + RULES.boardStunImmuneSec;
           this.events.push({ e: "stun", i: w.idx });
@@ -338,7 +352,7 @@ export class Game {
     }
     p = {
       idx: this.nextIdx++, id, name, look: { body: 0, eyes: 0, outfit: 0, hair: 0, acc: -1, skin: -1, oc: 0, hc: 0, ac: 0 }, joined: false, role: null,
-      x: 0, y: 0, dir: 3, dx: 0, dy: 0, trapUntil: 0, rescueIdx: -1, rescueProg: 0, hurt: false, ghost: false, locker: -1, lockerSince: 0, lockerUses: 0, lockerReadyAt: 0,
+      x: 0, y: 0, dir: 3, dx: 0, dy: 0, trapUntil: 0, rescueIdx: -1, rescueProg: 0, disarm: null, disarmProg: 0, doorAt: 0, hurt: false, ghost: false, locker: -1, lockerSince: 0, lockerUses: 0, lockerReadyAt: 0,
       acting: false, taskIdx: -1, taskProg: 0, partial: new Map(), doneTasks: new Set(), want: null, wantAt: -99, budget: 0, taskCount: 0, caughtAt: null, catchReadyAt: 0,
       pingUntil: 0, sprintUntil: 0, hurtRunUntil: 0, sprintReadyAt: 0, stunUntil: 0, stunImmuneUntil: 0, breakBoard: -1, breakUntil: 0, item: null, slowUntil: 0, xrayUntil: 0, lightN: 0, lights: false, quest: null, stats: emptyStats(), lockerNear: false, connected: true, awayAt: 0, trail: [],
     };
@@ -421,7 +435,8 @@ export class Game {
   }
 
   // 임무 시작(on) / 그만두기(off). 시작은 가까운 임무가 있을 때만
-  act(id: string, on: boolean) {
+  // kind: 화면 안내에 뜬 것(통합 키 하나로 여러 일을 하니까, 안내와 실제가 어긋나지 않게 화면이 고른 걸 같이 보냄). 없으면 아래 순서대로
+  act(id: string, on: boolean, kind?: string) {
     const p = this.players.get(id);
     if (!p) return;
     if (!on) return this.stopTask(p);
@@ -432,13 +447,27 @@ export class Game {
       this.wolfSwing(p, false);
       return;
     }
+    if (kind === "board" && p.role === "sheep" && p.taskIdx < 0) {
+      this.boardAct(p);
+      return;
+    }
     // 덫에 걸린 동료 옆이면 풀어 주기가 먼저
     if (p.role === "sheep" && !p.ghost && this.phase === "play" && p.locker < 0 && p.trapUntil <= 0 && p.taskIdx < 0) {
       const tg = [...this.players.values()].find((q) => q !== p && q.trapUntil > 0 && Math.hypot(q.x - p.x, q.y - p.y) <= RULES.trapRescueDist);
       if (tg) {
         p.rescueIdx = tg.idx;
         p.rescueProg = 0;
+        p.disarm = null;
         return;
+      }
+      // 안 걸린 덫 옆이면 해체(임무보다 먼저 — 덫을 두고 임무하러 다가가면 걸리니까)
+      if (kind !== "task") {
+        const tr = this.nearTrap(p);
+        if (tr) {
+          if (p.disarm !== tr) p.disarmProg = 0;
+          p.disarm = tr;
+          return;
+        }
       }
     }
     // 임무에 닿는 자리면 임무가 먼저(화면 안내도 임무를 먼저 보여줌) — 문 옆 임무에서 E를 누르면 문만 여닫히던 문제
@@ -450,6 +479,21 @@ export class Game {
     p.acting = true;
     p.taskIdx = best;
     p.taskProg = p.partial.get(best) ?? 0;
+  }
+
+  // 해체할 수 있는(작동 중이고 아무도 안 걸린) 가장 가까운 덫 — 벽·닫힌 문 너머는 안 됨
+  private nearTrap(p: Player) {
+    let best: (typeof this.traps)[number] | null = null;
+    let bd: number = RULES.trapDisarmDist;
+    for (const t of this.traps) {
+      if (t.by >= 0 || this.t < t.at) continue;
+      const d = Math.hypot(t.x - p.x, t.y - p.y);
+      if (d <= bd && this.lineClear(p.x, p.y, t.x, t.y)) {
+        bd = d;
+        best = t;
+      }
+    }
+    return best;
   }
 
   private wolfReady(p: Player) {
@@ -483,11 +527,12 @@ export class Game {
     return true;
   }
 
-  // 휘두르는 모습(화면에 발톱 자국) — 헛손질이면 잠깐 다시 못 휘두름
+  // 휘두르는 모습(화면에 발톱 자국) — 헛손질이면 때렸을 때와 똑같이 잠깐 멈춤
   private wolfSwing(w: Player, hit: boolean) {
     if (!hit) {
       if (!this.wolfReady(w)) return;
-      w.catchReadyAt = this.t + RULES.swingCooldownSec;
+      w.catchReadyAt = w.stunUntil = this.t + RULES.whiffStunSec;
+      w.want = null;
     }
     this.events.push({ e: "swing", i: w.idx, d: w.dir, hit });
     // 가까이서 헛손질을 피한 플레이어
@@ -500,6 +545,8 @@ export class Game {
   private stopTask(p: Player) {
     p.rescueIdx = -1;
     p.rescueProg = 0;
+    p.disarm = null;
+    p.disarmProg = 0;
     if (p.taskIdx >= 0 && p.taskProg > 0) p.partial.set(p.taskIdx, p.taskProg);
     p.acting = false;
     p.taskIdx = -1;
@@ -562,7 +609,8 @@ export class Game {
 
   // 유령 "가짜 신호" — 질주 키
   private fakeSignal(p: Player) {
-    if (this.phase !== "play" || this.t < p.sprintReadyAt || this.t < this.fakeReadyAt) return;
+    // 마지막 1분엔 못 씀 — 진짜 위치 공개와 똑같은 표시라 "한 명 남았는데 두 개가 찍힌다"로 보였음
+    if (this.phase !== "play" || this.timeLeft <= RULES.rageSec || this.t < p.sprintReadyAt || this.t < this.fakeReadyAt) return;
     p.sprintReadyAt = this.t + RULES.fakeCooldown;
     this.fakeReadyAt = this.t + RULES.fakeShared;
     p.pingUntil = this.t + RULES.fakeSec;
@@ -705,11 +753,15 @@ export class Game {
     for (const p of this.players.values()) {
       Object.assign(p, {
         role: null, ghost: false, locker: -1, lockerUses: 0, lockerReadyAt: 0, acting: false, taskIdx: -1, taskProg: 0,
-        taskCount: 0, caughtAt: null, catchReadyAt: 0, pingUntil: 0, sprintUntil: 0, hurtRunUntil: 0, sprintReadyAt: 0, stunUntil: 0, stunImmuneUntil: 0, breakBoard: -1, breakUntil: 0, item: null, slowUntil: 0, xrayUntil: 0, dx: 0, dy: 0, dir: 3, trapUntil: 0, rescueIdx: -1, rescueProg: 0, hurt: false,
+        taskCount: 0, caughtAt: null, catchReadyAt: 0, pingUntil: 0, sprintUntil: 0, hurtRunUntil: 0, sprintReadyAt: 0, stunUntil: 0, stunImmuneUntil: 0, breakBoard: -1, breakUntil: 0, item: null, slowUntil: 0, xrayUntil: 0, dx: 0, dy: 0, dir: 3, trapUntil: 0, rescueIdx: -1, rescueProg: 0, disarm: null, disarmProg: 0, doorAt: 0, hurt: false,
         quest: null, stats: emptyStats(), lockerNear: false, lightN: 0, lights: false,
       });
       p.doneTasks = new Set();
       p.partial = new Map();
+      p.want = null; // 지난 판에서 보낸 위치·시각이 남아 있지 않게
+      p.wantAt = -99;
+      p.budget = 0;
+      p.trail = [];
       if (!p.joined) continue;
       if ((!practice || wolfPractice) && p.id === this.wolfId) {
         p.role = "wolf";
@@ -735,7 +787,10 @@ export class Game {
     this.boardAt.clear();
     (this.map.boards ?? []).forEach((b, k) => b.tiles.forEach(([x, y]) => this.boardAt.set(y * this.map.w + x, k)));
     this.t = 0;
-    this.timeLeft = this.R.gameSec;
+    // 사람 수에 따라 기본 시간을 늘리거나 줄임(연습은 기본 그대로)
+    const sheepN = [...this.players.values()].filter((q) => q.role === "sheep").length;
+    this.totalSec = this.R.gameSec + (practice ? 0 : Math.max(-RULES.timeSwingSec, Math.min(RULES.timeSwingSec, (sheepN - RULES.basePlayers) * RULES.perPlayerSec)));
+    this.timeLeft = this.totalSec;
     this.ghostCut = 0;
     this.sheepCut = 0;
     {
@@ -803,7 +858,8 @@ export class Game {
     if (rage && this.t >= this.nextReveal) {
       this.nextReveal = this.t + RULES.rageRevealEvery;
       for (const s of this.players.values()) {
-        if (s.role === "sheep" && !s.ghost) s.pingUntil = Math.max(s.pingUntil, this.t + RULES.rageRevealSec);
+        if (s.role !== "sheep") continue;
+        s.pingUntil = s.ghost ? 0 : Math.max(s.pingUntil, this.t + RULES.rageRevealSec); // 1분 직전에 쓴 가짜 신호도 여기서 지움
       }
       this.events.push({ e: "reveal" });
     }
@@ -834,6 +890,20 @@ export class Game {
             p.rescueIdx = -1;
             p.rescueProg = 0;
           }
+        }
+      }
+      // 덫 해체 중 — 움직이거나 멀어지거나 남이 먼저 걸리면 그만(처음부터 다시)
+      if (p.disarm) {
+        const tr = p.disarm;
+        const k = this.traps.findIndex((q) => q === tr);
+        if (k < 0 || this.traps[k].by >= 0 || p.ghost || p.locker >= 0 || p.dx !== 0 || p.dy !== 0 || Math.hypot(tr.x - p.x, tr.y - p.y) > RULES.trapDisarmDist + 0.1) {
+          p.disarm = null;
+          p.disarmProg = 0;
+        } else if ((p.disarmProg += dt) >= RULES.trapDisarmSec) {
+          this.traps.splice(k, 1);
+          p.disarm = null;
+          p.disarmProg = 0;
+          this.events.push({ e: "disarm", i: p.idx, x: Math.round(tr.x * 100), y: Math.round(tr.y * 100) });
         }
       }
       if (p.locker >= 0) {
@@ -893,7 +963,7 @@ export class Game {
       }
       if (p.role === "sheep") this.doTask(p, moving, dt);
       if (p.role === "sheep" && !p.ghost && p.trapUntil <= 0 && this.phase === "play") {
-        const tr = this.traps.find((t) => t.by < 0 && this.t >= t.at && Math.hypot(t.x - p.x, t.y - p.y) <= RULES.trapRadius);
+        const tr = this.traps.find((t) => t.by < 0 && this.t >= t.at && segDist(t.x, t.y, ox, oy, p.x, p.y) <= RULES.trapRadius);
         if (tr) {
           tr.by = p.idx;
           p.trapUntil = this.t + RULES.trapEscapeSec;
@@ -902,6 +972,8 @@ export class Game {
           p.want = null;
           this.stopTask(p);
           p.rescueIdx = -1;
+          p.disarm = null;
+          p.disarmProg = 0;
           p.sprintUntil = p.hurtRunUntil = 0;
           p.pingUntil = Math.max(p.pingUntil, this.t + 3); // 늑대에게 위치 알림
           p.stats.trapped++;
@@ -1033,7 +1105,7 @@ export class Game {
       else this.sheepCut += cut;
       this.timeLeft = Math.max(0, this.timeLeft - cut);
       this.events.push({ e: "task", i: p.idx, k: p.taskIdx, cut });
-      if (!p.ghost && !p.item && Math.random() < RULES.itemChance) this.giveItem(p);
+      if (!p.ghost && Math.random() < RULES.itemChance) this.giveItem(p);
       p.taskIdx = -1;
       p.taskProg = 0;
       p.acting = false;
@@ -1229,12 +1301,12 @@ export class Game {
       lo: this.t < this.lightsUntil ? 1 : undefined, // 불이 꺼져 늑대 시야가 좁은 동안
       ba: this.bananas.flatMap((b) => [Math.round(b.x * 100), Math.round(b.y * 100)]),
       al: this.alarms.flatMap((a) => [Math.round(a.x * 100), Math.round(a.y * 100), this.t >= a.ringAt ? 1 : 0]),
-      // 덫 [x, y, 상태(0 까는 중 · 1 작동 · 2 누가 걸림), 풀어 주는 진행(0~100), 혼자 빠져나오기까지 남은 초×10, 걸린 사람 번호(-1), …] 6개씩
+      // 덫 [x, y, 상태(0 까는 중 · 1 작동 · 2 누가 걸림), 풀어 주는(아무도 안 걸렸으면 해체하는) 진행(0~100), 혼자 빠져나오기까지 남은 초×10, 걸린 사람 번호(-1), …] 6개씩
       tr: this.traps.flatMap((t) => {
         const caught = t.by >= 0 ? [...this.players.values()].find((q) => q.idx === t.by) : undefined;
         const helper = caught ? [...this.players.values()].find((q) => q.rescueIdx === caught.idx) : undefined;
         return [Math.round(t.x * 100), Math.round(t.y * 100), caught ? 2 : this.t >= t.at ? 1 : 0,
-          helper ? Math.round((helper.rescueProg / RULES.trapRescueSec) * 100) : 0, caught ? Math.max(0, Math.round((caught.trapUntil - this.t) * 10)) : 0, t.by];
+          caught ? (helper ? Math.round((helper.rescueProg / RULES.trapRescueSec) * 100) : 0) : Math.round((Math.max(0, ...[...this.players.values()].filter((q) => q.disarm === t).map((q) => q.disarmProg)) / RULES.trapDisarmSec) * 100), caught ? Math.max(0, Math.round((caught.trapUntil - this.t) * 10)) : 0, t.by];
       }),
       ev: this.events.splice(0) };
   }
@@ -1247,6 +1319,7 @@ export class Game {
       map: this.map.id,
       wolf: this.wolfId,
       practice: this.practice,
+      total: this.totalSec,
       hits: this.hits,
       players: [...this.players.values()].map((p) => ({ i: p.idx, id: p.id, n: p.name, look: p.look, j: p.joined, r: p.role, c: p.connected })),
       result: this.result,

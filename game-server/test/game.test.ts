@@ -123,12 +123,12 @@ run(g2, RULES.releaseSec + 5); assert(g2.phase === "play", "늑대 없어도 판
   const dx = d.x, dy = d.y; run(g7, 3);
   assert(d.x === dx && d.y === dy, "연습용 양은 가만히 서 있음");
   // 헛손질하면 잠깐 못 휘두름
-  o.x = d.x + 3; o.y = d.y; o.catchReadyAt = 0; g7.act("OWNER", true);
-  assert(o.catchReadyAt > g7.t && !d.ghost, "헛손질은 쿨타임");
+  o.x = 25; o.y = 16; o.catchReadyAt = 0; g7.act("OWNER", true); // 연습용 양이 없는 빈 곳
+  assert(o.catchReadyAt > g7.t + 1.4 && o.stunUntil > g7.t + 1.4 && !d.ghost, "헛손질하면 때렸을 때처럼 멈춤");
   // 연습용 양끼리 붙어 서 있을 수 있어서(스폰 자리 랜덤) 하나씩 떨어뜨려 놓고 잡음
   dummies.forEach((x, k) => { x.x = 4.5 + k * 6; x.y = 12.5; });
   for (const x of dummies) {
-    o.x = x.x + 0.4; o.y = x.y; o.catchReadyAt = 0; g7.act("OWNER", true); run(g7, 0.1);
+    o.x = x.x + 0.4; o.y = x.y; o.catchReadyAt = o.stunUntil = 0; g7.act("OWNER", true); run(g7, 0.1);
     assert(x.ghost, "연습용 양 잡힘");
   }
   assert(g7.result?.winner === "wolf" && g7.result.practice && g7.result.players.every((p) => p.reward === 0), "연습용 양 잡으면 늑대 승리, 보상 없음");
@@ -419,12 +419,12 @@ console.log("모든 판정 테스트 통과");
     return { g, w, s };
   };
   const a = mk();
-  a.s.x = a.w.x; a.s.y = a.w.y - 1.45; a.s.trail = [];
+  a.s.x = a.w.x; a.s.y = a.w.y - 1.2; a.s.trail = [];
   a.g.act("OWNER", true);
-  assert(a.s.ghost, "바로 위 1.45칸은 잡힘");
+  assert(a.s.ghost, "바로 위 1.2칸은 잡힘");
   const b = mk();
-  b.s.x = b.w.x + 1.45; b.s.y = b.w.y; b.s.trail = [];
+  b.s.x = b.w.x + 1.2; b.s.y = b.w.y; b.s.trail = [];
   b.g.act("OWNER", true);
-  assert(!b.s.ghost, "옆 1.45칸은 안 잡힘");
+  assert(!b.s.ghost, "옆 1.2칸은 안 잡힘");
   console.log("ok 늑대 잡기 거리 위아래·옆");
 }

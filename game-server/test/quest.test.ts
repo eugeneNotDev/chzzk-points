@@ -43,7 +43,7 @@ const doTask = (g: Game, a: ReturnType<typeof mk>["a"], i: number) => {
 { const { g, a, w } = mk("door3", 3, hospital); { const c = g.boardCenter(0);
     for (const s of [0, 1, 2]) { a.x = c.x; a.y = c.y; w.x = c.x; w.y = c.y; a.want = w.want = null; const n = a.quest!.n; for (let k = 0; k < 2 && a.quest!.n === n; k++) { a.x = c.x; a.y = c.y; (g as any).boardAct(a); run(g, 1); } if (s === 0) ok(a.stats.stun === 1, "문으로 늑대 멈춤 기록"); }
     ok(a.quest!.st === "done", "문 3번 닫기"); } }
-{ const { g, a, w } = mk("task2"); a.x = 12.5; a.y = 3.5; w.x = 14.6; w.y = 3.5; for (let i = 0; i < 3; i++) { w.catchReadyAt = 0; (g as any).wolfSwing(w, false); } ok(a.stats.dodge === 3, "헛손질 피하기 " + a.stats.dodge); }
+{ const { g, a, w } = mk("task2"); a.x = 12.5; a.y = 3.5; w.x = 14.6; w.y = 3.5; for (let i = 0; i < 3; i++) { w.catchReadyAt = w.stunUntil = 0; (g as any).wolfSwing(w, false); } ok(a.stats.dodge === 3, "헛손질 피하기 " + a.stats.dodge); }
 { const { g, w, end } = mk("task2"); for (const id of ["a1", "a2"]) { g.players.get(id)!.item = null; (g as any).catchSheep(w, g.players.get(id)); } ok(end().stats.last, "혼자 남아 승리"); }
 { const g = oneHit(new Game(map as MapData, "OWNER")); g.join("OWNER", "u"); g.join("a0", "x"); g.setJoined("a0", true); g.start(true); run(g, 11); const a = g.players.get("a0")!; a.quest = { id: "nohide", n: 0, st: "on" }; g.timeLeft = 0; run(g, 0.2); ok(g.result!.players.find((p) => p.id === "a0")!.bonus === 0, "연습 판은 보너스 없음"); }
 void QUEST_GOALS;

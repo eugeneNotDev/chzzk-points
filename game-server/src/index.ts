@@ -206,7 +206,7 @@ export class Room extends DurableObject<Env> {
         this.game.pos(id, Number(m.x), Number(m.y));
         break;
       case "act":
-        this.game.act(id, m.on === true);
+        this.game.act(id, m.on === true, typeof m.k === "string" ? m.k : undefined);
         break;
       case "skill":
         this.game.skill(id, m.ok === true);
