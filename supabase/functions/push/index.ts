@@ -21,7 +21,7 @@ import { sendPush, type VapidKeys } from "../_shared/webpush.ts";
 
 const PUSH_PUBLIC = true;
 // 늑대와 양떼가 베타에만 있는 동안은 false(모집 알림이 관리자 기기로만 감). 본 사이트에 열 때 true로
-const WOLF_PUBLIC = false;
+const WOLF_PUBLIC = true;
 const WOLF_URL = `https://eugene4lpha.com${WOLF_PUBLIC ? "" : "/beta"}/wolf.html`;
 const MAX_PER_USER = 10; // 한 사람이 알림 켤 수 있는 기기 수
 const LIVE_URL = `https://chzzk.naver.com/live/${OWNER_CHANNEL_ID}`;
