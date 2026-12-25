@@ -36,7 +36,13 @@ export type NavItem = {
   life?: boolean;
   // 베타 사이트에서만 보이는 메뉴(실제 사이트 빌드에선 빠짐 — 늑대와 양떼 등 시험 중인 기능)
   beta?: boolean;
+  // 끝나는 시각 — 지나면 메뉴에서 저절로 사라짐(기간 이벤트). 주소는 남아 있어서 그 화면이 알아서 막아야 함
+  until?: number;
 };
+
+// 이번 크리스마스 이벤트가 끝나는 시각. 지나면 편지 트리는 관리자만 주소(xmas.html)로 볼 수 있음 — 편지는 DB에 그대로 보관
+export const XMAS_END = Date.parse("2026-12-28T00:00:00+09:00");
+export const navEnded = (i: NavItem) => i.until !== undefined && Date.now() >= i.until;
 
 const BETA = import.meta.env.MODE !== "live";
 
@@ -53,7 +59,7 @@ const GROUPS: NavGroup[] = [
   },
   {
     title: "이벤트",
-    items: [{ path: "xmas.html", label: "편지 트리", icon: TreePine }],
+    items: [{ path: "xmas.html", label: "편지 트리", icon: TreePine, until: XMAS_END }],
   },
   {
     title: "포인트",

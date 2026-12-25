@@ -43,3 +43,9 @@ game-server/reward-secret.txt
 
 # 맵 도구 파이썬 캐시
 __pycache__/
+
+# wrangler files
+.wrangler
+.dev.vars*
+!.dev.vars.example
+!.env.example

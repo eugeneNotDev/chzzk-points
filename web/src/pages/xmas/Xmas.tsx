@@ -1,6 +1,8 @@
 // 크리스마스 편지 트리 — 네루가 유진에게 편지(글·사진)를 별로 띄움. 한 사람당 한 통, 처음 걸면 1,225P.
 // 편지 내용은 쓴 사람과 관리자만 볼 수 있고, 유진의 편지는 유진이 팬보드에 열었을 때만 꼭대기 별이 켜지면서 모두에게 열림.
 // 12월 25일 저녁 7시에 편지 받기가 끝남(서버 xmas-letters 함수가 마감·보상을 정함).
+import { Navigate } from "react-router-dom";
+import { XMAS_END } from "../../nav";
 import "@fontsource/gaegu/400.css";
 import "@fontsource/gaegu/700.css";
 import "@fontsource/noto-serif-kr/700.css";
@@ -62,6 +64,13 @@ function useNow(serverNow?: string) {
 export default function Xmas() {
   // OBS 브라우저 소스용 방송 화면 — xmas.html?live=1 (트리 정보는 원래 공개라 로그인 없이도 뜸)
   if (new URLSearchParams(location.search).get("live") === "1") return <LiveView />;
+  return <XmasGate />;
+}
+
+// 이벤트가 끝나면 시청자는 홈으로 보내고, 관리자만 주소로 들어와 편지를 다시 볼 수 있음
+function XmasGate() {
+  const { isAdmin } = useAuth();
+  if (Date.now() >= XMAS_END && !isAdmin) return <Navigate to="/" replace />;
   return <XmasPage />;
 }
 

@@ -2,7 +2,7 @@ import { SkelInline } from "../Skeleton";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigationType } from "react-router-dom";
 import { LogIn, LogOut, Menu, Moon, Sun, X } from "lucide-react";
-import { ALL_NAV_ITEMS, MOBILE_TABS, NAV_GROUPS, type NavItem } from "../../nav";
+import { ALL_NAV_ITEMS, MOBILE_TABS, NAV_GROUPS, navEnded, type NavItem } from "../../nav";
 import { preloadPages } from "../../routes";
 import { useHasNewNotice } from "../../lib/notices";
 import { usePredictionLive, useQuizPeek } from "../../lib/quiz";
@@ -40,7 +40,7 @@ function NavList({ onNavigate }: { onNavigate?: () => void }) {
   return (
     <nav aria-label="사이트 메뉴" className={styles.nav}>
       {NAV_GROUPS.map((g, gi) => {
-        const items = g.items.filter((i) => (!i.adminOnly || isAdmin) && (!i.quiz || quizShown || isAdmin));
+        const items = g.items.filter((i) => !navEnded(i) && (!i.adminOnly || isAdmin) && (!i.quiz || quizShown || isAdmin));
         if (items.length === 0) return null;
         return (
           <div key={gi} className={styles.navGroup}>
@@ -152,7 +152,7 @@ function MoreSheet({ onClose }: { onClose: () => void }) {
   const quizShown = quizLive || !!quizPeek?.recent; // 발표 직후 30분은 결과 보러 들어올 수 있게 메뉴만 남김
   const predictLive = !!usePredictionLive().data;
   const wolfLive = !!useWolfLive().data;
-  const items = ALL_NAV_ITEMS.filter((i) => !MOBILE_TABS.includes(i.path) && (!i.adminOnly || isAdmin) && (!i.quiz || quizShown || isAdmin));
+  const items = ALL_NAV_ITEMS.filter((i) => !MOBILE_TABS.includes(i.path) && !navEnded(i) && (!i.adminOnly || isAdmin) && (!i.quiz || quizShown || isAdmin));
   return (
     <div className={styles.sheetBackdrop} onClick={onClose}>
       <div className={styles.sheet} role="dialog" aria-modal="true" aria-label="더보기" onClick={(e) => e.stopPropagation()}>

@@ -5,7 +5,7 @@
 // 숫자가 굴러 200이 되고 바늘이 한 바퀴 돌아 북쪽에 멈춘 다음, 그 페이지로 이동.
 import { useEffect, useMemo, useRef } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { ALL_NAV_ITEMS } from "../nav";
+import { ALL_NAV_ITEMS, navEnded } from "../nav";
 import { useAuth } from "../lib/auth";
 import "./NotFound.css";
 
@@ -32,7 +32,7 @@ export default function NotFound() {
   const bad = loc.pathname || "/";
   const sug = useMemo(() => {
     const q = bad.replace(/^\//, "").replace(/\.html$/, "").toLowerCase();
-    return ALL_NAV_ITEMS.filter((i) => !i.adminOnly || isAdmin)
+    return ALL_NAV_ITEMS.filter((i) => !navEnded(i) && (!i.adminOnly || isAdmin))
       .map((i) => {
         const p = i.path.replace(/\.html$/, "") || "home";
         return { to: `/${i.path}`, shown: `/${i.path}`, label: i.label, m: Math.max(0.08, similarity(q, p)) };
