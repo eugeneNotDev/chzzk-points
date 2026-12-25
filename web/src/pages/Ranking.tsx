@@ -174,7 +174,7 @@ function HowScore() {
         </li>
       </ul>
       <p className={styles.howNote}>
-        <Info size={13} aria-hidden="true" /> 매달 1일 0시에 모두 0점부터 다시 시작해요
+        <Info size={13} aria-hidden="true" /> 매달 1일 0시에 모두 0점부터 다시 시작해요. 0점 미만이면 순위에 안 나와요
       </p>
     </Card>
   );
@@ -187,11 +187,12 @@ function MyRank({ rows }: { rows: RankingRow[] }) {
   if (!isLoggedIn) return null;
   const idx = rows.findIndex((r) => isMyRankingRow(r, channelId));
   const balance = idx >= 0 ? rows[idx].total_points : me.data ? (me.data.monthPoints ?? 0) : undefined;
+  const minus = idx < 0 && balance != null && balance < 0; // 0점 미만이면 랭킹 목록에 안 나옴(0140_ranking_hide_negative.sql)
   const gap = idx > 0 ? rows[idx - 1].total_points - rows[idx].total_points : idx < 0 && rows.length ? rows[rows.length - 1].total_points - (balance ?? 0) : 0;
   return (
     <Card title="내 순위" className={styles.myCard} tone="feature">
       <div className={styles.myRow}>
-        <span className={`${styles.myRank} num`}>{idx >= 0 ? <>{idx + 1}<small>위</small></> : <small>{rows.length}위 밖</small>}</span>
+        <span className={`${styles.myRank} num`}>{idx >= 0 ? <>{idx + 1}<small>위</small></> : <small>{minus ? "순위 없음" : `${rows.length}위 밖`}</small>}</span>
         <span className={styles.myScore}>
           <span className={`${styles.myPts} num`}>
             {balance != null ? fmt(balance) : <SkelInline w={90} h={20} />}
@@ -202,6 +203,11 @@ function MyRank({ rows }: { rows: RankingRow[] }) {
       </div>
       {idx === 0 ? (
         <p className={styles.myHint}>지금 1위예요!</p>
+      ) : minus ? (
+        <p className={styles.myHint}>
+          <TrendingUp size={15} aria-hidden="true" />
+          <b className="num">{fmt(-(balance ?? 0))}P</b> 더 모으면 순위에 다시 올라요
+        </p>
       ) : (
         gap > 0 && (
           <p className={styles.myHint}>
