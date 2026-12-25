@@ -464,6 +464,7 @@ export function GameCanvas({ assets, onEvent }: Props) {
     const draw = (now: number) => {
       raf = requestAnimationFrame(draw);
       const dt = Math.min(0.05, (now - last) / 1000);
+      const walkDt = Math.min(0.25, (now - last) / 1000); // 걷기는 실제 지난 시간만큼 — 0.05초로 자르면 초당 20프레임이 안 나오는 기기에서 캐릭터까지 느려짐
       last = now;
       pushInput();
       const st = wolfState();
@@ -756,7 +757,9 @@ export function GameCanvas({ assets, onEvent }: Props) {
             const speed = wolf ? (rage ? rules.wolfRageSpeed : rules.wolfSpeed) * slow : ghost ? rules.ghostSpeed : rules.sheepSpeed * (now < hurtRunUntil ? (rules.hurtMul ?? rules.sprintMul ?? 1) : sprinting ? (rules.sprintMul ?? 1) : 1);
             // 닫힌 문 칸은 유령 빼고 다 막힘(서버와 같게)
             const bx = pred.x, by = pred.y;
-            move(pred, mx * speed * dt, my * speed * dt, rules.radius, ghost, ghost ? undefined : (x, y) => boardTile.get(y * info.w + x) !== undefined && (snap.b ?? "")[boardTile.get(y * info.w + x)!] === "1");
+            const shut = ghost ? undefined : (x: number, y: number) => boardTile.get(y * info.w + x) !== undefined && (snap.b ?? "")[boardTile.get(y * info.w + x)!] === "1";
+            // 벽을 뚫지 않게 0.05초씩 나눠서
+            for (let left = walkDt; left > 1e-4; left -= 0.05) move(pred, mx * speed * Math.min(left, 0.05), my * speed * Math.min(left, 0.05), rules.radius, ghost, shut);
             // 바라보는 방향은 실제로 움직인 쪽(벽에 비스듬히 밀며 미끄러질 때 뒷걸음질 안 하게) — 막혀서 못 움직이면 누르는 쪽
             const vx = pred.x - bx, vy = pred.y - by;
             const [fx, fy] = Math.hypot(vx, vy) > 0.0005 ? [vx, vy] : [mx, my];
