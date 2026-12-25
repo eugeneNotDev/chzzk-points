@@ -110,6 +110,7 @@ export type Player = {
   pingUntil: number; // 스킬 체크 실패로 위치가 드러나는 시각
   hurt: boolean; // 한 대 맞은 상태
   sprintUntil: number; // 질주가 끝나는 시각(판 시간 t 기준)
+  hurtRunUntil: number; // 부상당해 빨라진 시간이 끝나는 시각
   sprintReadyAt: number; // 질주를 다시 쓸 수 있는 시각
   stunUntil: number; // 늑대: 닫히는 문에 부딪혀 못 움직이는 시각까지
   stunImmuneUntil: number; // 늑대: 이 시각까지는 문에 부딪혀도 안 멈춤
@@ -339,7 +340,7 @@ export class Game {
       idx: this.nextIdx++, id, name, look: { body: 0, eyes: 0, outfit: 0, hair: 0, acc: -1, skin: -1, oc: 0, hc: 0, ac: 0 }, joined: false, role: null,
       x: 0, y: 0, dir: 3, dx: 0, dy: 0, trapUntil: 0, rescueIdx: -1, rescueProg: 0, hurt: false, ghost: false, locker: -1, lockerSince: 0, lockerUses: 0, lockerReadyAt: 0,
       acting: false, taskIdx: -1, taskProg: 0, partial: new Map(), doneTasks: new Set(), want: null, wantAt: -99, budget: 0, taskCount: 0, caughtAt: null, catchReadyAt: 0,
-      pingUntil: 0, sprintUntil: 0, sprintReadyAt: 0, stunUntil: 0, stunImmuneUntil: 0, breakBoard: -1, breakUntil: 0, item: null, slowUntil: 0, xrayUntil: 0, lightN: 0, lights: false, quest: null, stats: emptyStats(), lockerNear: false, connected: true, awayAt: 0, trail: [],
+      pingUntil: 0, sprintUntil: 0, hurtRunUntil: 0, sprintReadyAt: 0, stunUntil: 0, stunImmuneUntil: 0, breakBoard: -1, breakUntil: 0, item: null, slowUntil: 0, xrayUntil: 0, lightN: 0, lights: false, quest: null, stats: emptyStats(), lockerNear: false, connected: true, awayAt: 0, trail: [],
     };
     this.players.set(id, p);
     return p;
@@ -704,7 +705,7 @@ export class Game {
     for (const p of this.players.values()) {
       Object.assign(p, {
         role: null, ghost: false, locker: -1, lockerUses: 0, lockerReadyAt: 0, acting: false, taskIdx: -1, taskProg: 0,
-        taskCount: 0, caughtAt: null, catchReadyAt: 0, pingUntil: 0, sprintUntil: 0, sprintReadyAt: 0, stunUntil: 0, stunImmuneUntil: 0, breakBoard: -1, breakUntil: 0, item: null, slowUntil: 0, xrayUntil: 0, dx: 0, dy: 0, dir: 3, trapUntil: 0, rescueIdx: -1, rescueProg: 0, hurt: false,
+        taskCount: 0, caughtAt: null, catchReadyAt: 0, pingUntil: 0, sprintUntil: 0, hurtRunUntil: 0, sprintReadyAt: 0, stunUntil: 0, stunImmuneUntil: 0, breakBoard: -1, breakUntil: 0, item: null, slowUntil: 0, xrayUntil: 0, dx: 0, dy: 0, dir: 3, trapUntil: 0, rescueIdx: -1, rescueProg: 0, hurt: false,
         quest: null, stats: emptyStats(), lockerNear: false, lightN: 0, lights: false,
       });
       p.doneTasks = new Set();
@@ -861,7 +862,7 @@ export class Game {
       const speed =
         p.role === "wolf"
           ? (rage ? RULES.wolfRageSpeed : this.R.wolfSpeed) * (this.t < p.slowUntil ? RULES.extSlowMul : 1)
-          : p.ghost ? RULES.ghostSpeed : RULES.sheepSpeed * (sprinting ? RULES.sprintMul : 1);
+          : p.ghost ? RULES.ghostSpeed : RULES.sheepSpeed * (this.t < p.hurtRunUntil ? RULES.hurtMul : sprinting ? RULES.sprintMul : 1);
       const moving = p.dx !== 0 || p.dy !== 0;
       if (moving && p.taskIdx >= 0) this.stopTask(p); // 임무 중에 움직이면 임무가 멈춤(진행도는 기억)
       // 이동 허용량: 속도의 1.3배까지 쌓임(전송이 몰려 와도 받아들이게), 최대 0.6초어치
@@ -901,7 +902,7 @@ export class Game {
           p.want = null;
           this.stopTask(p);
           p.rescueIdx = -1;
-          p.sprintUntil = 0;
+          p.sprintUntil = p.hurtRunUntil = 0;
           p.pingUntil = Math.max(p.pingUntil, this.t + 3); // 늑대에게 위치 알림
           p.stats.trapped++;
           this.events.push({ e: "trapped", i: p.idx });
@@ -983,7 +984,8 @@ export class Game {
     if (!s.hurt && this.guarding()) {
       s.hurt = true;
       this.stopTask(s);
-      s.sprintUntil = Math.max(s.sprintUntil, this.t + RULES.hurtRunSec);
+      s.hurtRunUntil = this.t + RULES.hurtRunSec;
+      s.sprintUntil = Math.max(s.sprintUntil, s.hurtRunUntil);
       s.pingUntil = Math.max(s.pingUntil, this.t + RULES.hurtPingSec);
       wolf.stunUntil = this.t + RULES.hurtStunSec;
       wolf.want = null;

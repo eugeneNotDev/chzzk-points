@@ -40,7 +40,7 @@ export type Rules = {
   itemChance?: number; extRange?: number; extAngle?: number; extSec?: number; extSlowMul?: number; bananaSlipSec?: number;
   winReward?: number; ghostReward?: number; taskReward?: number; taskRewardMax?: number;
   questReward?: number;
-  guardSec?: number; hurtRunSec?: number; hurtStunSec?: number;
+  guardSec?: number; hurtRunSec?: number; hurtMul?: number; bleedSec?: number; hurtStunSec?: number;
   fakeSec?: number; fakeCooldown?: number; lightsTasks?: number; lightsSec?: number; lightsView?: number;
   alarmDelay?: number; alarmRingSec?: number; xraySec?: number; charmStunSec?: number;
   lockerMaxSec: number; taskCutSec: number; ghostTaskCutSec: number; ghostCutMaxSec: number; rageRevealEvery: number;

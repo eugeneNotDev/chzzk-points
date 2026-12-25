@@ -424,6 +424,8 @@ export function GameCanvas({ assets, onEvent }: Props) {
     // 한 대 맞은 순간(발톱 자국) · 부상자가 지나간 바닥의 핏자국
     const wounds: { idx: number; x: number; y: number; at: number }[] = [];
     let myWoundAt = -1e9;
+    let hurtRunUntil = 0; // 내가 맞고 빨라진 동안
+    const bleedUntil = new Map<number, number>(); // 부상자 번호 → 핏자국을 그만 흘리는 시각
     const drips: { x: number; y: number; at: number; s: number }[] = [];
     const dripFrom = new Map<number, { x: number; y: number }>();
     // 부적이 깨질 때 번쩍이는 빛
@@ -539,7 +541,8 @@ export function GameCanvas({ assets, onEvent }: Props) {
           }
           if (e.i === povId) myWoundAt = now;
           if (e.i === povId || e.w === povId) shakeUntil = now + 380;
-          if (e.i === st.you) sprint.current.until = now + (rules?.hurtRunSec ?? 2) * 1000; // 서버도 같은 시간 동안 빨라짐
+          bleedUntil.set(e.i, now + (rules?.bleedSec ?? 12) * 1000);
+          if (e.i === st.you) sprint.current.until = hurtRunUntil = now + (rules?.hurtRunSec ?? 2) * 1000; // 서버도 같은 시간 동안 빨라짐
           if (e.w === povId) {
             stunWhy = "한 대 맞혔어요!";
             stunWhyUntil = now + 2000;
@@ -714,7 +717,7 @@ export function GameCanvas({ assets, onEvent }: Props) {
           if (movingIn) {
             const sprinting = !wolf && !ghost && now < sprint.current.until;
             const slow = wolf && flags & F.ext ? (rules.extSlowMul ?? 1) : 1;
-            const speed = wolf ? (rage ? rules.wolfRageSpeed : rules.wolfSpeed) * slow : ghost ? rules.ghostSpeed : rules.sheepSpeed * (sprinting ? (rules.sprintMul ?? 1) : 1);
+            const speed = wolf ? (rage ? rules.wolfRageSpeed : rules.wolfSpeed) * slow : ghost ? rules.ghostSpeed : rules.sheepSpeed * (now < hurtRunUntil ? (rules.hurtMul ?? rules.sprintMul ?? 1) : sprinting ? (rules.sprintMul ?? 1) : 1);
             // 닫힌 문 칸은 유령 빼고 다 막힘(서버와 같게)
             const bx = pred.x, by = pred.y;
             move(pred, mx * speed * dt, my * speed * dt, rules.radius, ghost, ghost ? undefined : (x, y) => boardTile.get(y * info.w + x) !== undefined && (snap.b ?? "")[boardTile.get(y * info.w + x)!] === "1");
@@ -1153,10 +1156,10 @@ export function GameCanvas({ assets, onEvent }: Props) {
           });
         });
       }
-      // 부상자가 흘린 자국 — 걸을 때마다 바닥에 남고 4초에 걸쳐 옅어짐
+      // 부상자가 흘린 자국 — 맞은 뒤 bleedSec 동안만, 걸을 때마다 바닥에 남고 4초에 걸쳐 옅어짐
       {
         for (const [i, p] of pos) {
-          if (!(p.flags & F.hurt) || p.flags & F.locker) continue;
+          if (!(p.flags & F.hurt) || p.flags & F.locker || now >= (bleedUntil.get(i) ?? 0)) continue;
           const o = dripFrom.get(i);
           if (o && Math.hypot(o.x - p.x, o.y - p.y) < 0.3) continue;
           dripFrom.set(i, { x: p.x, y: p.y });

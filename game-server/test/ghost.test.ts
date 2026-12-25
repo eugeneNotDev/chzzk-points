@@ -21,7 +21,7 @@ const task = (p: typeof a, i: number) => { const t = (map as MapData).tasks[i]; 
 task(a, 0); ok(!a.lights && a.lightN === 1, "임무 1/2"); task(a, 1); ok(a.lights && a.lightN === 0, "임무 2개면 충전"); task(a, 2); ok(a.lightN === 0, "하나만 모아 둠");
 task(b, 0); task(b, 1);
 g.useItem("a"); const s = g.snapshot() as any; ok(s.lo === 1 && !a.lights && s.ev.some((e: any) => e.e === "lights"), "불 꺼짐");
-g.useItem("b"); ok(b.lights, "15초 안엔 다른 유령도 못 끄고 충전은 남음"); run(g, RULES.lightsSec + 0.2); ok((g.snapshot() as any).lo === undefined, "3초 뒤 켜짐");
+g.useItem("b"); ok(b.lights, "15초 안엔 다른 유령도 못 끄고 충전은 남음"); run(g, RULES.lightsSec + 0.2); ok((g.snapshot() as any).lo === undefined, "시간이 지나면 켜짐");
 run(g, RULES.lightsShared); g.useItem("b"); ok(!b.lights && (g.snapshot() as any).lo === 1, "15초 뒤엔 가능");
 { const q = oneHit(new Game(map as MapData, "OWNER")); q.join("OWNER", "u"); q.setJoined("OWNER", true); q.start(true); run(q, 11); q.giveTest("OWNER", "ghost"); run(q, 1); ok(q.phase === "play" && q.players.get("OWNER")!.ghost, "유령 체험 중 판이 안 끝남"); q.useItem("OWNER"); ok(q.lightsUntil > 0, "체험에서 바로 불 끄기"); }
 { const q = oneHit(new Game(map as MapData, "OWNER")); q.join("OWNER", "u"); q.setJoined("OWNER", true); q.start(false, true); run(q, 11); q.giveTest("OWNER", "lights"); q.giveTest("OWNER", "fake"); ok((q.snapshot() as any).lo === 1 && (q.snapshot() as any).p.some((r: number[]) => r[4] & 16), "늑대 연습에서 방해 체험"); q.giveTest("OWNER", "ext"); ok(!q.players.get("OWNER")!.item, "늑대는 아이템 못 받음"); }

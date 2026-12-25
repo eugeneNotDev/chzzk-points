@@ -25,6 +25,7 @@ import {
   wolfState,
   WOLF_HTTP,
   DEFAULT_LOOK,
+  EMOTES,
   type GameEvent,
   type Look,
   sendWolfPush,
@@ -337,7 +338,7 @@ function AdminBar() {
               type="button"
               aria-pressed={st.hits === n}
               disabled={running}
-              title={n === 1 ? `한 대 맞으면 잡혀요. 늑대가 풀린 뒤 ${st.rules?.guardSec ?? 30}초 동안은 한 대 버텨요.` : "두 대 맞으면 잡혀요. 마지막 1분은 한 대예요. 7분 진행해요."}
+              title={n === 1 ? `한 대 맞으면 잡혀요. 늑대가 풀린 뒤 ${st.rules?.guardSec ?? 30}초 동안은 한 대 버텨요.` : "두 대 맞으면 잡혀요. 마지막 1분은 한 대예요. 6분 진행해요."}
               onClick={() => send({ t: "admin", cmd: "hits", n })}
             >
               {n}대
@@ -400,7 +401,7 @@ function StatsStrip({ onGuide }: { onGuide: () => void }) {
   if (d.games + d.wolfGames === 0)
     return (
       <div className={`${styles.statsStrip} ${styles.statsNew}`}>
-        <span>처음이세요? 한 판은 {wolfState().hits === 2 ? 7 : 5}분이면 끝나요.</span>
+        <span>처음이세요? 한 판은 {wolfState().hits === 2 ? 6 : 5}분이면 끝나요.</span>
         <button type="button" onClick={onGuide}>
           하는 법 보기
         </button>
@@ -571,19 +572,31 @@ function Guide({ open, onClose }: { open: boolean; onClose: () => void }) {
                 {key("locker", "숨기")} 숨는 곳(사물함·옷장·관)에 숨기·나오기
               </li>
               <li>
-                {key("sprint", "질주")} {rules?.sprintSec ?? 2}초 동안 빨라져요 · {rules?.sprintCooldown ?? 12}초마다 · 늑대는 같은 키로 <b>덫 놓기</b>(최대 {rules?.trapMax ?? 3}개, {rules?.trapCooldown ?? 15}초마다 · 모두에게 보여요)
+                {key("sprint", "질주")}
+                <span>
+                  {rules?.sprintSec ?? 2}초 동안 빨라져요 · {rules?.sprintCooldown ?? 12}초마다 · 늑대는 같은 키로 <b>덫 놓기</b>(최대 {rules?.trapMax ?? 3}개, {rules?.trapCooldown ?? 15}초마다 · 모두에게 보여요)
+                </span>
               </li>
               <li>
                 {key("item", "아이템")} 가진 아이템 쓰기
-              </li>
-              <li>
-                <kbd>{touch ? "말풍선" : "1~8"}</kbd> 이모티콘으로 소통(안녕·도와줘·늑대 있어·여기! 등)
               </li>
               <li>
                 {key("act", "구출")} 늑대 덫에 걸린 동료 옆에서 누르면 {rules?.trapRescueSec ?? 1.5}초 만에 풀어 줘요(혼자서는 {rules?.trapEscapeSec ?? 10}초 뒤 빠져나와요)
               </li>
             </ul>
           </div>
+          <h5 className={styles.gEmoteTitle}>
+            이모티콘 <small>{touch ? "말풍선 버튼을 누르고 골라요" : "숫자키를 누르면 머리 위에 떠요"}</small>
+          </h5>
+          <ul className={styles.gEmotes}>
+            {EMOTES.map((em, i) => (
+              <li key={em.text}>
+                {!touch && <kbd>{i + 1}</kbd>}
+                <span aria-hidden="true">{em.icon}</span>
+                {em.text}
+              </li>
+            ))}
+          </ul>
         </section>
 
         <section className={styles.gSec}>
@@ -618,7 +631,7 @@ function Guide({ open, onClose }: { open: boolean; onClose: () => void }) {
               {hits === 2
                 ? "두 대 맞으면 잡혀요. 마지막 1분에는 한 대만 맞아도 잡혀요."
                 : `한 대 맞으면 잡혀요. 늑대가 풀려난 뒤 ${rules?.guardSec ?? 30}초 동안은 한 대까지 버텨요.`}{" "}
-              부상을 입으면 잠깐 빨라지지만 지나간 자리에 핏자국이 남아요.
+              부상을 입으면 잠깐 빨라지지만 {rules?.bleedSec ?? 12}초 동안 지나간 자리에 핏자국이 남아요.
             </li>
             <li>
               잡히면 유령이 돼요. 느리지만 임무를 도울 수 있고, 한 번에 {rules?.ghostTaskCutSec ?? 1}초씩(한 판 최대 {rules?.ghostCutMaxSec ?? 40}초) 줄어요.

@@ -22,9 +22,12 @@ const mk = (hits = 1) => {
   ok(flag() && a.pingUntil - g.t > 2.9 && w.stunUntil - g.t > 1.4 && a.sprintUntil - g.t > 1.9, "위치 3초 · 늑대 1.5초 멈춤 · 2초 빨라짐");
   near(); g.act("OWNER", true); ok(!a.ghost, "멈춘 동안은 또 못 때림");
   run(g, 1.6); near(); g.act("OWNER", true); ok(a.ghost, "멈춤이 풀린 뒤 한 대 더면 잡힘"); }
+{ const { g, a, hit } = mk(2); hit(); const go = (s: number) => { a.x = 3.5; a.y = 5.5; a.budget = 0; a.want = null; a.wantAt = -99; a.dx = 1; a.dy = 0; const x = a.x; run(g, s); return (a.x - x) / s; };
+  const fast = go(0.4); ok(Math.abs(fast - RULES.sheepSpeed * RULES.hurtMul) < 0.3, "맞은 직후 속도 " + fast.toFixed(2)); a.dx = 0; run(g, 2); const norm = go(0.4); ok(Math.abs(norm - RULES.sheepSpeed) < 0.3, "2초 뒤 평소 속도 " + norm.toFixed(2));
+  a.sprintReadyAt = 0; g.sprint("a"); const sp = go(0.4); ok(Math.abs(sp - RULES.sheepSpeed * RULES.sprintMul) < 0.3, "질주 속도 " + sp.toFixed(2)); }
 { const { g, a, hit } = mk(); run(g, 30); ok((g.snapshot() as any).gd === 0, "30초 뒤 보호 끝"); hit(); ok(a.ghost && !a.hurt, "그 뒤엔 한 대"); }
 { const { g, a, hit, flag } = mk(); hit(); run(g, 31); ok(!flag(), "보호가 끝나면 부상 표시도 없음(모두 한 대)"); }
-{ const { g, a, hit, flag } = mk(2); ok(g.timeLeft > RULES2.gameSec - 1 && g.R.taskSec === 20, "2대: 7분·임무 20초");
+{ const { g, a, hit, flag } = mk(2); ok(g.timeLeft > RULES2.gameSec - 1 && g.R.taskSec === 20, "2대: 6분·임무 20초");
   run(g, 100); hit(); ok(a.hurt && flag() && (g.snapshot() as any).gd === -1, "2대: 늦게 맞아도 부상"); run(g, 30); ok(flag(), "부상은 안 나음"); hit(); ok(a.ghost, "두 대째 잡힘"); }
 { const { g, a, hit } = mk(2); g.timeLeft = 59; hit(); ok(a.ghost, "2대: 마지막 1분은 한 대"); }
 { const { a, hit } = mk(2); a.item = "charm"; hit(); ok(a.hurt && a.item === "charm", "부상으로 버틸 땐 부적 안 깨짐"); hit(); ok(!a.ghost && a.item === null, "잡힐 때 부적이 대신 깨짐"); hit(); ok(a.ghost, "그다음엔 잡힘"); }

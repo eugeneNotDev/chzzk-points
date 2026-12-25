@@ -17,7 +17,7 @@ export const RULES = {
   wolfRageSpeed: 4.5, // 마지막 1분 늑대 속도(평소보다 약 30% 빠름)
   rageSec: 60, // 남은 시간이 이 아래면 늑대가 빨라짐(네루 심장 소리는 더 멀리서부터)
   practiceDummies: 3, // 늑대 연습 판에 세워 두는 연습용 양 수
-  sprintMul: 1.6, // 질주(네루만) 속도 배수
+  sprintMul: 2.1, // 질주(네루만) 속도 배수
   sprintSec: 2, // 질주 시간
   sprintCooldown: 12, // 질주를 다시 쓰기까지(초, 쓴 순간부터) — 늑대와 기본 속도 차이가 커서 20→12로 줄임
   boardDist: 1.15, // 문 가운데에서 이 거리 안이면 닫기·열기·부수기 가능(칸) — 문 바로 앞에서만
@@ -45,7 +45,7 @@ export const RULES = {
   fakeShared: 8, // 유령이 많아도 누가 쓰면 이 시간 동안은 아무도 못 씀
   // 불 끄기(아이템 키): 유령이 임무를 lightsTasks개 끝낼 때마다 1회(한 번에 하나만 모아 둠). 늑대 시야가 잠깐 좁아짐
   lightsTasks: 2,
-  lightsSec: 3,
+  lightsSec: 6,
   lightsView: 2.2, // 그동안 늑대 시야(칸, 평소 6)
   lightsShared: 15, // 한 번 꺼지면 다시 끌 수 있기까지(유령 전체)
   ghostSpeed: 3.6,
@@ -59,7 +59,9 @@ export const RULES = {
   swingCooldownSec: 0.45, // 헛손질하면 다시 휘두르기까지
   // 한 대 맞고 버티기(부상) — 1대 규칙: 풀려난 뒤 guardSec 동안만 · 2대 규칙: 마지막 1분 전까지
   guardSec: 30,
-  hurtRunSec: 2, // 부상당한 순간 이 시간 동안 질주 속도로 도망
+  hurtRunSec: 2, // 부상당한 순간 이 시간 동안 빨라져서 도망
+  hurtMul: 2.1, // 그때 속도 배수(질주와 같게)
+  bleedSec: 12, // 부상당한 뒤 이 시간 동안만 바닥에 핏자국을 흘림(화면에서 씀)
   hurtStunSec: 1.5, // 때린 늑대는 이 시간 동안 못 움직임
   hurtPingSec: 3, // 부상자 위치가 늑대에게 보이는 시간
   catchCooldownSec: 1.2,
@@ -96,4 +98,4 @@ export const RULES = {
 } as const;
 
 // 2대 규칙일 때 바뀌는 숫자(나머지는 RULES 그대로). 보상 합계는 600P(지급 함수 한도)를 넘지 않게
-export const RULES2 = { gameSec: 420, taskSec: 20, wolfSpeed: 3.7, taskReward: 40, taskRewardMax: 7 } as const;
+export const RULES2 = { gameSec: 360, taskSec: 20, wolfSpeed: 3.7, taskReward: 40, taskRewardMax: 7 } as const;
