@@ -40,43 +40,90 @@ export type AdminLetter = {
 
 // 방송 화면(OBS)에 지금 열려 있는 편지 — 봉인 중(open: false)에도 글·사진은 미리 받아 둠(펼칠 때 바로 보이게). photo는 크게 보는 사진 번호(없으면 null)
 export type LiveShow = { id: number; n: number; total: number; nick: string; color: number; at: string; open: boolean; body: string; imageUrls: string[]; photo: number | null; owner?: boolean; page?: number };
-// 유진의 편지는 id 0, owner: true, page: 지금 장(0부터)
+// page: 지금 장(0부터). 유진의 편지는 id 0, owner: true
 
-// 긴 편지를 방송 화면 한 장씩으로 나눔 — 팬보드와 방송 화면이 같은 함수를 써서 장 수가 항상 같음.
-// 한 줄에 31자쯤, 한 장에 11줄까지. 문단에서 나누고, 문단이 한 장보다 길면 문장 끝에서 나눔
-export function splitPages(body: string): string[] {
-  const PER = 31, MAX = 11;
-  const lines = (s: string) => Math.max(1, Math.ceil(s.length / PER));
-  const parts = body.trim().split("\n").flatMap((p) => {
-    if (lines(p) <= MAX) return [p];
-    const out: string[] = [];
+// ---- 방송 화면 장 나누기 ----
+// 글자 크기는 43으로 고정하고, 한 장에 안 들어가면 다음 장으로 넘김. 사진은 맨 마지막 장에 따로.
+// 팬보드와 방송 화면이 같은 결과를 내야 해서, 화면을 재지 않고 글자 폭 표(프리텐다드 Medium)로 줄을 셈
+const LINE = 20.8; // 편지지 한 줄 폭(글자 크기의 배수, 908/43에서 조금 여유)
+function charW(ch: string) {
+  const c = ch.codePointAt(0)!;
+  let w = 0.86;
+  if (c > 0x1f000 || (c >= 0x2600 && c < 0x27c0)) w = 1.3; // 이모지
+  else if (ch === " ") w = 0.244;
+  else if (".,!:;'|·il".includes(ch)) w = 0.27;
+  else if (c >= 48 && c < 58) w = 0.6;
+  else if (c >= 65 && c < 91) w = 0.68;
+  else if (c >= 97 && c < 123) w = 0.55;
+  else if (c < 128) w = 0.5;
+  return w - 0.01;
+}
+const textW = (s: string) => [...s].reduce((t, ch) => t + charW(ch), 0);
+
+type Row = { text: string; end: boolean }; // end: 문단의 마지막 줄
+function wrapRows(body: string): Row[] {
+  const rows: Row[] = [];
+  for (const para of body.replace(/\r/g, "").trim().split("\n")) {
     let cur = "";
-    for (const w of p.split(/(?<=[.!?…])\s+/).flatMap((x) => (lines(x) > MAX ? (x.match(new RegExp(`.{1,${PER * MAX}}(?:\\s+|$)|.{1,${PER * MAX}}`, "gs")) ?? [x]) : [x]))) {
-      if (cur && lines(`${cur} ${w}`) > MAX) {
-        out.push(cur);
-        cur = w;
-      } else cur = cur ? `${cur} ${w}` : w;
+    const words = para.split(" ");
+    for (let word of words) {
+      // 한 줄보다 긴 낱말(ㅋㅋㅋ 등)은 화면에서도 글자 단위로 끊김
+      while (textW(word) > LINE) {
+        if (cur) {
+          rows.push({ text: cur, end: false });
+          cur = "";
+        }
+        let n = 0, w = 0;
+        const chars = [...word];
+        while (n < chars.length && w + charW(chars[n]) <= LINE) w += charW(chars[n++]);
+        rows.push({ text: chars.slice(0, n).join(""), end: false });
+        word = chars.slice(n).join("");
+      }
+      const next = cur ? `${cur} ${word}` : word;
+      if (textW(next) > LINE) {
+        rows.push({ text: cur, end: false });
+        cur = word;
+      } else cur = next;
     }
-    return [...out, cur];
-  });
-  // 마지막 장만 텅 비지 않게 장마다 비슷한 양으로
-  const total = parts.reduce((t, p) => t + lines(p), 0);
-  const goal = Math.min(MAX, Math.ceil(total / Math.ceil(total / MAX)) + 1);
-  const pages: string[] = [];
-  let cur: string[] = [], n = 0;
-  for (const p of parts) {
-    const l = lines(p);
-    if (cur.length && n + l > goal) {
-      pages.push(cur.join("\n").trim());
-      cur = [];
-      n = 0;
-    }
-    if (!cur.length && !p.trim()) continue; // 장 첫머리의 빈 줄은 뺌
-    cur.push(p);
-    n += l;
+    rows.push({ text: cur, end: true });
   }
-  if (cur.length) pages.push(cur.join("\n").trim());
-  return pages.length ? pages : [""];
+  return rows;
+}
+
+// one: 한 장으로 끝날 때 들어가는 줄 수, many: 여러 장일 때(아래에 장 번호가 들어감) 줄 수
+export function splitPages(body: string, one = 9, many = 9): string[] {
+  let rows = wrapRows(body);
+  const join = (rs: Row[]) => rs.map((r, i) => r.text + (i === rs.length - 1 ? "" : r.end ? "\n" : " ")).join("").trim();
+  if (rows.length <= one) return [join(rows)];
+  const pages: string[] = [];
+  while (rows.length) {
+    while (rows.length && !rows[0].text.trim()) rows = rows.slice(1); // 장 첫머리의 빈 줄은 뺌
+    if (!rows.length) break;
+    const left = Math.ceil(rows.length / many);
+    let cut = Math.min(many, rows.length);
+    if (left > 1) {
+      // 마지막 장만 텅 비지 않게 고르게 나누되, 되도록 문단이 끝나는 곳에서 끊음
+      const even = Math.ceil(rows.length / left);
+      for (const d of [0, 1, -1, 2, -2]) {
+        const n = even + d;
+        if (n > 2 && n <= many && rows.length - n <= many * (left - 1) && rows[n - 1].end) {
+          cut = n;
+          break;
+        }
+        if (d === -2) cut = Math.min(many, even);
+      }
+    }
+    pages.push(join(rows.slice(0, cut)));
+    rows = rows.slice(cut);
+  }
+  return pages;
+}
+
+export type LivePage = { text: string; photos: boolean };
+export function letterPages(l: { body: string; photos: number; owner?: boolean }): LivePage[] {
+  const pages: LivePage[] = l.body.trim() ? splitPages(l.body, l.owner || l.photos ? 9 : 11).map((text) => ({ text, photos: false })) : [];
+  if (l.photos) pages.push({ text: "", photos: true });
+  return pages.length ? pages : [{ text: "", photos: false }];
 }
 
 export const MAX_LETTER = 500;

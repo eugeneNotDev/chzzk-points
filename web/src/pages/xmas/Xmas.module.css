@@ -806,6 +806,10 @@
   color: var(--c-text-3);
 }
 
+/* 여러 장일 때 지금 방송에 나가는 장만 또렷하게 */
+.offPage {
+  opacity: 0.38;
+}
 .stepBtn {
   min-width: 152px;
 }

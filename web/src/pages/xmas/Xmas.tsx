@@ -1,5 +1,5 @@
 // 크리스마스 편지 트리 — 네루가 유진에게 편지(글·사진)를 별로 띄움. 한 사람당 한 통, 처음 걸면 1,225P.
-// 편지 내용은 쓴 사람과 관리자만 볼 수 있고, 30통이 모이면 꼭대기 별이 켜지면서 유진의 편지가 모두에게 열림.
+// 편지 내용은 쓴 사람과 관리자만 볼 수 있고, 유진의 편지는 유진이 팬보드에 열었을 때만 꼭대기 별이 켜지면서 모두에게 열림.
 // 12월 25일 저녁 7시에 편지 받기가 끝남(서버 xmas-letters 함수가 마감·보상을 정함).
 import "@fontsource/gaegu/400.css";
 import "@fontsource/gaegu/700.css";
@@ -23,6 +23,7 @@ import {
   dayText,
   fetchLiveShow,
   leftText,
+  letterPages,
   splitPages,
   useTree,
   xmasCall,
@@ -42,7 +43,7 @@ const BUCKET = "xmas-letters";
 const STAGES = [
   { goal: 10, name: "첫눈이 내려요", short: "첫눈" },
   { goal: 20, name: "유성우가 쏟아져요", short: "유성우" },
-  { goal: 30, name: "꼭대기 별이 뜨고 유진의 편지가 열려요", short: "유진의 편지" },
+  { goal: 30, name: "트리가 완성돼요", short: "트리 완성" },
 ];
 
 function useNow(serverNow?: string) {
@@ -110,7 +111,7 @@ function XmasPage() {
           <section className={styles.card}>
             <div className={styles.rowBetween}>
               <span className={styles.cardTitle}>트리 꾸미기</span>
-              <span className={styles.muted}>{s?.ownerOpen ? "유진의 편지가 열렸어요. 꼭대기 별을 눌러보세요" : next ? `${next.goal - count}통 더 모이면 ${next.short}` : ""}</span>
+              <span className={styles.muted}>{s?.ownerOpen ? "유진의 편지가 열렸어요. 꼭대기 별을 눌러보세요" : next ? `${next.goal - count}통 더 모이면 ${next.short}` : "트리 완성!"}</span>
             </div>
             <div className={styles.bar} role="progressbar" aria-valuemin={0} aria-valuemax={30} aria-valuenow={Math.min(count, 30)} aria-label="편지 개수">
               <div style={{ width: `${(Math.min(count, 30) / 30) * 100}%` }} />
@@ -225,7 +226,7 @@ function Tree({ state, selectedId, onSelect, onOpenOwner, live, fresh, apexLit }
       ) : (
         <span className={styles.apexLocked} style={{ left: pctX(APEX.x), top: pctY(APEX.y) }}>
           <Lock size={13} aria-hidden="true" />
-          30통이 모이면 유진의 편지가 열려요
+          유진의 편지는 아직 봉인 중이에요
         </span>
       )}
 
@@ -574,7 +575,7 @@ function OwnerLetterDialog({ count, onClose }: { count: number; onClose: () => v
         ) : (
           <>
             <article className={styles.ownerLetter}>
-              {q.data?.open && paras.length ? paras.map((p, i) => <p key={i}>{p}</p>) : <p>{q.data?.open ? "편지를 준비하고 있어요." : "아직 30통이 모이지 않았어요."}</p>}
+              {q.data?.open && paras.length ? paras.map((p, i) => <p key={i}>{p}</p>) : <p>{q.data?.open ? "편지를 준비하고 있어요." : "아직 열리지 않은 편지예요."}</p>}
               <div className={styles.ownerSign}>
                 <span>2026년 12월 25일</span>
                 <b>유진 알파가</b>
@@ -608,21 +609,32 @@ function AdminReader({ onClose }: { onClose: () => void }) {
   const [open, setOpen] = useState(false);
   const [obs, setObs] = useState<boolean | null>(null);
   const id = l?.id;
+  const [page, setPage] = useState(0);
+  const pages = useMemo(() => (l ? letterPages({ body: l.body, photos: l.imageUrls.length }) : []), [l]);
+  const more = open && page < pages.length - 1;
+  // 장을 넘기면 창도 지금 장(사진 장이면 사진)으로 내려감
+  const here = useRef<HTMLSpanElement>(null);
+  const pics = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open || pages.length < 2) return;
+    (pages[page]?.photos ? pics : here).current?.scrollIntoView({ block: page ? "center" : "nearest" });
+  }, [page, open]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!id) return;
     let live = true;
-    xmasCall<{ obs: boolean }>({ action: "admin-show", id, open, photo: lb, seq: Date.now() })
+    xmasCall<{ obs: boolean }>({ action: "admin-show", id, open, photo: open ? lb : null, page, seq: Date.now() })
       .then((r) => live && setObs(r.obs))
       .catch((e) => live && toast(`방송 화면에 보내지 못했어요. ${xmasErrText(e)}`, "error"));
     return () => {
       live = false;
     };
-  }, [id, open, lb]);
+  }, [id, open, lb, page]);
   useEffect(() => () => void xmasCall({ action: "admin-show", id: null, seq: Date.now() }).catch(() => {}), []);
   const go = (d: number) => {
     setShown(false);
     setOpen(false);
     setLb(null);
+    setPage(0);
     setI((x) => Math.max(0, Math.min(list.length - 1, x + d)));
   };
   const del = async () => {
@@ -651,14 +663,19 @@ function AdminReader({ onClose }: { onClose: () => void }) {
       }
       actions={
         <>
-          <button type="button" className="btn" onClick={() => go(-1)} disabled={i <= 0}>
+          <button type="button" className="btn" onClick={() => (page > 0 ? setPage(page - 1) : go(-1))} disabled={i <= 0 && page <= 0}>
             <ChevronLeft size={18} aria-hidden="true" />
-            이전
+            {page > 0 ? "이전 장" : "이전"}
           </button>
           {!open ? (
             <button type="button" className={`btn btn-primary ${styles.stepBtn}`} onClick={() => setOpen(true)} disabled={!l}>
               <Mail size={18} aria-hidden="true" />
               방송에 펼치기
+            </button>
+          ) : more ? (
+            <button type="button" className={`btn btn-primary ${styles.stepBtn}`} onClick={() => setPage(page + 1)}>
+              {pages[page + 1].photos ? "사진 보여주기" : "다음 장"}
+              <ChevronRight size={18} aria-hidden="true" />
             </button>
           ) : (
             <button type="button" className={`btn btn-primary ${styles.stepBtn}`} onClick={() => go(1)} disabled={i >= list.length - 1}>
@@ -678,7 +695,7 @@ function AdminReader({ onClose }: { onClose: () => void }) {
           <p className={`${styles.onAir} ${open ? styles.onAirOpen : ""}`} role="status">
             <i aria-hidden="true" />
             <b>방송 화면</b>
-            <span>{obs === false ? "OBS가 연결되지 않았어요. 방송 화면 주소를 새로 복사해 OBS에 넣어주세요." : lb !== null ? `사진 ${lb + 1}번을 크게 보여주는 중` : open ? "편지를 펼쳤어요" : "보낸 사람만 보여요. 글은 아직 봉인 중이에요."}</span>
+            <span>{obs === false ? "OBS가 연결되지 않았어요. 방송 화면 주소를 새로 복사해 OBS에 넣어주세요." : lb !== null ? `사진 ${lb + 1}번을 크게 보여주는 중` : open ? (pages.length < 2 ? "편지를 펼쳤어요" : `${page + 1} / ${pages.length}장 ${pages[page]?.photos ? "사진을" : "글을"} 보여주는 중`) : "보낸 사람만 보여요. 글은 아직 봉인 중이에요."}</span>
           </p>
           <div className={styles.sender}>
             <StarIcon color={l.color} size={28} />
@@ -694,10 +711,21 @@ function AdminReader({ onClose }: { onClose: () => void }) {
             )}
           </div>
           <NightCard color={l.color} className={styles.readCard}>
-            <p className={styles.hand}>{l.body || "(글 없이 사진만 보냈어요)"}</p>
+            <p className={styles.hand}>
+              {!l.body
+                ? "(글 없이 사진만 보냈어요)"
+                : pages.map((p, k) =>
+                    p.photos ? null : (
+                      <span key={k} ref={k === page ? here : undefined} className={pages.length > 1 && open && k !== page ? styles.offPage : undefined}>
+                        {p.text}
+                        {k < pages.length - 1 && !pages[k + 1].photos ? "\n\n" : ""}
+                      </span>
+                    ),
+                  )}
+            </p>
           </NightCard>
           {l.imageUrls.length > 0 && (
-            <div className={styles.readPhotos}>
+            <div ref={pics} className={styles.readPhotos}>
               {l.imageUrls.map((u, k) => (
                 <button key={u} type="button" className={styles.photoOpen} onClick={() => setLb(k)} aria-label={`첨부 사진 ${k + 1} 크게 보기`}>
                   <img src={u} alt="" />
@@ -739,7 +767,7 @@ function OwnerEditor({ onClose }: { onClose: () => void }) {
       open
       onClose={onClose}
       title="유진의 편지 쓰기"
-      subtitle="30통이 모이거나 유진의 편지 공개에서 열면 모두가 꼭대기 별을 눌러 읽을 수 있어요. 줄을 바꾸면 문단이 나뉘어요."
+      subtitle="방송에서 보여준 뒤, 유진의 편지 공개에서 팬보드에 열면 모두가 꼭대기 별을 눌러 읽을 수 있어요. 줄을 바꾸면 문단이 나뉘어요."
       actions={
         <>
           <button type="button" className="btn" onClick={onClose} disabled={saving}>
@@ -777,12 +805,13 @@ function OwnerReader({ onClose }: { onClose: () => void }) {
   }, [step, page]);
   useEffect(() => () => void xmasCall({ action: "admin-show", id: null, seq: Date.now() }).catch(() => {}), []);
   const last = step - 1 >= pages.length;
-  // 30통이 안 됐을 때 팬보드에서도 모두가 읽을 수 있게 여는 건 따로 누름
+  // 팬보드에서 모두가 읽을 수 있게 열고 닫기 — 편지 개수와 상관없이 여기서만 바뀜
+  const isOpen = !!q.data?.open;
   const publish = async () => {
-    if (!(await confirmDialog("팬보드에서도 모두가 유진의 편지를 읽을 수 있게 열까요?", { okText: "열기" }))) return;
+    if (!isOpen && !(await confirmDialog("팬보드에서도 모두가 유진의 편지를 읽을 수 있게 열까요?", { okText: "열기" }))) return;
     try {
-      await xmasCall({ action: "admin-publish" });
-      toast("팬보드에서도 유진의 편지가 열렸어요.");
+      await xmasCall({ action: "admin-publish", open: !isOpen });
+      toast(isOpen ? "팬보드에서 유진의 편지를 닫았어요." : "팬보드에서도 유진의 편지가 열렸어요.");
       await qc.invalidateQueries({ queryKey: ["xmas"] });
     } catch (e) {
       toast(xmasErrText(e), "error");
@@ -831,12 +860,10 @@ function OwnerReader({ onClose }: { onClose: () => void }) {
         </NightCard>
         {body && (
           <div className={styles.publishRow}>
-            <span>{q.data?.open ? "팬보드에서도 모두가 읽을 수 있어요." : "팬보드에서는 아직 아무도 못 읽어요. 30통이 모이거나 직접 열면 읽을 수 있어요."}</span>
-            {!q.data?.open && (
-              <button type="button" className="btn btn-sm" onClick={publish}>
-                팬보드에도 열기
-              </button>
-            )}
+            <span>{isOpen ? "지금 팬보드에서 모두가 읽을 수 있어요." : "팬보드에서는 아직 아무도 못 읽어요."}</span>
+            <button type="button" className="btn btn-sm" onClick={publish}>
+              {isOpen ? "팬보드에서 닫기" : "팬보드에도 열기"}
+            </button>
           </div>
         )}
       </div>
@@ -1007,7 +1034,7 @@ function LiveView() {
             </li>
           ))}
         </ul>
-        <p className={styles.liveNext}>{s?.ownerOpen ? "유진의 편지가 열렸어요" : next ? `${next.goal - count}통 더 모이면 ${next.short}` : ""}</p>
+        <p className={styles.liveNext}>{s?.ownerOpen ? "유진의 편지가 열렸어요" : next ? `${next.goal - count}통 더 모이면 ${next.short}` : "트리 완성!"}</p>
         {recent.length > 0 && (
           <div className={styles.liveRecent}>
             <span>최근에 뜬 별</span>

@@ -1,9 +1,9 @@
 // 크리스마스 편지 트리(0132_xmas_letters.sql). 전부 POST { action, ... }.
 // 편지 내용·사진은 쓴 사람 본인과 관리자만 볼 수 있음 — 트리(별) 목록에는 닉네임·별빛·날짜·사진 장수만 나감.
-// 유진의 편지는 편지가 30통 모이거나 관리자가 열면(published_at) 모두에게 공개.
+// 유진의 편지는 관리자가 열었을 때만(published_at) 모두에게 공개.
 //
 // tree          {}                                   → { count, goal, deadline, closed, serverNow, stars, mine, ownerOpen }  (로그인 없이도 됨)
-// owner-letter  {}                                   → { open, body }  (30통 전엔 관리자만 내용을 받음)
+// owner-letter  {}                                   → { open, body }  (열기 전엔 관리자만 내용을 받음)
 // upload-urls   { files: [{fileName,sizeBytes}] }   → { uploads: [{path,token}] }
 // save          { body, images, anonymous, color, twinkle } → { ok, rewarded }  (처음 걸 때만 1,225P)
 // admin-list    {}                                   → { letters: [...] }  (관리자 — 실제 닉네임·내용·사진)
@@ -12,7 +12,7 @@
 // admin-live    {}                                   → { key }  (관리자 — 방송 화면 주소에 넣는 열쇠)
 // admin-show    { id|null, open, photo, page, seq } — id 0은 유진의 편지
 //                     → { ok, obs }  (관리자 — 방송 화면에 띄울 편지. obs: 방송 화면이 지금 연결돼 있는지)
-// admin-publish {}                                   → { ok }  (관리자 — 30통이 안 됐어도 유진의 편지를 모두에게 공개)
+// admin-publish { open }                             → { ok }  (관리자 — 유진의 편지를 모두에게 열기·닫기)
 // live-show     { key, have }                        → { show }  (방송 화면 — 열쇠가 맞을 때만. have: 이미 받은 편지 번호면 내용은 빼고 보냄)
 // 오류: 400 invalid_* / 401 unauthorized / 403 forbidden|banned|closed / 429 too_fast
 
@@ -101,16 +101,15 @@ async function tree(admin: Admin, me: string | null) {
     deadline: new Date(DEADLINE).toISOString(),
     closed: Date.now() >= DEADLINE,
     serverNow: new Date().toISOString(),
-    ownerOpen: letters.length >= GOAL || !!ownerLetterRow?.published_at,
+    ownerOpen: !!ownerLetterRow?.published_at,
     stars,
     mine,
   });
 }
 
 async function ownerLetter(admin: Admin, isAdmin: boolean) {
-  const { count } = await admin.from("xmas_letters").select("id", { count: "exact", head: true });
   const { data } = await admin.from("xmas_owner_letter").select("body, updated_at, published_at").eq("id", 1).maybeSingle();
-  const open = (count ?? 0) >= GOAL || !!data?.published_at;
+  const open = !!data?.published_at;
   if (!open && !isAdmin) return json({ open: false, body: null });
   return json({ open, body: data?.body ?? "", updatedAt: data?.updated_at ?? null });
 }
@@ -238,7 +237,7 @@ async function adminShow(admin: Admin, body: any) {
   if (!Number.isSafeInteger(seq)) return json({ error: "invalid_seq" }, 400);
   const { error } = await admin
     .from("xmas_live")
-    .update({ letter_id: owner ? null : id, owner, page: owner ? page : 0, opened: id !== null && body.open === true, photo: id === null || owner ? null : photo, seq })
+    .update({ letter_id: owner ? null : id, owner, page: id === null ? 0 : page, opened: id !== null && body.open === true, photo: id === null || owner ? null : photo, seq })
     .eq("id", 1)
     .lt("seq", seq);
   if (error) throw new Error(`방송 화면 바꾸기 실패: ${error.message}`);
@@ -246,8 +245,8 @@ async function adminShow(admin: Admin, body: any) {
   return json({ ok: true, obs: !!row.seen_at && Date.now() - Date.parse(row.seen_at) < 30_000 });
 }
 
-async function adminPublish(admin: Admin) {
-  const { data, error } = await admin.from("xmas_owner_letter").update({ published_at: new Date().toISOString() }).eq("id", 1).select("body");
+async function adminPublish(admin: Admin, body: any) {
+  const { data, error } = await admin.from("xmas_owner_letter").update({ published_at: body.open === true ? new Date().toISOString() : null }).eq("id", 1).select("body");
   if (error) throw new Error(`유진 편지 공개 실패: ${error.message}`);
   return data?.length ? json({ ok: true }) : json({ error: "empty" }, 400);
 }
@@ -271,7 +270,7 @@ async function liveShow(admin: Admin, body: any, req: Request) {
     return json({ show: { ...state, n: 0, total: count ?? 0, nick: "유진", color: 0, at: data?.updated_at ?? "", body: data?.body ?? "", imageUrls: [] } });
   }
   if (row.letter_id === null) return json({ show: null });
-  const state = { id: row.letter_id, open: row.opened, photo: row.photo };
+  const state = { id: row.letter_id, open: row.opened, photo: row.photo, page: row.page };
   if (body.have === row.letter_id) return json({ show: state });
   const letters = await allLetters(admin);
   const n = letters.findIndex((l) => l.id === row.letter_id);
@@ -311,7 +310,7 @@ Deno.serve(async (req: Request) => {
     if (action === "admin-list") return isAdmin ? await adminList(admin) : json({ error: "forbidden" }, 403);
     if (action === "admin-live") return isAdmin ? json({ key: (await liveRow(admin)).live_key }) : json({ error: "forbidden" }, 403);
     if (action === "admin-show") return isAdmin ? await adminShow(admin, body) : json({ error: "forbidden" }, 403);
-    if (action === "admin-publish") return isAdmin ? await adminPublish(admin) : json({ error: "forbidden" }, 403);
+    if (action === "admin-publish") return isAdmin ? await adminPublish(admin, body) : json({ error: "forbidden" }, 403);
     if (action === "admin-owner") return isAdmin ? await adminOwner(admin, body) : json({ error: "forbidden" }, 403);
     if (action === "admin-delete") return isAdmin ? await adminDelete(admin, body) : json({ error: "forbidden" }, 403);
     return json({ error: "invalid_action" }, 400);
