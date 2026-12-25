@@ -780,7 +780,7 @@ function OwnerEditor({ onClose }: { onClose: () => void }) {
       }
     >
       <NightCard color={0} className={styles.writeCard}>
-        <textarea className={`${styles.handInput} ${styles.ownerInput} ${styles.ownerFont}`} value={text} maxLength={3000} placeholder={q.isLoading ? "불러오는 중..." : "네루들에게 하고 싶은 말을 적어주세요"} onChange={(e) => setBody(e.target.value)} aria-label="유진의 편지" />
+        <textarea className={`${styles.handInput} ${styles.ownerInput}`} value={text} maxLength={3000} placeholder={q.isLoading ? "불러오는 중..." : "네루들에게 하고 싶은 말을 적어주세요"} onChange={(e) => setBody(e.target.value)} aria-label="유진의 편지" />
       </NightCard>
     </Modal>
   );
@@ -856,7 +856,7 @@ function OwnerReader({ onClose }: { onClose: () => void }) {
           </span>
         </p>
         <NightCard color={0} className={styles.readCard}>
-          <p className={`${styles.hand} ${styles.ownerFont}`}>{q.isLoading ? "불러오는 중..." : body ? pages[page] : "아직 편지를 쓰지 않았어요. 유진의 편지 쓰기에서 먼저 써주세요."}</p>
+          <p className={styles.hand}>{q.isLoading ? "불러오는 중..." : body ? pages[page] : "아직 편지를 쓰지 않았어요. 유진의 편지 쓰기에서 먼저 써주세요."}</p>
         </NightCard>
         {body && (
           <div className={styles.publishRow}>

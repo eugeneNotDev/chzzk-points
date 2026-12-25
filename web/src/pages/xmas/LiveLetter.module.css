@@ -146,10 +146,9 @@
   position: relative;
   margin: auto 0;
   overflow: hidden;
-  font-family: var(--font-sans);
-  font-weight: 500;
-  line-height: 1.66;
-  letter-spacing: -0.01em;
+  font-family: "Eugene Jamo", Gaegu, var(--font-sans); /* 팬보드 편지 글씨와 같은 글꼴 */
+  font-weight: 700;
+  line-height: 1.6;
   color: #fbf5e6;
   white-space: pre-wrap;
   word-break: keep-all;
@@ -185,9 +184,17 @@
   line-height: 62px;
   color: #c9b98c;
 }
+.low {
+  position: absolute;
+  left: 66px;
+  bottom: 27px;
+  height: 36px;
+  line-height: 36px;
+}
 .foot b {
   margin-left: auto;
-  font-size: 34px;
+  font-family: Gaegu, var(--font-sans);
+  font-size: 40px;
   font-weight: 700;
   color: #ffe3a0;
 }
@@ -204,18 +211,12 @@
   text-shadow: 0 0 44px rgba(255, 214, 120, 0.5);
 }
 .photos {
-  margin: auto 0;
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-.photos > div {
-  display: flex;
-  justify-content: center;
-  gap: 16px;
+  position: relative;
+  flex: none;
+  margin: auto;
 }
 .photos figure {
-  flex: none;
+  position: absolute;
   margin: 0;
   box-sizing: border-box;
   padding: 8px;

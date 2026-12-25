@@ -2,11 +2,11 @@
 // 순서: 트리가 오른쪽으로 비켜남 → 그 편지의 별이 날아옴 → 봉인된 편지(보낸 사람만) → 펼치기 → 글이 위에서부터 드러남 → 사진 크게 보기.
 // 움직임은 element.animate로 함 — OBS도 윈도우 "애니메이션 효과"가 꺼져 있으면 CSS 애니메이션이 멈추는데, 이건 영향을 안 받음.
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
-import { STAR_COLORS, dayText, letterPages, type LivePage, type LiveShow } from "../../lib/xmas";
+import { STAR_COLORS, dayText, letterPages, LIVE_FONT, type LivePage, type LiveShow } from "../../lib/xmas";
 import styles from "./LiveLetter.module.css";
 
 const OUT = "cubic-bezier(.16,1,.3,1)";
-const SIZES = [43, 41, 39, 37, 35, 33, 30, 28, 26]; // 글자 크기(1080 기준). 늘 43이고, 이모지 등으로 줄 수가 어긋나 넘칠 때만 줄임
+const SIZES = [0, 2, 4, 6, 8, 10, 12, 14].map((x) => LIVE_FONT - x); // 늘 첫 크기이고, 이모지 등으로 줄 수가 어긋나 넘칠 때만 줄임
 const MAX_H = 870; // 편지지 최대 높이
 const PAD = 36, SIDE = 56; // 편지지 안쪽 여백(위아래·양옆)
 const PAPER_W = 1020;
@@ -107,6 +107,8 @@ function Paper({ show, content, arrived, page, pages }: { show: LiveShow; conten
   const open = arrived && show.open;
   const foot = show.owner || pages > 1;
   const room = MAX_H - PAD * 2 - (foot ? 92 : 0);
+  // 사진 장은 네 변의 여백이 같고, 장 번호는 아래 여백 안에 들어감(사진이 위로 쏠리지 않게)
+  const edge = foot ? 66 : 52;
   const ratios = useRatios(show.imageUrls);
   const zoom = open && show.photo !== null ? (show.imageUrls[show.photo] ?? null) : null;
   const zoomRef = useRef(zoom);
@@ -190,15 +192,15 @@ function Paper({ show, content, arrived, page, pages }: { show: LiveShow; conten
   return (
     <div ref={box} className={`${styles.paper} ${open ? styles.open : ""}`} style={{ opacity: arrived ? 1 : 0 }}>
       <span ref={seam} className={styles.seam} aria-hidden="true" />
-      <div ref={inner} className={styles.inner} style={{ padding: `${PAD}px ${SIDE}px`, minHeight: 190 }}>
+      <div ref={inner} className={styles.inner} style={{ padding: content.photos ? edge : `${PAD}px ${SIDE}px`, minHeight: 190 }}>
         {content.text && (
           <p ref={text} className={styles.text} style={{ maxHeight: room }}>
             <span>{content.text}</span>
           </p>
         )}
-        {content.photos && <Photos urls={show.imageUrls} ratios={ratios} room={room} />}
+        {content.photos && <Photos urls={show.imageUrls} ratios={ratios} width={PAPER_W - edge * 2} room={MAX_H - edge * 2} />}
         {foot && (
-          <div className={styles.foot}>
+          <div className={`${styles.foot} ${content.photos ? styles.low : ""}`}>
             {pages > 1 ? (
               <span className="num">
                 {page + 1} / {pages}
@@ -234,34 +236,49 @@ function useRatios(urls: string[]) {
   return urls.map((u) => r[u] ?? 1.4);
 }
 
-// 사진 장 — 자르지 않고 줄 폭에 꽉 차게. 여러 장이면 가장 크게 보이는 줄 나눔을 고름
-function Photos({ urls, ratios, room }: { urls: string[]; ratios: number[]; room: number }) {
-  const W = PAPER_W - SIDE * 2, GAP = 16;
-  const plans = urls.length === 1 ? [[1]] : urls.length === 2 ? [[2], [1, 1]] : [[3], [1, 2], [2, 1], [1, 1, 1]];
-  let best = { area: -1, rows: [] as { from: number; n: number; h: number }[], k: 1 };
-  for (const plan of plans) {
-    let from = 0;
-    const rows = plan.map((n) => {
-      const sum = ratios.slice(from, from + n).reduce((a, x) => a + x, 0);
-      const row = { from, n, h: (W - GAP * (n - 1)) / sum };
-      from += n;
-      return row;
+// 사진 장 — 자르지 않고, 사진 끝이 서로 맞게 배치함. 여러 장이면 가장 크게 보이는 배치를 고름
+type Rect = { x: number; y: number; w: number; h: number };
+const GAP = 16;
+function rowsOf(r: number[], plan: number[], W: number, H: number): Rect[] {
+  // 폭 w일 때 전체 높이 = Σ (w - 줄 안 틈) / 비율 합 + 줄 사이 틈 → 높이를 넘으면 w를 줄임
+  let k = 0;
+  const rows = plan.map((n) => r.slice(k, (k += n)));
+  const inv = rows.map((x) => 1 / x.reduce((p, q) => p + q, 0));
+  const fixed = GAP * (rows.length - 1) - rows.reduce((t, x, i) => t + GAP * (x.length - 1) * inv[i], 0);
+  const w = Math.min(W, (H - fixed) / inv.reduce((p, q) => p + q, 0));
+  const out: Rect[] = [];
+  let y = 0;
+  rows.forEach((x, i) => {
+    const h = (w - GAP * (x.length - 1)) * inv[i];
+    let left = 0;
+    x.forEach((q) => {
+      out.push({ x: left, y, w: h * q, h });
+      left += h * q + GAP;
     });
-    const gaps = GAP * (rows.length - 1);
-    const k = Math.min(1, (room - gaps) / rows.reduce((a, x) => a + x.h, 0));
-    const area = rows.reduce((a, x) => a + x.h * k * x.h * k * ratios.slice(x.from, x.from + x.n).reduce((p, q) => p + q, 0), 0);
-    if (area > best.area) best = { area, rows, k };
-  }
+    y += h + GAP;
+  });
+  return out;
+}
+// 왼쪽에 한 장 크게, 오른쪽에 두 장을 위아래로
+function sideOf([a, b, c]: number[], W: number, H: number): Rect[] {
+  const v = 1 / (1 / b + 1 / c);
+  const h = Math.min(H, (W - GAP + GAP * v) / (a + v));
+  const w = (h - GAP) * v, x = a * h + GAP;
+  return [{ x: 0, y: 0, w: a * h, h }, { x, y: 0, w, h: w / b }, { x, y: w / b + GAP, w, h: w / c }];
+}
+function Photos({ urls, ratios, width, room }: { urls: string[]; ratios: number[]; width: number; room: number }) {
+  const plans = urls.length === 1 ? [[1]] : urls.length === 2 ? [[2], [1, 1]] : [[3], [1, 2], [2, 1], [1, 1, 1]];
+  const all = plans.map((p) => rowsOf(ratios, p, width, room));
+  if (urls.length === 3) all.push(sideOf(ratios, width, room));
+  // 전체 넓이가 비슷하면 가장 작은 사진이 덜 작은 쪽
+  const score = (x: Rect[]) => x.reduce((t, q) => t + q.w * q.h, 0) + Math.min(...x.map((q) => q.w * q.h));
+  const best = all.reduce((p, q) => (score(q) > score(p) ? q : p));
   return (
-    <div className={styles.photos}>
-      {best.rows.map((row) => (
-        <div key={row.from}>
-          {urls.slice(row.from, row.from + row.n).map((u, i) => (
-            <figure key={u} style={{ height: Math.floor(row.h * best.k), width: Math.floor(row.h * best.k * ratios[row.from + i]) }}>
-              <img src={u} alt="" />
-            </figure>
-          ))}
-        </div>
+    <div className={styles.photos} style={{ width: Math.max(...best.map((q) => q.x + q.w)), height: Math.max(...best.map((q) => q.y + q.h)) }}>
+      {best.map((q, i) => (
+        <figure key={urls[i]} style={{ left: q.x, top: q.y, width: q.w, height: q.h }}>
+          <img src={urls[i]} alt="" />
+        </figure>
       ))}
     </div>
   );

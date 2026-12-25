@@ -43,20 +43,23 @@ export type LiveShow = { id: number; n: number; total: number; nick: string; col
 // page: 지금 장(0부터). 유진의 편지는 id 0, owner: true
 
 // ---- 방송 화면 장 나누기 ----
-// 글자 크기는 43으로 고정하고, 한 장에 안 들어가면 다음 장으로 넘김. 사진은 맨 마지막 장에 따로.
-// 팬보드와 방송 화면이 같은 결과를 내야 해서, 화면을 재지 않고 글자 폭 표(프리텐다드 Medium)로 줄을 셈
-const LINE = 20.8; // 편지지 한 줄 폭(글자 크기의 배수, 908/43에서 조금 여유)
+// 글자 크기는 고정하고, 한 장에 안 들어가면 다음 장으로 넘김. 사진은 맨 마지막 장에 따로.
+// 팬보드와 방송 화면이 같은 결과를 내야 해서, 화면을 재지 않고 글자 폭 표(개구 700)로 줄을 셈
+export const LIVE_FONT = 36; // 방송 화면 편지 글자 크기(1080 기준)
+const LINE = 908 / LIVE_FONT - 0.3; // 편지지 한 줄 폭(글자 크기의 배수, 조금 여유)
+const ROWS = (h: number) => Math.floor(h / (LIVE_FONT * 1.6)); // 그 높이에 들어가는 줄 수
+const ONE = ROWS(798), MANY = ROWS(706); // 한 장짜리 / 아래에 장 번호가 들어가는 장
 function charW(ch: string) {
   const c = ch.codePointAt(0)!;
-  let w = 0.86;
-  if (c > 0x1f000 || (c >= 0x2600 && c < 0x27c0)) w = 1.3; // 이모지
-  else if (ch === " ") w = 0.244;
-  else if (".,!:;'|·il".includes(ch)) w = 0.27;
-  else if (c >= 48 && c < 58) w = 0.6;
-  else if (c >= 65 && c < 91) w = 0.68;
-  else if (c >= 97 && c < 123) w = 0.55;
-  else if (c < 128) w = 0.5;
-  return w - 0.01;
+  if (c > 0x1f000 || (c >= 0x2600 && c < 0x27c0)) return 1.25; // 이모지
+  if (ch === " ") return 0.279;
+  if (".,:;'|·il".includes(ch)) return 0.33;
+  if ("!()-j".includes(ch)) return 0.38;
+  if ("mwMW".includes(ch)) return 0.93;
+  if (c >= 65 && c < 91) return 0.7;
+  if (c < 128) return 0.61;
+  if (c >= 0x3131 && c < 0x3164) return c < 0x314f && !"ㄳㄵㄶㄺㄻㄼㄽㄾㄿㅀㅄㄲㄸㅃㅆㅉㅍ".includes(ch) ? 0.56 : 0.92; // 낱글자(ㅋ ㅎ ㅠ)
+  return ch === "…" ? 1 : 0.918;
 }
 const textW = (s: string) => [...s].reduce((t, ch) => t + charW(ch), 0);
 
@@ -91,7 +94,7 @@ function wrapRows(body: string): Row[] {
 }
 
 // one: 한 장으로 끝날 때 들어가는 줄 수, many: 여러 장일 때(아래에 장 번호가 들어감) 줄 수
-export function splitPages(body: string, one = 9, many = 9): string[] {
+export function splitPages(body: string, one = MANY, many = MANY): string[] {
   let rows = wrapRows(body);
   const join = (rs: Row[]) => rs.map((r, i) => r.text + (i === rs.length - 1 ? "" : r.end ? "\n" : " ")).join("").trim();
   if (rows.length <= one) return [join(rows)];
@@ -121,7 +124,7 @@ export function splitPages(body: string, one = 9, many = 9): string[] {
 
 export type LivePage = { text: string; photos: boolean };
 export function letterPages(l: { body: string; photos: number; owner?: boolean }): LivePage[] {
-  const pages: LivePage[] = l.body.trim() ? splitPages(l.body, l.owner || l.photos ? 9 : 11).map((text) => ({ text, photos: false })) : [];
+  const pages: LivePage[] = l.body.trim() ? splitPages(l.body, l.owner || l.photos ? MANY : ONE).map((text) => ({ text, photos: false })) : [];
   if (l.photos) pages.push({ text: "", photos: true });
   return pages.length ? pages : [{ text: "", photos: false }];
 }
