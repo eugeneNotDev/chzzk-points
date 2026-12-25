@@ -1,0 +1,286 @@
+/* 방송 화면 편지 — 1920×1080 기준 px. 왼쪽에 편지, 오른쪽 아래는 유진 자리라 비워 둠 */
+.wrap {
+  --sheet: url("./paper-navy.webp");
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+}
+/* 애니메이션을 꺼 둔 PC에선 global.css가 모든 요소에 아주 짧은 transition을 걸어서, 글자 크기를 잴 때 바뀌기 전 값이 읽힘 → 여기선 아예 끔 */
+.wrap,
+.wrap * {
+  transition: none !important;
+}
+.letter {
+  position: absolute;
+  left: 84px;
+  top: 0;
+  width: 1020px;
+  height: 1080px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 26px;
+}
+.head {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+}
+.head h2 {
+  margin: 0;
+  max-width: 900px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: "Noto Serif KR", serif;
+  font-size: 56px;
+  font-weight: 700;
+  line-height: 1.25;
+  color: #fff6df;
+  text-shadow: 0 2px 24px rgba(0, 0, 0, 0.6);
+}
+.head small {
+  font-size: 36px;
+  color: #cfd8f2;
+}
+.head p {
+  margin: 6px 0 0;
+  display: flex;
+  gap: 22px;
+  font-size: 25px;
+  color: #aebce0;
+}
+.head p span:first-child {
+  color: var(--tint);
+  font-weight: 700;
+}
+.star {
+  position: relative;
+  flex: none;
+  width: 92px;
+  height: 92px;
+}
+.star i,
+.star b,
+.fly span::before,
+.fly span::after {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  content: "";
+}
+.star i:first-child,
+.fly span::before {
+  width: 100%;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--tint) 50%, transparent);
+}
+.star i:nth-child(2),
+.fly span::after {
+  width: 2px;
+  height: 100%;
+  background: linear-gradient(180deg, transparent, var(--tint) 50%, transparent);
+}
+.star b {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 14px 4px var(--tint), 0 0 46px 14px var(--halo);
+}
+.paper {
+  position: relative;
+  height: 4px;
+}
+.seam {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 4px;
+  border-radius: 4px;
+  background: linear-gradient(90deg, var(--tint), var(--tint) 55%, transparent);
+  box-shadow: 0 0 26px 3px var(--halo);
+}
+.open > .seam {
+  display: none;
+}
+.inner {
+  position: absolute;
+  inset: 0 0 auto 0;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 30px;
+  opacity: 0;
+}
+.open .inner {
+  opacity: 1;
+}
+.open {
+  overflow: hidden;
+  border-radius: 5px;
+  background: var(--sheet) 0 0 / 100% 100%;
+  box-shadow: 0 2px 3px rgba(0, 0, 0, 0.35), 0 30px 70px -18px rgba(0, 0, 0, 0.85), 0 0 110px -10px var(--halo);
+}
+/* 별빛이 스민 윗부분 */
+.open::before {
+  position: absolute;
+  inset: 0;
+  content: "";
+  background: radial-gradient(80% 60% at 100% 0%, var(--glow), transparent 70%);
+}
+/* 남색 종이의 금박 테두리 두 줄 */
+.open::after {
+  position: absolute;
+  inset: 15px;
+  content: "";
+  border: 2px solid transparent;
+  border-image: linear-gradient(115deg, #8a6626, #f7e3a4 18%, #b98b3a 36%, #fff3c8 52%, #a87a2e 70%, #f3d990 86%, #8a6626) 1;
+  outline: 1px solid rgba(233, 200, 120, 0.45);
+  outline-offset: -8px;
+}
+.text {
+  position: relative;
+  margin: 0;
+  overflow: hidden;
+  font-family: var(--font-sans);
+  font-weight: 500;
+  line-height: 1.66;
+  letter-spacing: -0.01em;
+  color: #fbf5e6;
+  white-space: pre-wrap;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+}
+.text > span {
+  display: block;
+}
+/* 유진의 편지 — 금빛 테두리를 굵게, 종이에 금빛이 스밈 */
+.owner .head h2 {
+  background: linear-gradient(100deg, #ffe9ae, #fffaf0 45%, #f3cf7a);
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  text-shadow: none;
+}
+.owner .open {
+  box-shadow: 0 2px 3px rgba(0, 0, 0, 0.35), 0 30px 70px -18px rgba(0, 0, 0, 0.85), 0 0 130px -6px rgba(255, 214, 120, 0.42);
+}
+.owner .open::after {
+  border-width: 3px;
+}
+.owner .text {
+  color: #fdf4dc;
+}
+.foot {
+  position: relative;
+  margin-top: auto;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  height: 62px;
+  font-size: 24px;
+  line-height: 62px;
+  color: #c9b98c;
+}
+.foot b {
+  margin-left: auto;
+  font-size: 34px;
+  font-weight: 700;
+  color: #ffe3a0;
+}
+.gather {
+  position: absolute;
+  left: 84px;
+  top: 50%;
+  margin: -78px 0 0;
+  font-family: "Noto Serif KR", serif;
+  font-size: 58px;
+  font-weight: 700;
+  line-height: 1.35;
+  color: #fff3cf;
+  text-shadow: 0 0 44px rgba(255, 214, 120, 0.5);
+}
+.photos {
+  flex: none;
+  display: flex;
+  gap: 16px;
+}
+.photos figure {
+  margin: 0;
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 100%;
+  position: relative;
+  box-sizing: border-box;
+  padding: 9px;
+  background: #fdfbf6;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 10px 22px -8px rgba(20, 16, 40, 0.55);
+}
+.photos img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.side {
+  flex-direction: row;
+  align-items: center;
+  gap: 36px;
+}
+.side .text {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.side .photos {
+  width: 340px;
+}
+.side .photos img {
+  height: auto;
+  max-height: 560px;
+}
+.big {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1188px;
+  height: 1080px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(90deg, rgba(4, 7, 18, 0.93) 86%, transparent);
+}
+.big img {
+  max-width: 1040px;
+  max-height: 960px;
+  border-radius: 18px;
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.16), 0 40px 100px -30px #000;
+}
+.big span {
+  position: absolute;
+  left: 84px;
+  bottom: 28px;
+  font-size: 26px;
+  font-weight: 700;
+  color: #dbe4ff;
+}
+.fly {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  opacity: 0;
+}
+.fly span {
+  position: absolute;
+  left: -46px;
+  top: -46px;
+  width: 92px;
+  height: 92px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #fff 0 5px, var(--tint) 7px, var(--halo) 14px, transparent 46px);
+}

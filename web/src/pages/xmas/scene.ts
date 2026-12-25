@@ -108,7 +108,7 @@ export function skyDots(n = 150, seed = 7): SkyDot[] {
 }
 
 export type Flake = { left: number; top: number; size: number; op: number; blur: number; dur: number; sway: number; delay: number };
-export function snowFlakes(): Flake[] {
+export function snowFlakes(times = 1): Flake[] {
   const rng = makeRng(311);
   const out: Flake[] = [];
   const layers: [number, number, number, number, number, number][] = [
@@ -117,7 +117,7 @@ export function snowFlakes(): Flake[] {
     [9, 6, 0.55, 1.4, 7, 10],
   ];
   layers.forEach(([n, sz, op, bl, d0, d1]) => {
-    for (let i = 0; i < n; i++) {
+    for (let i = 0; i < n * times; i++) {
       const dur = d0 + rng() * (d1 - d0);
       out.push({ left: rng() * 100, top: rng() * 100, size: sz * (0.8 + rng() * 0.5), op: op * (0.7 + rng() * 0.3), blur: bl, dur, sway: 2.5 + rng() * 2.5, delay: -rng() * dur });
     }

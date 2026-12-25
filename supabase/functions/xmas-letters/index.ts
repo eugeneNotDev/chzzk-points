@@ -1,6 +1,6 @@
 // 크리스마스 편지 트리(0132_xmas_letters.sql). 전부 POST { action, ... }.
 // 편지 내용·사진은 쓴 사람 본인과 관리자만 볼 수 있음 — 트리(별) 목록에는 닉네임·별빛·날짜·사진 장수만 나감.
-// 유진의 편지는 편지가 30통 모이면 모두에게 공개.
+// 유진의 편지는 편지가 30통 모이거나 관리자가 열면(published_at) 모두에게 공개.
 //
 // tree          {}                                   → { count, goal, deadline, closed, serverNow, stars, mine, ownerOpen }  (로그인 없이도 됨)
 // owner-letter  {}                                   → { open, body }  (30통 전엔 관리자만 내용을 받음)
@@ -9,6 +9,11 @@
 // admin-list    {}                                   → { letters: [...] }  (관리자 — 실제 닉네임·내용·사진)
 // admin-owner   { body }                             → { ok }  (관리자 — 유진의 편지 저장)
 // admin-delete  { id }                               → { ok }  (관리자 — 편지 지우기, 받은 1,225P 회수. 테스트 편지 정리용)
+// admin-live    {}                                   → { key }  (관리자 — 방송 화면 주소에 넣는 열쇠)
+// admin-show    { id|null, open, photo, page, seq } — id 0은 유진의 편지
+//                     → { ok, obs }  (관리자 — 방송 화면에 띄울 편지. obs: 방송 화면이 지금 연결돼 있는지)
+// admin-publish {}                                   → { ok }  (관리자 — 30통이 안 됐어도 유진의 편지를 모두에게 공개)
+// live-show     { key, have }                        → { show }  (방송 화면 — 열쇠가 맞을 때만. have: 이미 받은 편지 번호면 내용은 빼고 보냄)
 // 오류: 400 invalid_* / 401 unauthorized / 403 forbidden|banned|closed / 429 too_fast
 
 import { getAdminClient, type Admin } from "../_shared/db.ts";
@@ -74,6 +79,7 @@ async function allLetters(admin: Admin) {
 
 async function tree(admin: Admin, me: string | null) {
   const letters = await allLetters(admin);
+  const { data: ownerLetterRow } = await admin.from("xmas_owner_letter").select("published_at").eq("id", 1).maybeSingle();
   const nm = await names(admin, letters.filter((l) => !l.anonymous || l.channel_id === me).map((l) => l.channel_id));
   const stars = letters.map((l) => ({
     id: l.id,
@@ -95,7 +101,7 @@ async function tree(admin: Admin, me: string | null) {
     deadline: new Date(DEADLINE).toISOString(),
     closed: Date.now() >= DEADLINE,
     serverNow: new Date().toISOString(),
-    ownerOpen: letters.length >= GOAL,
+    ownerOpen: letters.length >= GOAL || !!ownerLetterRow?.published_at,
     stars,
     mine,
   });
@@ -103,9 +109,9 @@ async function tree(admin: Admin, me: string | null) {
 
 async function ownerLetter(admin: Admin, isAdmin: boolean) {
   const { count } = await admin.from("xmas_letters").select("id", { count: "exact", head: true });
-  const open = (count ?? 0) >= GOAL;
+  const { data } = await admin.from("xmas_owner_letter").select("body, updated_at, published_at").eq("id", 1).maybeSingle();
+  const open = (count ?? 0) >= GOAL || !!data?.published_at;
   if (!open && !isAdmin) return json({ open: false, body: null });
-  const { data } = await admin.from("xmas_owner_letter").select("body, updated_at").eq("id", 1).maybeSingle();
   return json({ open, body: data?.body ?? "", updatedAt: data?.updated_at ?? null });
 }
 
@@ -214,6 +220,67 @@ async function adminDelete(admin: Admin, body: any) {
   return json({ ok: true });
 }
 
+type Live = { owner: boolean; page: number; letter_id: number | null; opened: boolean; photo: number | null; seq: number; live_key: string; seen_at: string | null };
+
+async function liveRow(admin: Admin) {
+  const { data, error } = await admin.from("xmas_live").select("*").eq("id", 1).maybeSingle();
+  if (error || !data) throw new Error(`xmas_live 조회 실패: ${error?.message ?? "없음"}`);
+  return data as Live;
+}
+
+async function adminShow(admin: Admin, body: any) {
+  const id = body.id === null ? null : Number(body.id);
+  if (id !== null && (!Number.isSafeInteger(id) || id < 0)) return json({ error: "invalid_id" }, 400);
+  const owner = id === 0;
+  const page = Number.isInteger(body.page) && body.page >= 0 && body.page < 100 ? body.page : 0;
+  const photo = Number.isInteger(body.photo) && body.photo >= 0 && body.photo < MAX_IMAGES ? body.photo : null;
+  const seq = Number(body.seq);
+  if (!Number.isSafeInteger(seq)) return json({ error: "invalid_seq" }, 400);
+  const { error } = await admin
+    .from("xmas_live")
+    .update({ letter_id: owner ? null : id, owner, page: owner ? page : 0, opened: id !== null && body.open === true, photo: id === null || owner ? null : photo, seq })
+    .eq("id", 1)
+    .lt("seq", seq);
+  if (error) throw new Error(`방송 화면 바꾸기 실패: ${error.message}`);
+  const row = await liveRow(admin);
+  return json({ ok: true, obs: !!row.seen_at && Date.now() - Date.parse(row.seen_at) < 30_000 });
+}
+
+async function adminPublish(admin: Admin) {
+  const { data, error } = await admin.from("xmas_owner_letter").update({ published_at: new Date().toISOString() }).eq("id", 1).select("body");
+  if (error) throw new Error(`유진 편지 공개 실패: ${error.message}`);
+  return data?.length ? json({ ok: true }) : json({ error: "empty" }, 400);
+}
+
+async function liveShow(admin: Admin, body: any, req: Request) {
+  const row = await liveRow(admin);
+  if (typeof body.key !== "string" || body.key !== row.live_key) {
+    if (!(await allowed(admin, `xmas_live:${clientIp(req)}`, 60, 90))) return json({ error: "too_fast" }, 429);
+    return json({ error: "bad_key" }, 403);
+  }
+  if (!row.seen_at || Date.now() - Date.parse(row.seen_at) > 10_000) {
+    await admin.from("xmas_live").update({ seen_at: new Date().toISOString() }).eq("id", 1);
+  }
+  if (row.owner) {
+    const state = { id: 0, owner: true, open: row.opened, photo: null, page: row.page };
+    if (body.have === 0) return json({ show: state });
+    const [{ data }, { count }] = await Promise.all([
+      admin.from("xmas_owner_letter").select("body, updated_at").eq("id", 1).maybeSingle(),
+      admin.from("xmas_letters").select("id", { count: "exact", head: true }),
+    ]);
+    return json({ show: { ...state, n: 0, total: count ?? 0, nick: "유진", color: 0, at: data?.updated_at ?? "", body: data?.body ?? "", imageUrls: [] } });
+  }
+  if (row.letter_id === null) return json({ show: null });
+  const state = { id: row.letter_id, open: row.opened, photo: row.photo };
+  if (body.have === row.letter_id) return json({ show: state });
+  const letters = await allLetters(admin);
+  const n = letters.findIndex((l) => l.id === row.letter_id);
+  if (n < 0) return json({ show: null });
+  const l = letters[n];
+  const nick = l.anonymous ? "익명의 네루" : (await names(admin, [l.channel_id])).get(l.channel_id) ?? "네루";
+  return json({ show: { ...state, n: n + 1, total: letters.length, nick, color: l.color, at: l.created_at, body: l.body, imageUrls: await signed(admin, l.images) } });
+}
+
 Deno.serve(async (req: Request) => {
   const preflight = handleCors(req);
   if (preflight) return preflight;
@@ -232,6 +299,8 @@ Deno.serve(async (req: Request) => {
       return action === "tree" ? await tree(admin, me) : await ownerLetter(admin, isAdmin);
     }
 
+    if (action === "live-show") return await liveShow(admin, body, req);
+
     if (!me) return json({ error: "unauthorized" }, 401);
     const { data: user } = await admin.from("users").select("channel_id, banned").eq("channel_id", me).maybeSingle();
     if (!user) return json({ error: "unauthorized" }, 401);
@@ -240,6 +309,9 @@ Deno.serve(async (req: Request) => {
     if (action === "upload-urls") return await uploadUrls(admin, body, me);
     if (action === "save") return await save(admin, body, me);
     if (action === "admin-list") return isAdmin ? await adminList(admin) : json({ error: "forbidden" }, 403);
+    if (action === "admin-live") return isAdmin ? json({ key: (await liveRow(admin)).live_key }) : json({ error: "forbidden" }, 403);
+    if (action === "admin-show") return isAdmin ? await adminShow(admin, body) : json({ error: "forbidden" }, 403);
+    if (action === "admin-publish") return isAdmin ? await adminPublish(admin) : json({ error: "forbidden" }, 403);
     if (action === "admin-owner") return isAdmin ? await adminOwner(admin, body) : json({ error: "forbidden" }, 403);
     if (action === "admin-delete") return isAdmin ? await adminDelete(admin, body) : json({ error: "forbidden" }, 403);
     return json({ error: "invalid_action" }, 400);

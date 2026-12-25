@@ -806,6 +806,37 @@
   color: var(--c-text-3);
 }
 
+.stepBtn {
+  min-width: 152px;
+}
+/* 지금 OBS에 뭐가 보이는지 */
+.onAir {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--c-surface-2);
+  font-size: 14px;
+  color: var(--c-text-2);
+}
+.onAir i {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #f2c230;
+}
+.onAir b {
+  flex: none;
+  color: var(--c-text);
+}
+.onAirOpen i {
+  background: #ff4d5a;
+  box-shadow: 0 0 9px rgba(255, 77, 90, 0.8);
+}
+
 /* ---------- 유진의 편지 ---------- */
 .ownerDialog {
   width: min(560px, calc(100vw - 24px));
@@ -972,10 +1003,10 @@
   background: radial-gradient(120% 90% at 100% 0%, rgba(242, 194, 48, 0.2) 0%, rgba(0, 0, 0, 0) 55%), linear-gradient(180deg, rgba(18, 28, 68, 0.9), rgba(10, 16, 40, 0.9));
   box-shadow: inset 0 0 0 1px rgba(255, 232, 170, 0.16), 0 24px 60px -24px rgba(0, 0, 0, 0.85);
   color: #f3efe4;
-  font-family: Gaegu, var(--font-sans);
-  font-weight: 700;
-  font-size: 22px;
-  line-height: 34px;
+  font-family: var(--font-sans);
+  font-weight: 500;
+  font-size: 17px;
+  line-height: 30px;
   transform-origin: 50% 0;
   animation: xmasUnfold 0.7s var(--ease-out);
 }
@@ -998,6 +1029,23 @@
 .ownerSign b {
   font-size: 24px;
   color: #fff1c9;
+}
+.night .ownerFont {
+  font-family: var(--font-sans);
+  font-weight: 500;
+  font-size: 17px;
+  line-height: 1.8;
+}
+.publishRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 14px;
+  color: var(--c-text-2);
+}
+.publishRow button {
+  flex: none;
 }
 .ownerActions {
   position: relative;
@@ -1034,7 +1082,41 @@
   overflow: hidden;
 }
 .liveTreeBox {
+  position: relative;
   flex: none;
+  transition: transform 1.2s cubic-bezier(0.6, 0, 0.15, 1) !important;
+}
+/* 편지를 열면 트리가 오른쪽으로 비켜나고(712 폭 기준 520) 개수 칸은 사라짐 */
+.liveOpen .liveTreeBox {
+  transform: translateX(520px);
+}
+.live .livePanel {
+  position: relative;
+  background: none;
+  transition: opacity 0.6s ease 0.75s !important; /* 돌아올 땐 트리가 자리를 비운 뒤에 나타남 */
+}
+.live.liveOpen .livePanel {
+  transition: opacity 0.4s ease !important;
+  opacity: 0;
+}
+.live .apexChip,
+.live .apexBtn,
+.liveOpen .apexLocked,
+.liveOpen .liveAlerts {
+  display: none;
+}
+.liveLetterBox {
+  position: absolute;
+  inset: 0;
+}
+.live .tree.liveSky {
+  position: absolute;
+  inset: 0;
+  aspect-ratio: auto;
+  max-height: none;
+  min-height: 0;
+  border-radius: 0;
+  box-shadow: none;
 }
 .live .tree.treeLive {
   width: 712px;
@@ -1043,6 +1125,7 @@
   min-height: 0;
   border-radius: 0;
   box-shadow: none;
+  background: none;
 }
 .livePanel {
   flex: 1 1 0;

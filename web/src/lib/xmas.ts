@@ -38,6 +38,47 @@ export type AdminLetter = {
   updatedAt: string;
 };
 
+// 방송 화면(OBS)에 지금 열려 있는 편지 — 봉인 중(open: false)에도 글·사진은 미리 받아 둠(펼칠 때 바로 보이게). photo는 크게 보는 사진 번호(없으면 null)
+export type LiveShow = { id: number; n: number; total: number; nick: string; color: number; at: string; open: boolean; body: string; imageUrls: string[]; photo: number | null; owner?: boolean; page?: number };
+// 유진의 편지는 id 0, owner: true, page: 지금 장(0부터)
+
+// 긴 편지를 방송 화면 한 장씩으로 나눔 — 팬보드와 방송 화면이 같은 함수를 써서 장 수가 항상 같음.
+// 한 줄에 31자쯤, 한 장에 11줄까지. 문단에서 나누고, 문단이 한 장보다 길면 문장 끝에서 나눔
+export function splitPages(body: string): string[] {
+  const PER = 31, MAX = 11;
+  const lines = (s: string) => Math.max(1, Math.ceil(s.length / PER));
+  const parts = body.trim().split("\n").flatMap((p) => {
+    if (lines(p) <= MAX) return [p];
+    const out: string[] = [];
+    let cur = "";
+    for (const w of p.split(/(?<=[.!?…])\s+/).flatMap((x) => (lines(x) > MAX ? (x.match(new RegExp(`.{1,${PER * MAX}}(?:\\s+|$)|.{1,${PER * MAX}}`, "gs")) ?? [x]) : [x]))) {
+      if (cur && lines(`${cur} ${w}`) > MAX) {
+        out.push(cur);
+        cur = w;
+      } else cur = cur ? `${cur} ${w}` : w;
+    }
+    return [...out, cur];
+  });
+  // 마지막 장만 텅 비지 않게 장마다 비슷한 양으로
+  const total = parts.reduce((t, p) => t + lines(p), 0);
+  const goal = Math.min(MAX, Math.ceil(total / Math.ceil(total / MAX)) + 1);
+  const pages: string[] = [];
+  let cur: string[] = [], n = 0;
+  for (const p of parts) {
+    const l = lines(p);
+    if (cur.length && n + l > goal) {
+      pages.push(cur.join("\n").trim());
+      cur = [];
+      n = 0;
+    }
+    if (!cur.length && !p.trim()) continue; // 장 첫머리의 빈 줄은 뺌
+    cur.push(p);
+    n += l;
+  }
+  if (cur.length) pages.push(cur.join("\n").trim());
+  return pages.length ? pages : [""];
+}
+
 export const MAX_LETTER = 500;
 export const MAX_LETTER_IMAGES = 3;
 
@@ -53,6 +94,14 @@ export const STAR_COLORS: [string, string, string, string, string][] = [
 export const TWINKLES = ["은은하게", "반짝반짝", "숨쉬기"] as const;
 
 export const xmasCall = <T>(payload: Record<string, unknown>) => apiFetch<T>(API.xmas, { body: payload });
+
+// 방송 화면이 1초마다 부름. 이미 받은 편지면 서버가 상태만 보내므로 내용은 가지고 있던 걸 그대로 씀
+let liveCache: LiveShow | null = null;
+export async function fetchLiveShow(key: string) {
+  const { show } = await xmasCall<{ show: (Partial<LiveShow> & Pick<LiveShow, "id" | "open" | "photo">) | null }>({ action: "live-show", key, have: liveCache?.id ?? null });
+  liveCache = show && (show.nick === undefined ? (liveCache?.id === show.id ? { ...liveCache, ...show } : null) : (show as LiveShow));
+  return liveCache;
+}
 
 export function useTree() {
   const { channelId } = useAuth();

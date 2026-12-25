@@ -21,7 +21,9 @@ import {
   STAR_COLORS,
   TWINKLES,
   dayText,
+  fetchLiveShow,
   leftText,
+  splitPages,
   useTree,
   xmasCall,
   xmasErrText,
@@ -30,6 +32,9 @@ import {
   type TreeState,
 } from "../../lib/xmas";
 import { APEX, H, W, meteors, pctX, pctY, skyDots, snowFlakes, starLook, starSlots, treeDust } from "./scene";
+import { LiveLetter } from "./LiveLetter";
+import liveStyles from "./LiveLetter.module.css";
+import { OwnerLight } from "./OwnerLight";
 import styles from "./Xmas.module.css";
 import "./xmas-anim.css";
 
@@ -67,6 +72,7 @@ function XmasPage() {
   const [ownerOpen, setOwnerOpen] = useState(false);
   const [readerOpen, setReaderOpen] = useState(false);
   const [ownerEditOpen, setOwnerEditOpen] = useState(false);
+  const [ownerLiveOpen, setOwnerLiveOpen] = useState(false);
   const now = useNow(q.data?.serverNow);
 
   if (q.isError && !q.data) return <div className="page"><LoadError what="편지 트리" onRetry={() => q.refetch()} /></div>;
@@ -104,7 +110,7 @@ function XmasPage() {
           <section className={styles.card}>
             <div className={styles.rowBetween}>
               <span className={styles.cardTitle}>트리 꾸미기</span>
-              <span className={styles.muted}>{next ? `${next.goal - count}통 더 모이면 ${next.short}` : "트리 완성! 꼭대기 별을 눌러보세요"}</span>
+              <span className={styles.muted}>{s?.ownerOpen ? "유진의 편지가 열렸어요. 꼭대기 별을 눌러보세요" : next ? `${next.goal - count}통 더 모이면 ${next.short}` : ""}</span>
             </div>
             <div className={styles.bar} role="progressbar" aria-valuemin={0} aria-valuemax={30} aria-valuenow={Math.min(count, 30)} aria-label="편지 개수">
               <div style={{ width: `${(Math.min(count, 30) / 30) * 100}%` }} />
@@ -148,13 +154,17 @@ function XmasPage() {
           <button type="button" className="btn btn-sm" onClick={() => setOwnerEditOpen(true)}>
             유진의 편지 쓰기
           </button>
+          <button type="button" className="btn btn-sm" onClick={() => setOwnerLiveOpen(true)}>
+            유진의 편지 공개
+          </button>
           <CopyLiveUrl />
         </section>
       )}
 
       {s && writeOpen && <WriteModal state={s} closed={closed} onClose={() => setWriteOpen(false)} />}
-      {ownerOpen && <OwnerLetterDialog onClose={() => setOwnerOpen(false)} />}
+      {ownerOpen && <OwnerLetterDialog count={count} onClose={() => setOwnerOpen(false)} />}
       {readerOpen && <AdminReader onClose={() => setReaderOpen(false)} />}
+      {ownerLiveOpen && <OwnerReader onClose={() => setOwnerLiveOpen(false)} />}
       {ownerEditOpen && <OwnerEditor onClose={() => setOwnerEditOpen(false)} />}
     </div>
   );
@@ -165,7 +175,7 @@ function XmasPage() {
 const mv = (animation?: string) => (animation ? { "--mv": animation } : {}) as CSSProperties;
 
 // ---------- 트리 ----------
-function Tree({ state, selectedId, onSelect, onOpenOwner, live, fresh }: { state?: TreeState; selectedId: number | null; onSelect: (id: number) => void; onOpenOwner: () => void; live?: boolean; fresh?: number | null }) {
+function Tree({ state, selectedId, onSelect, onOpenOwner, live, fresh, apexLit }: { apexLit?: boolean; state?: TreeState; selectedId: number | null; onSelect: (id: number) => void; onOpenOwner: () => void; live?: boolean; fresh?: number | null }) {
   const count = state?.count ?? 0;
   const stars = state?.stars ?? [];
   const slots = useMemo(() => starSlots(stars.length), [stars.length]);
@@ -173,11 +183,11 @@ function Tree({ state, selectedId, onSelect, onOpenOwner, live, fresh }: { state
   const sky = useMemo(() => skyDots(), []);
   const snow = useMemo(() => snowFlakes(), []);
   const mets = useMemo(() => meteors(), []);
-  const lit = !!state?.ownerOpen;
+  const lit = apexLit ?? !!state?.ownerOpen;
 
   return (
     <section className={`${styles.tree} ${live ? styles.treeLive : ""}`} aria-label="편지 트리">
-      {sky.map((k, i) => (
+      {!live && sky.map((k, i) => (
         <span key={i} aria-hidden="true" className={`${styles.dot} ${styles.mv}`} style={{ left: `${k.x}%`, top: `${k.y}%`, width: k.s, height: k.s, background: "#dfe7ff", opacity: k.op, ...mv(k.anim ? `xmasTwinkle ${k.anim}` : undefined) }} />
       ))}
       {count >= 20 &&
@@ -188,6 +198,7 @@ function Tree({ state, selectedId, onSelect, onOpenOwner, live, fresh }: { state
           </span>
         ))}
       {count >= 10 &&
+        !live &&
         snow.map((f, i) => (
           <span key={i} aria-hidden="true" className={`${styles.flakeFall} ${styles.mv}`} style={{ left: `${f.left}%`, ...mv(`xmasFall ${f.dur}s linear ${f.delay}s infinite`) }}>
             <span className={`${styles.flake} ${styles.mv}`} style={{ top: `${f.top}%`, width: f.size, height: f.size, opacity: f.op, filter: f.blur ? `blur(${f.blur}px)` : undefined, ...mv(`xmasSway ${f.sway}s ease-in-out ${f.delay}s infinite alternate`) }} />
@@ -197,7 +208,7 @@ function Tree({ state, selectedId, onSelect, onOpenOwner, live, fresh }: { state
         <span key={i} aria-hidden="true" className={`${styles.dot} ${styles.mv}`} style={{ left: pctX(d.x), top: pctY(d.y), width: d.s, height: d.s, background: d.c, opacity: d.op, ...mv(d.anim ? `xmasTwinkle ${d.anim}` : undefined) }} />
       ))}
 
-      <div aria-hidden="true" className={`${styles.apex} ${lit ? styles.apexLit : ""}`} style={{ left: pctX(APEX.x), top: pctY(APEX.y) }}>
+      <div aria-hidden="true" data-star="0" className={`${styles.apex} ${lit ? styles.apexLit : ""}`} style={{ left: pctX(APEX.x), top: pctY(APEX.y) }}>
         <span className={styles.apexGlow} />
         <span className={styles.apexH} />
         <span className={styles.apexV} />
@@ -247,6 +258,7 @@ function StarButton({ star, at, selected, onSelect, fresh }: { star: Star; at: {
       className={`${styles.orn} ${selected ? styles.ornSel : ""} ${fresh ? styles.ornFresh : ""}`}
       aria-label={`${star.nick}의 편지${star.mine ? " (내 편지)" : ""}`}
       aria-pressed={selected}
+      data-star={star.id}
       onClick={() => onSelect(star.id)}
       style={{ left: pctX(at.x), top: pctY(at.y), "--tint": c[1], "--halo": c[2] } as CSSProperties}
     >
@@ -506,7 +518,7 @@ function WriteModal({ state, closed, onClose }: { state: TreeState; closed: bool
 }
 
 // ---------- 유진의 편지(꼭대기 별) ----------
-function OwnerLetterDialog({ onClose }: { onClose: () => void }) {
+function OwnerLetterDialog({ count, onClose }: { count: number; onClose: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
   const [opened, setOpened] = useState(false);
   const q = useQuery({ queryKey: ["xmas", "owner"], queryFn: () => xmasCall<{ open: boolean; body: string | null }>({ action: "owner-letter" }) });
@@ -539,7 +551,7 @@ function OwnerLetterDialog({ onClose }: { onClose: () => void }) {
               꼭대기 별이 켜졌어요
             </span>
             <h2 id="xmas-owner-title">유진이 네루들에게</h2>
-            <p>네루 30명이 트리를 완성해서 열린 편지예요.</p>
+            <p>네루들의 편지 {count}통에 보내는 답장이에요.</p>
           </div>
           <button type="button" className={styles.ownerClose} aria-label="닫기" onClick={onClose}>
             <X size={20} aria-hidden="true" />
@@ -592,8 +604,25 @@ function AdminReader({ onClose }: { onClose: () => void }) {
   const [lb, setLb] = useState<number | null>(null);
   const list = q.data?.letters ?? [];
   const l = list[Math.min(i, list.length - 1)];
+  // 방송 화면(OBS)도 여기서 누르는 대로 — 봉인된 채로 먼저 뜨고, 펼치기를 누르면 글이 나옴
+  const [open, setOpen] = useState(false);
+  const [obs, setObs] = useState<boolean | null>(null);
+  const id = l?.id;
+  useEffect(() => {
+    if (!id) return;
+    let live = true;
+    xmasCall<{ obs: boolean }>({ action: "admin-show", id, open, photo: lb, seq: Date.now() })
+      .then((r) => live && setObs(r.obs))
+      .catch((e) => live && toast(`방송 화면에 보내지 못했어요. ${xmasErrText(e)}`, "error"));
+    return () => {
+      live = false;
+    };
+  }, [id, open, lb]);
+  useEffect(() => () => void xmasCall({ action: "admin-show", id: null, seq: Date.now() }).catch(() => {}), []);
   const go = (d: number) => {
     setShown(false);
+    setOpen(false);
+    setLb(null);
     setI((x) => Math.max(0, Math.min(list.length - 1, x + d)));
   };
   const del = async () => {
@@ -626,10 +655,17 @@ function AdminReader({ onClose }: { onClose: () => void }) {
             <ChevronLeft size={18} aria-hidden="true" />
             이전
           </button>
-          <button type="button" className="btn btn-primary" onClick={() => go(1)} disabled={i >= list.length - 1}>
-            다음 편지 열기
-            <ChevronRight size={18} aria-hidden="true" />
-          </button>
+          {!open ? (
+            <button type="button" className={`btn btn-primary ${styles.stepBtn}`} onClick={() => setOpen(true)} disabled={!l}>
+              <Mail size={18} aria-hidden="true" />
+              방송에 펼치기
+            </button>
+          ) : (
+            <button type="button" className={`btn btn-primary ${styles.stepBtn}`} onClick={() => go(1)} disabled={i >= list.length - 1}>
+              {i >= list.length - 1 ? "마지막 편지예요" : "다음 편지"}
+              {i < list.length - 1 && <ChevronRight size={18} aria-hidden="true" />}
+            </button>
+          )}
         </>
       }
     >
@@ -639,6 +675,11 @@ function AdminReader({ onClose }: { onClose: () => void }) {
         <p className={styles.muted}>아직 편지가 없어요.</p>
       ) : (
         <div className={styles.form}>
+          <p className={`${styles.onAir} ${open ? styles.onAirOpen : ""}`} role="status">
+            <i aria-hidden="true" />
+            <b>방송 화면</b>
+            <span>{obs === false ? "OBS가 연결되지 않았어요. 방송 화면 주소를 새로 복사해 OBS에 넣어주세요." : lb !== null ? `사진 ${lb + 1}번을 크게 보여주는 중` : open ? "편지를 펼쳤어요" : "보낸 사람만 보여요. 글은 아직 봉인 중이에요."}</span>
+          </p>
           <div className={styles.sender}>
             <StarIcon color={l.color} size={28} />
             <div>
@@ -698,7 +739,7 @@ function OwnerEditor({ onClose }: { onClose: () => void }) {
       open
       onClose={onClose}
       title="유진의 편지 쓰기"
-      subtitle="30통이 모이면 꼭대기 별을 눌러 모두가 읽을 수 있어요. 줄을 바꾸면 문단이 나뉘어요."
+      subtitle="30통이 모이거나 유진의 편지 공개에서 열면 모두가 꼭대기 별을 눌러 읽을 수 있어요. 줄을 바꾸면 문단이 나뉘어요."
       actions={
         <>
           <button type="button" className="btn" onClick={onClose} disabled={saving}>
@@ -711,18 +752,109 @@ function OwnerEditor({ onClose }: { onClose: () => void }) {
       }
     >
       <NightCard color={0} className={styles.writeCard}>
-        <textarea className={`${styles.handInput} ${styles.ownerInput}`} value={text} maxLength={3000} placeholder={q.isLoading ? "불러오는 중..." : "네루들에게 하고 싶은 말을 적어주세요"} onChange={(e) => setBody(e.target.value)} aria-label="유진의 편지" />
+        <textarea className={`${styles.handInput} ${styles.ownerInput} ${styles.ownerFont}`} value={text} maxLength={3000} placeholder={q.isLoading ? "불러오는 중..." : "네루들에게 하고 싶은 말을 적어주세요"} onChange={(e) => setBody(e.target.value)} aria-label="유진의 편지" />
       </NightCard>
     </Modal>
   );
 }
 
 
+// ---------- 관리자: 유진의 편지를 방송에 공개 ----------
+// 창을 열어도 방송 화면은 그대로 → 꼭대기 별 켜기 → 방송에 펼치기 → 다음 장
+function OwnerReader({ onClose }: { onClose: () => void }) {
+  const qc = useQueryClient();
+  const q = useQuery({ queryKey: ["xmas", "owner"], queryFn: () => xmasCall<{ open: boolean; body: string | null }>({ action: "owner-letter" }) });
+  const body = q.data?.body ?? "";
+  const pages = useMemo(() => splitPages(body), [body]);
+  const [step, setStep] = useState(0); // 0 시작 전 · 1 별 켬(봉인) · 2~ 펼친 장
+  const [obs, setObs] = useState<boolean | null>(null);
+  const page = Math.max(0, step - 2);
+  useEffect(() => {
+    if (!step) return;
+    xmasCall<{ obs: boolean }>({ action: "admin-show", id: 0, open: step > 1, photo: null, page, seq: Date.now() })
+      .then((r) => setObs(r.obs))
+      .catch((e) => toast(`방송 화면에 보내지 못했어요. ${xmasErrText(e)}`, "error"));
+  }, [step, page]);
+  useEffect(() => () => void xmasCall({ action: "admin-show", id: null, seq: Date.now() }).catch(() => {}), []);
+  const last = step - 1 >= pages.length;
+  // 30통이 안 됐을 때 팬보드에서도 모두가 읽을 수 있게 여는 건 따로 누름
+  const publish = async () => {
+    if (!(await confirmDialog("팬보드에서도 모두가 유진의 편지를 읽을 수 있게 열까요?", { okText: "열기" }))) return;
+    try {
+      await xmasCall({ action: "admin-publish" });
+      toast("팬보드에서도 유진의 편지가 열렸어요.");
+      await qc.invalidateQueries({ queryKey: ["xmas"] });
+    } catch (e) {
+      toast(xmasErrText(e), "error");
+    }
+  };
+  return (
+    <Modal
+      open
+      wide
+      onClose={onClose}
+      title={
+        <span className={styles.readerTitle}>
+          <span className={styles.adminTag}>관리자</span>유진의 편지 공개<span className={`${styles.muted} num`}>{pages.length > 1 ? `${page + 1} / ${pages.length}장` : ""}</span>
+        </span>
+      }
+      actions={
+        <>
+          <button type="button" className="btn" onClick={() => setStep((x) => x - 1)} disabled={step < 3}>
+            <ChevronLeft size={18} aria-hidden="true" />
+            이전 장
+          </button>
+          <button type="button" className={`btn btn-primary ${styles.stepBtn}`} onClick={() => setStep((x) => x + 1)} disabled={!body || (step > 1 && last)}>
+            {step === 0 ? "꼭대기 별 켜기" : step === 1 ? "방송에 펼치기" : last ? "마지막 장이에요" : "다음 장"}
+          </button>
+        </>
+      }
+    >
+      <div className={styles.form}>
+        <p className={`${styles.onAir} ${step > 1 ? styles.onAirOpen : ""}`} role="status">
+          <i aria-hidden="true" />
+          <b>방송 화면</b>
+          <span>
+            {obs === false
+              ? "OBS가 연결되지 않았어요. 방송 화면 주소를 새로 복사해 OBS에 넣어주세요."
+              : step === 0
+                ? "아직 그대로예요. 별을 켜면 시작돼요."
+                : step === 1
+                  ? "꼭대기 별이 켜졌어요. 글은 아직 봉인 중이에요."
+                  : pages.length > 1
+                    ? `${page + 1}장을 펼쳤어요`
+                    : "편지를 펼쳤어요"}
+          </span>
+        </p>
+        <NightCard color={0} className={styles.readCard}>
+          <p className={`${styles.hand} ${styles.ownerFont}`}>{q.isLoading ? "불러오는 중..." : body ? pages[page] : "아직 편지를 쓰지 않았어요. 유진의 편지 쓰기에서 먼저 써주세요."}</p>
+        </NightCard>
+        {body && (
+          <div className={styles.publishRow}>
+            <span>{q.data?.open ? "팬보드에서도 모두가 읽을 수 있어요." : "팬보드에서는 아직 아무도 못 읽어요. 30통이 모이거나 직접 열면 읽을 수 있어요."}</span>
+            {!q.data?.open && (
+              <button type="button" className="btn btn-sm" onClick={publish}>
+                팬보드에도 열기
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+    </Modal>
+  );
+}
+
 // ---------- 관리자: 방송 화면 주소 복사(주소는 화면에 안 보이게) ----------
 function CopyLiveUrl() {
   const [copied, setCopied] = useState(false);
-  const url = `${location.origin}${import.meta.env.BASE_URL}xmas.html?live=1`;
+  // 편지 내용이 나가는 주소라 열쇠를 붙임 — 화면엔 안 보이고 복사만 됨
+  const q = useQuery({ queryKey: ["xmas", "live-key"], queryFn: () => xmasCall<{ key: string }>({ action: "admin-live" }), staleTime: Infinity });
   const copy = async () => {
+    if (!q.data) {
+      void q.refetch();
+      return toast("주소를 아직 못 받았어요. 잠시 후 다시 눌러주세요.", "error");
+    }
+    const url = `${location.origin}${import.meta.env.BASE_URL}xmas.html?live=1&key=${q.data.key}`;
     try {
       await navigator.clipboard.writeText(url);
       setCopied(true);
@@ -740,6 +872,43 @@ function CopyLiveUrl() {
 }
 
 // ---------- 방송 화면(OBS) ----------
+// 별빛이 모이는 동안 왼쪽에 뜨는 말
+function GatherText({ count, lit }: { count: number; lit: boolean }) {
+  const ref = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    ref.current?.animate([{ opacity: 0, transform: "translateY(16px)" }, { opacity: 1, transform: "none" }], { duration: 900, delay: 500, easing: "ease-out", fill: "both" });
+  }, []);
+  useEffect(() => {
+    if (lit) ref.current?.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 1100, delay: 1900, fill: "forwards" });
+  }, [lit]);
+  return (
+    <p ref={ref} className={liveStyles.gather}>
+      네루들의 별 {count}개가
+      <br />
+      꼭대기 별을 밝혀요
+    </p>
+  );
+}
+
+// 화면 전체에 까는 밤하늘과 눈 — 트리가 옆으로 비켜나도 하늘은 그대로
+function LiveSky({ zoom, snow }: { zoom: number; snow: boolean }) {
+  const sky = useMemo(() => skyDots(240, 7), []);
+  const flakes = useMemo(() => snowFlakes(1.7), []);
+  return (
+    <div aria-hidden="true" className={`${styles.tree} ${styles.liveSky}`} style={{ zoom }}>
+      {sky.map((k, i) => (
+        <span key={i} className={`${styles.dot} ${styles.mv}`} style={{ left: `${k.x}%`, top: `${k.y}%`, width: k.s, height: k.s, background: "#dfe7ff", opacity: k.op, ...mv(k.anim ? `xmasTwinkle ${k.anim}` : undefined) }} />
+      ))}
+      {snow &&
+        flakes.map((f, i) => (
+          <span key={i} className={`${styles.flakeFall} ${styles.mv}`} style={{ left: `${f.left}%`, ...mv(`xmasFall ${f.dur}s linear ${f.delay}s infinite`) }}>
+            <span className={`${styles.flake} ${styles.mv}`} style={{ top: `${f.top}%`, width: f.size, height: f.size, opacity: f.op, filter: f.blur ? `blur(${f.blur}px)` : undefined, ...mv(`xmasSway ${f.sway}s ease-in-out ${f.delay}s infinite alternate`) }} />
+          </span>
+        ))}
+    </div>
+  );
+}
+
 // 1920×1080 브라우저 소스에 맞춤. 1분마다 개수를 다시 불러오고, 그 사이 새 별이 떴으면 알림을 띄우고 그 별을 반짝이게 함.
 function LiveView() {
   const q = useQuery({
@@ -749,6 +918,16 @@ function LiveView() {
     refetchIntervalInBackground: true,
   });
   const s = q.data;
+  const liveKey = new URLSearchParams(location.search).get("key") ?? "";
+  const showQ = useQuery({
+    queryKey: ["xmas", "show"],
+    queryFn: () => fetchLiveShow(liveKey),
+    enabled: !!liveKey, // 열쇠 없는 예전 주소는 트리만 보여 줌
+    refetchInterval: 1000,
+    refetchIntervalInBackground: true,
+    retry: false,
+  });
+  const show = showQ.data ?? null;
   const [alerts, setAlerts] = useState<Star[]>([]);
   const [fresh, setFresh] = useState<number | null>(null);
   const seen = useRef<Set<number> | null>(null);
@@ -772,6 +951,17 @@ function LiveView() {
   }, [s]);
 
   // 트리는 시안 크기(712×640) 그대로 그리고 화면 높이에 맞춰 통째로 키움 — 별·글씨 크기까지 같이 커지게
+  // 유진의 편지 — 꼭대기 별이 켜졌는지. 다른 편지를 보다가 넘어오면 트리가 이미 비켜나 있어 바로 시작
+  const [lit, setLit] = useState(false);
+  const wasOpen = useRef(false);
+  const owner = !!show?.owner;
+  useEffect(() => {
+    if (!owner) setLit(false);
+    else return () => void q.refetch(); // 공개가 끝나면 트리에도 꼭대기 별이 켜진 채로 남게
+    if (!owner) wasOpen.current = !!show;
+  }, [owner, !!show]); // eslint-disable-line react-hooks/exhaustive-deps
+  const starColors = useMemo(() => new Map((s?.stars ?? []).map((x) => [x.id, x.color])), [s?.stars]);
+
   const [k, setK] = useState(() => window.innerHeight / H);
   useEffect(() => {
     const on = () => setK(window.innerHeight / H);
@@ -784,10 +974,18 @@ function LiveView() {
   const recent = (s?.stars ?? []).slice(-5).reverse();
 
   return (
-    <div className={styles.live}>
+    <div className={`${styles.live} ${show ? styles.liveOpen : ""}`}>
+      <LiveSky zoom={k} snow={count >= 10} />
       <div className={styles.liveTreeBox} style={{ zoom: k }}>
-        <Tree state={s} selectedId={null} onSelect={() => {}} onOpenOwner={() => {}} live fresh={fresh} />
+        <Tree state={s} selectedId={show && !show.owner ? show.id : null} onSelect={() => {}} onOpenOwner={() => {}} live fresh={fresh} apexLit={show?.owner ? lit : undefined} />
       </div>
+      {show && (
+        <div className={styles.liveLetterBox} style={{ zoom: k * (H / 1080) }}>
+          {show.owner && <OwnerLight key="light" colors={starColors} wait={wasOpen.current ? 250 : 1250} onIgnite={() => setLit(true)} />}
+          {show.owner && <GatherText count={count} lit={lit} />}
+          <LiveLetter show={show} ready={!show.owner || lit} />
+        </div>
+      )}
       <aside className={styles.livePanel}>
         <div>
           <h1 className={styles.liveTitle}>네루들의 편지 트리</h1>
@@ -809,7 +1007,7 @@ function LiveView() {
             </li>
           ))}
         </ul>
-        <p className={styles.liveNext}>{next ? `${next.goal - count}통 더 모이면 ${next.short}` : "트리 완성! 유진의 편지가 열렸어요"}</p>
+        <p className={styles.liveNext}>{s?.ownerOpen ? "유진의 편지가 열렸어요" : next ? `${next.goal - count}통 더 모이면 ${next.short}` : ""}</p>
         {recent.length > 0 && (
           <div className={styles.liveRecent}>
             <span>최근에 뜬 별</span>

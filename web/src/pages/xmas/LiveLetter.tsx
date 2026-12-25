@@ -1,0 +1,247 @@
+// 방송 화면(OBS)에서 편지를 여는 연출 — 관리자가 팬보드 "편지 열기"에서 누르는 대로 따라감.
+// 순서: 트리가 오른쪽으로 비켜남 → 그 편지의 별이 날아옴 → 봉인된 편지(보낸 사람만) → 펼치기 → 글이 위에서부터 드러남 → 사진 크게 보기.
+// 움직임은 element.animate로 함 — OBS도 윈도우 "애니메이션 효과"가 꺼져 있으면 CSS 애니메이션이 멈추는데, 이건 영향을 안 받음.
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { STAR_COLORS, dayText, splitPages, type LiveShow } from "../../lib/xmas";
+import styles from "./LiveLetter.module.css";
+
+const OUT = "cubic-bezier(.16,1,.3,1)";
+const SIZES = [64, 58, 52, 47, 43, 39, 36, 33, 30, 28, 26]; // 글자 크기(1080 기준) — 글이 다 들어가는 가장 큰 걸로
+const MAX_H = 870; // 편지지 최대 높이
+const PAD = 36;
+
+// ready: 유진의 편지는 꼭대기 별이 켜진 뒤에 별이 날아옴
+export function LiveLetter({ show, ready = true }: { show: LiveShow; ready?: boolean }) {
+  const c = STAR_COLORS[show.color] ?? STAR_COLORS[0];
+  const [landed, setLanded] = useState(-1); // 별이 도착한 편지 번호
+  const flyRef = useRef<HTMLDivElement>(null);
+  const iconRef = useRef<HTMLSpanElement>(null);
+  const headRef = useRef<HTMLElement>(null);
+  const first = useRef(true);
+  const arrived = landed === show.id;
+  const pages = show.owner ? splitPages(show.body) : null;
+  const page = pages ? Math.min(show.page ?? 0, pages.length - 1) : 0;
+
+  // 별이 트리에서 이름 옆으로 날아옴
+  useEffect(() => {
+    if (!ready) return;
+    let stop = false;
+    let anim: Animation | undefined;
+    const wait = show.owner ? 3000 : first.current ? 1220 : 120; // 처음엔 트리가 비켜나는 걸 기다림
+    first.current = false;
+    const t = setTimeout(() => {
+      const star = document.querySelector(`[data-star="${show.id}"]`)?.getBoundingClientRect();
+      const to = iconRef.current?.getBoundingClientRect();
+      const fly = flyRef.current;
+      if (!star || !to || !fly) return setLanded(show.id);
+      const z = window.innerHeight / 1080; // 이 안은 화면 높이에 맞춰 통째로 확대돼 있어서 좌표를 되돌림
+      const x0 = (star.left + star.width / 2) / z, y0 = (star.top + star.height / 2) / z;
+      const x1 = (to.left + to.width / 2) / z, y1 = (to.top + to.height / 2) / z;
+      const steps = 24;
+      const frames: Keyframe[] = [];
+      for (let i = 0; i <= steps; i++) {
+        const k = i / steps;
+        const e = k < 0.5 ? 4 * k * k * k : 1 - (-2 * k + 2) ** 3 / 2;
+        const lift = Math.sin(Math.PI * e) * -150; // 위로 둥글게
+        frames.push({ transform: `translate(${x0 + (x1 - x0) * e}px, ${y0 + (y1 - y0) * e + lift}px) scale(${1 + Math.sin(Math.PI * k) * 0.9})`, opacity: k < 0.04 ? 0 : 1 });
+      }
+      anim = fly.animate(frames, { duration: show.owner ? 1500 : 950, fill: "forwards" });
+      anim.onfinish = () => {
+        if (stop) return;
+        setLanded(show.id);
+        fly.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 260, fill: "forwards" });
+      };
+    }, wait);
+    return () => {
+      stop = true;
+      clearTimeout(t);
+      anim?.cancel();
+    };
+  }, [show.id, ready, show.owner]);
+
+  useEffect(() => {
+    if (!arrived) return;
+    headRef.current?.animate([{ opacity: 0, transform: "translateX(-14px)" }, { opacity: 1, transform: "none" }], { duration: show.owner ? 1300 : 700, easing: OUT });
+  }, [arrived, show.owner]);
+
+  return (
+    <div className={`${styles.wrap} ${show.owner ? styles.owner : ""}`} style={{ "--tint": c[1], "--halo": c[2], "--glow": c[4] } as CSSProperties}>
+      <section key={show.id} className={styles.letter}>
+        <header ref={headRef} className={styles.head} style={{ opacity: arrived ? 1 : 0 }}>
+          <span ref={iconRef} className={styles.star} aria-hidden="true">
+            <i />
+            <i />
+            <b />
+          </span>
+          <div>
+            <h2>
+              {show.owner ? "유진이 네루들에게" : show.nick}
+              {!show.owner && <small> 님의 편지</small>}
+            </h2>
+            <p>
+              {show.owner ? <span>네루들의 편지 {show.total}통에 보내는 답장</span> : <span className="num">{show.total}통 중 {show.n}번째</span>}
+              {!show.owner && <span>{dayText(show.at)}에 걸었어요</span>}
+            </p>
+          </div>
+        </header>
+        <Paper show={pages ? { ...show, body: pages[page] } : show} arrived={arrived} page={page} pages={pages?.length ?? 0} />
+      </section>
+      {show.photo !== null && show.imageUrls[show.photo] && <BigPhoto key={show.imageUrls[show.photo]} url={show.imageUrls[show.photo]} n={show.photo + 1} total={show.imageUrls.length} />}
+      <div ref={flyRef} className={styles.fly} aria-hidden="true">
+        <span />
+      </div>
+    </div>
+  );
+}
+
+// 편지지 — 봉인 중엔 빛나는 선 한 줄. 펼치면 그 선에서 위아래로 커지며 열림(글·사진은 처음부터 적혀 있음).
+// 글과 사진은 봉인 중에 미리 받아 크기까지 맞춰 두므로, 펼칠 때 기다리거나 늘어나지 않음
+function Paper({ show, arrived, page, pages }: { show: LiveShow; arrived: boolean; page: number; pages: number }) {
+  const old = useRef<HTMLElement | null>(null); // 앞 장의 글(다음 장으로 바뀔 때 스르륵 사라지게 복사해 둔 것)
+  const box = useRef<HTMLDivElement>(null);
+  const seam = useRef<HTMLSpanElement>(null);
+  const inner = useRef<HTMLDivElement>(null);
+  const text = useRef<HTMLParagraphElement>(null);
+  const open = arrived && show.open;
+  const photos = show.imageUrls;
+  const onlyPhoto = !show.body;
+  const side = photos.length === 1 && !onlyPhoto; // 사진 한 장은 글 오른쪽에, 여러 장은 글 아래 한 줄로 꽉 차게
+  const photoH = !photos.length ? 0 : onlyPhoto ? 600 : show.body.length > 260 ? 190 : 270;
+  const room = MAX_H - PAD * 2 - (photoH && !side ? photoH + 30 : 0) - (pages ? 92 : 0);
+
+  useLayoutEffect(() => {
+    const el = text.current;
+    if (!el) return;
+    const fit = () => {
+      let s = SIZES[SIZES.length - 1];
+      for (const x of pages ? SIZES.slice(4) : SIZES) {
+        el.style.fontSize = `${x}px`;
+        if (el.scrollHeight <= room) {
+          s = x;
+          break;
+        }
+      }
+      el.style.fontSize = `${s}px`;
+    };
+    fit();
+    // 손글씨 글꼴은 글자가 나온 뒤에야 받아 와서 높이가 바뀜 → 그때 다시 맞춤
+    const ro = new ResizeObserver(fit);
+    if (el.firstElementChild) ro.observe(el.firstElementChild);
+    return () => ro.disconnect();
+  }, [show.body, room, pages]);
+
+  // 선이 그어짐
+  useEffect(() => {
+    if (arrived) seam.current?.animate([{ clipPath: "inset(-60px 100% -60px 0)" }, { clipPath: "inset(-60px -60px -60px 0)" }], { duration: 750, easing: OUT });
+  }, [arrived]);
+
+  useLayoutEffect(() => {
+    const b = box.current, i = inner.current, p = text.current;
+    if (!open || !b || !i) return;
+    const head = b.previousElementSibling as HTMLElement | null;
+    const y0 = head?.offsetTop ?? 0;
+    const top0 = b.offsetTop, h0 = b.offsetHeight;
+    const h = Math.min(MAX_H, i.offsetHeight);
+    b.style.height = `${h}px`;
+    b.style.backgroundSize = `100% ${h}px`;
+    // 이름은 편지지가 자리를 차지한 만큼 위로 미끄러짐
+    if (head) head.animate([{ transform: `translateY(${y0 - head.offsetTop}px)` }, { transform: "none" }], old.current ? SWAP : SPREAD);
+    const undo = old.current ? swap(b, i, old.current, h0, h) : spread(b, i, top0 - b.offsetTop, h);
+    if (pages > 1) old.current = i.cloneNode(true) as HTMLElement;
+    // 사진이 늦게 오면 그만큼만 따라 늘어남
+    const ro = new ResizeObserver(() => {
+      b.style.height = `${Math.min(MAX_H, i.offsetHeight)}px`;
+    });
+    ro.observe(i);
+    // 가장 작은 글씨로도 안 들어가는 긴 편지는 천천히 올라감
+    const over = p ? p.scrollHeight - room : 0;
+    if (p && over > 4) p.firstElementChild?.animate([{ transform: "none" }, { transform: `translateY(${-over}px)` }], { duration: over * 60, delay: 9000, fill: "forwards" });
+    return () => {
+      ro.disconnect();
+      undo();
+    };
+  }, [open, show.body, room]);
+
+  return (
+    <div ref={box} className={`${styles.paper} ${open ? styles.open : ""}`} style={{ opacity: arrived ? 1 : 0 }}>
+      <span ref={seam} className={styles.seam} aria-hidden="true" />
+      <div ref={inner} className={`${styles.inner} ${side ? styles.side : ""}`} style={{ padding: `${PAD}px 56px` }}>
+        {show.body && (
+          <p ref={text} className={styles.text} style={{ maxHeight: room }}>
+            <span>{show.body}</span>
+          </p>
+        )}
+        {pages > 0 && (
+          <div className={styles.foot}>
+            {pages > 1 ? (
+              <span className="num">
+                {page + 1} / {pages}
+              </span>
+            ) : (
+              <span>2026년 12월 25일</span>
+            )}
+            {page === pages - 1 && <b>유진 알파가</b>}
+          </div>
+        )}
+        {photos.length > 0 && (
+          <div className={styles.photos} style={side ? undefined : { height: photoH }}>
+            {photos.map((u) => (
+              <figure key={u}>
+                <img src={u} alt="" />
+              </figure>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// 가운데 선에서 위아래로 스윽 커지며 열림 — 편지지가 테두리째 커지고, 글은 제자리에서 드러남.
+// at: 봉인 중에 선이 있던 자리(편지지 맨 위에서부터 px). 줄어든 만큼 여백을 넣어 전체 자리는 그대로라 이름과 겹치지 않음
+const SPREAD = { duration: 1200, easing: "cubic-bezier(.45,0,.15,1)" };
+const SWAP = { duration: 900, easing: "cubic-bezier(.4,0,.2,1)" };
+function spread(box: HTMLElement, inner: HTMLElement, at: number, h: number) {
+  const top = Math.max(0, Math.min(h - 4, at));
+  const all = [
+    box.animate([{ height: "4px", marginTop: `${top}px`, marginBottom: `${h - 4 - top}px`, backgroundPosition: `0 ${-top}px` }, { height: `${h}px`, marginTop: "0px", marginBottom: "0px", backgroundPosition: "0 0px" }], SPREAD),
+    // 커지는 동안 글이 금박 테두리(가장자리에서 24px) 밖으로 나오지 않게
+    inner.animate([{ top: `${-top}px`, clipPath: `inset(${top + 24}px 0 ${h - 4 - top + 24}px 0)` }, { top: "0px", clipPath: "inset(24px 0 24px 0)" }], SPREAD),
+  ];
+  return () => all.forEach((a) => a.cancel());
+}
+
+// 다음 장 — 편지지는 그대로, 글만 스르륵 바뀜. 글 양이 다르면 편지지 높이도 부드럽게 맞춰짐
+function swap(box: HTMLElement, inner: HTMLElement, prev: HTMLElement, from: number, to: number) {
+  prev.style.zIndex = "1";
+  box.append(prev);
+  const fade = { duration: 450, easing: "ease", fill: "both" as const };
+  const all = [
+    prev.animate([{ opacity: 1 }, { opacity: 0 }], fade),
+    inner.animate([{ opacity: 0 }, { opacity: 1 }], { ...fade, duration: 700, delay: 380 }),
+    box.animate([{ height: `${from}px` }, { height: `${to}px` }], SWAP),
+  ];
+  all[0].onfinish = () => prev.remove();
+  return () => {
+    all.forEach((a) => a.cancel());
+    prev.remove();
+  };
+}
+
+function BigPhoto({ url, n, total }: { url: string; n: number; total: number }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    ref.current?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300 });
+    ref.current?.querySelector("img")?.animate([{ transform: "scale(.9)" }, { transform: "none" }], { duration: 650, easing: OUT });
+  }, []);
+  return (
+    <div ref={ref} className={styles.big}>
+      <img src={url} alt="" />
+      {total > 1 && (
+        <span className="num">
+          {n} / {total}
+        </span>
+      )}
+    </div>
+  );
+}
