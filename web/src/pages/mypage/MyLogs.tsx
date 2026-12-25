@@ -15,7 +15,7 @@ import styles from "./MyPage.module.css";
 
 type LogEntry = { id: number; amount: number; reason: string; createdAt: string; balanceAfter?: number };
 type Activity = {
-  posts: { id: number; board: "free" | "review"; title: string; commentCount: number; paid: boolean; hidden?: boolean; broadcast: string | null; createdAt: string }[];
+  posts: { id: number; board: "free" | "review"; title: string; commentCount: number; paid: boolean; paidAmount?: number | null; hidden?: boolean; broadcast: string | null; createdAt: string }[];
   comments: { postId: number; board: "free" | "review" | null; body: string; hidden: boolean; postTitle: string | null; createdAt: string }[];
   postCount: number;
   commentCount: number;
@@ -117,7 +117,7 @@ export function MyActivity() {
               <span className={styles.maTitle}>
                 {p.title}
                 {p.commentCount > 0 && <span className={styles.cc}>[{p.commentCount}]</span>}
-                {p.paid && <span className="tag tag-accent">+100P</span>}
+                {p.paid && <span className="tag tag-accent">+{p.paidAmount ?? 100}P</span>}
                 {p.board === "free" && <span className="tag">익명으로 올림</span>}
                 {p.hidden && <span className="tag tag-live">신고로 가려짐</span>}
               </span>

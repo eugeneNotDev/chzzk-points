@@ -1,5 +1,5 @@
 // 게시판 신고 — 대상(글/댓글)별로 묶어서. 서로 다른 5명이 신고하면 자동 숨김.
-// 처리: 숨김 해제(복구) / 문제없음 / 삭제(보상 받은 후기면 100P 회수).
+// 처리: 숨김 해제(복구) / 문제없음 / 삭제(보상 받은 후기면 받은 만큼 회수).
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ExternalLink } from "lucide-react";
@@ -43,7 +43,7 @@ export function ReportsTab() {
 
   const resolve = async (it: ReportItem, action: "restore" | "dismiss" | "delete") => {
     const what = it.targetType === "post" ? "글" : "댓글";
-    const ask = action === "delete" ? `이 ${what}을 삭제할까요? (보상 받은 후기면 100P가 회수돼요)` : action === "restore" ? "숨김을 해제하고 다시 보이게 할까요?" : "문제없음으로 처리할까요?";
+    const ask = action === "delete" ? `이 ${what}을 삭제할까요? (보상 받은 후기면 받은 포인트가 회수돼요)` : action === "restore" ? "숨김을 해제하고 다시 보이게 할까요?" : "문제없음으로 처리할까요?";
     if (!(await confirmDialog(ask))) return;
     setErr("");
     try {

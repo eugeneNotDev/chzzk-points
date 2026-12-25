@@ -20,7 +20,7 @@ export async function myActivity(admin: Admin, me: string) {
     const { data: cs } = await admin.from("board_comments").select("post_id").in("post_id", postIds).eq("deleted", false);
     for (const c of cs ?? []) commentCounts.set(c.post_id, (commentCounts.get(c.post_id) ?? 0) + 1);
   }
-  const paid = new Set((rewards ?? []).map((r: any) => r.post_id));
+  const paid = new Map<number, number>((rewards ?? []).map((r: any) => [r.post_id, r.amount])); // 글 → 받은 후기 보상
   const parentIds = [...new Set((comments ?? []).map((c: any) => c.post_id))];
   const parents = new Map<number, { board: string; title: string; hidden: boolean }>();
   if (parentIds.length) {
@@ -30,7 +30,7 @@ export async function myActivity(admin: Admin, me: string) {
   return json({
     posts: (posts ?? []).map((p: any) => ({
       id: p.id, board: p.board, title: p.title, createdAt: p.created_at, hidden: !!p.hidden,
-      commentCount: commentCounts.get(p.id) ?? 0, broadcast: broadcastLabel(p.broadcast_key), paid: paid.has(p.id),
+      commentCount: commentCounts.get(p.id) ?? 0, broadcast: broadcastLabel(p.broadcast_key), paid: paid.has(p.id), paidAmount: paid.get(p.id) ?? null,
     })),
     comments: (comments ?? []).map((c: any) => {
       const parent = parents.get(c.post_id);

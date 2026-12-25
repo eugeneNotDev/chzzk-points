@@ -6,9 +6,9 @@ import { useQuery } from "@tanstack/react-query";
 import { apiFetch, getToken, useAuth } from "./auth";
 import { API } from "./config";
 
-// 베타 사이트에서만(실제 사이트 빌드엔 메뉴·주소가 없음). 2026-12-22 방송 때 하루 본 사이트에 공개했다가 다시 베타 전용으로.
-// 본 사이트에 다시 열려면 true로
-export const WOLF_ENABLED: boolean = import.meta.env.MODE !== "live";
+// 본 사이트 공개 스위치. 2026-12-22에 하루, 2026-12-25 크리스마스 이벤트로 다시 공개.
+// 베타 전용으로 되돌리려면 import.meta.env.MODE !== "live"로(nav.ts의 beta: true, push 함수의 WOLF_PUBLIC도 같이)
+export const WOLF_ENABLED: boolean = true;
 
 // 게임 서버 주소 — Cloudflare에 배포하면 나오는 주소(https://wolf-game.<계정>.workers.dev)
 // (로컬 테스트 땐 VITE_WOLF_HTTP로 바꿔 끼움 — 커밋하는 설정엔 안 넣음)
