@@ -18,6 +18,8 @@
 //                                             → 성공이면 그 미션 기록들을 일반 후원 규칙으로 적립, 실패면 적립 없음
 // POST { action: "gift", giftId, donation: { donatorChannelId, donatorNickname, quantity, tierNo } }
 //                                             → 구독권 선물: 개수 × SUB_GIFT_PRICE를 후원 금액으로 보고 일반 후원처럼 처리
+// POST { action: "sub", donation: { donatorChannelId, donatorNickname, tierNo, month } }
+//                                             → 본인이 직접 한 2티어 구독: SUB_PRICE를 후원 금액으로 보고 적립(SUB_START부터, 같은 개월 수는 한 번만)
 // 오류: 401 unauthorized(비밀번호 틀림) / 409 no_streamer_token(유진님이 사이트에 한 번 로그인해야 함)
 //       / 502 chzzk_failed(치지직 쪽 오류)
 //
@@ -33,6 +35,9 @@ const REFRESH_MARGIN_MS = 60 * 60 * 1000; // 만료 1시간 전부터 미리 갱
 // 구독권 선물 1장을 몇 원으로 칠지(티어별). "2장 이상이면 1만 원 이상 → 적립" 기준에 맞춰 1티어 5,000으로 둠.
 const SUB_GIFT_PRICE: Record<number, number> = { 1: 5000, 2: 15000 };
 const MAX_GIFT_QUANTITY = 1000;
+// 본인이 직접 한 구독을 몇 원으로 칠지. 2티어(14,900원)는 선물과 똑같이 15,000 → 1,500P. 1티어(4,900원)는 1만 원 미만이라 적립 없음.
+const SUB_PRICE: Record<number, number> = { 2: 15000 };
+const SUB_START = Date.parse("2027-01-01T00:00:00+09:00"); // 이때부터 적립(그 전 알림은 기록도 안 남김)
 
 type Admin = ReturnType<typeof getAdminClient>;
 
@@ -243,6 +248,25 @@ Deno.serve(async (req: Request) => {
       });
       if (error) throw new Error(`record_donation 실패: ${error.message}`);
       return json({ ...data, quantity, amount: quantity * price }, 200);
+    }
+
+    if (body.action === "sub") {
+      const d = body.donation ?? {};
+      const channelId = str(d.donatorChannelId, 64);
+      const month = Math.trunc(Number(d.month));
+      const price = SUB_PRICE[Number(d.tierNo)];
+      if (!channelId || !price || !Number.isFinite(month) || month < 1 || month > 1200) return json({ error: "invalid_sub" }, 400);
+      if (Date.now() < SUB_START) return json({ status: "not_started", points: 0 }, 200);
+      const { data, error } = await admin.rpc("record_donation", {
+        p_event_key: `s:${channelId}:${month}`,
+        p_donator_channel_id: channelId,
+        p_donator_nickname: str(d.donatorNickname, 100),
+        p_amount: price,
+        p_donation_type: "SUB",
+        p_message: `${Number(d.tierNo)}티어 ${month}개월`,
+      });
+      if (error) throw new Error(`record_donation 실패: ${error.message}`);
+      return json(data, 200);
     }
 
     return json({ error: "unknown_action" }, 400);

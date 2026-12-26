@@ -23,7 +23,7 @@ const STATUS_LABEL: Record<string, string> = {
   mission_pending: "미션 진행 중",
   mission_failed: "미션 실패 · 적립 없음",
 };
-const TYPE_LABEL: Record<string, string> = { VIDEO: "영상 후원", MISSION: "미션 후원", MISSION_JOIN: "미션 참여", SUB_GIFT: "구독권 선물" };
+const TYPE_LABEL: Record<string, string> = { VIDEO: "영상 후원", MISSION: "미션 후원", MISSION_JOIN: "미션 참여", SUB_GIFT: "구독권 선물", SUB: "2티어 구독" };
 const typePrefix = (t: string | null) => (t && TYPE_LABEL[t] ? `${TYPE_LABEL[t]} · ` : "");
 const unit = (t: string | null) => (t === "SUB_GIFT" ? "원 상당" : "치즈");
 

@@ -12,6 +12,7 @@
 // "읽기 전용"으로 하나 더 연결해서 받음(로그인 정보 없이 연결 — 채팅을 보낼 수는 없음).
 //   - 미션: 미션이 걸리면 기록만 해두고, 유진님이 "미션 성공"을 누르면 그때 적립(실패·거절이면 치즈 환불이라 적립 없음).
 //   - 구독권 선물: 선물한 사람에게 개수 × 1장 가격으로 적립(가격은 서버 donation-relay의 SUB_GIFT_PRICE).
+//   - 2티어 구독(본인이 직접 한 것): 구독 알림이 채팅창에 뜨면 적립(2027-01-01부터, 금액·시작일은 서버 donation-relay의 SUB_PRICE · SUB_START).
 //   - 일반 후원은 여기서 무시(공식 API 쪽에서 이미 받음 — 두 번 적립 방지).
 // 받은 미션/선물/그 밖의 시스템 메시지 원본은 chat-events.log에 남겨둠(문제 생겼을 때 확인용, 저장소에는 안 올라감).
 // 구독권 선물은 "선물(12번)"이나 "0치즈 후원(10번)" 어느 쪽으로 와도 받음(giftInfo).
@@ -162,6 +163,8 @@ function describeChat(text, result) {
       return `${text} → 1만 치즈(원) 미만이라 적립 없음`;
     case "not_member":
       return `${text} → 사이트 미가입자라 적립 없음`;
+    case "not_started":
+      return `${text} → 구독 적립은 2027년 1월 1일부터라 적립 없음`;
     case "mission_pending":
       return `${text} → 기록해 둠(미션 성공하면 적립)`;
     case "mission_success":
@@ -379,6 +382,19 @@ function handleGift(m, uid, extras, nickname, gift) {
   }, `구독권 선물 ${quantity}장 (${who})`);
 }
 
+// 본인이 직접 한 구독 — 2티어만 적립(1티어는 1만 원 미만). 같은 개월 수 알림이 또 와도 서버가 한 번만 적립함
+function handleSubscription(uid, extras, nickname) {
+  const tierNo = Number(extras.tierNo);
+  const month = Number(extras.month);
+  if (tierNo !== 2) return;
+  const { donatorChannelId } = donorOf(uid, extras);
+  if (!donatorChannelId || !(month >= 1)) return log("2티어 구독 알림에 채널이나 개월 수가 없어서 적립하지 않음 — chat-events.log를 Claude에게 보여주세요");
+  sendChatItem({
+    action: "sub",
+    donation: { donatorChannelId, donatorNickname: nickname, tierNo, month },
+  }, `2티어 구독 ${month}개월 (${nickname || "?"})`);
+}
+
 function handleChatMessage(m) {
   const type = Number(m.msgTypeCode ?? m.messageTypeCode);
   if (!(type >= 10)) return; // 1 = 일반 채팅
@@ -411,8 +427,9 @@ function handleChatMessage(m) {
     return;
   }
 
-  // 구독 알림(11번) 등 그 밖의 시스템 메시지는 원본만 남김 — 새 종류가 생겼을 때 확인용
+  // 구독 알림(11번) 등 그 밖의 시스템 메시지는 원본을 남김 — 새 종류가 생겼을 때 확인용
   chatLog(`TYPE_${type}`, m);
+  if (type === 11) handleSubscription(uid, extras, nickname);
 }
 
 function handleChatEvent(e) {
