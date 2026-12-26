@@ -180,6 +180,8 @@ function HowScore() {
   );
 }
 
+const RANK_LIMIT = 50; // 랭킹에 보여주는 인원
+
 // 내 순위 — 몇 위인지, 바로 윗사람까지 몇 포인트 남았는지(이번 달 점수 기준)
 function MyRank({ rows }: { rows: RankingRow[] }) {
   const { isLoggedIn, channelId } = useAuth();
@@ -188,11 +190,13 @@ function MyRank({ rows }: { rows: RankingRow[] }) {
   const idx = rows.findIndex((r) => isMyRankingRow(r, channelId));
   const balance = idx >= 0 ? rows[idx].total_points : me.data ? (me.data.monthPoints ?? 0) : undefined;
   const minus = idx < 0 && balance != null && balance < 0; // 0점 미만이면 랭킹 목록에 안 나옴(0140_ranking_hide_negative.sql)
-  const gap = idx > 0 ? rows[idx - 1].total_points - rows[idx].total_points : idx < 0 && rows.length ? rows[rows.length - 1].total_points - (balance ?? 0) : 0;
+  // 목록이 50명으로 다 찼을 때만 마지막 순위가 기준이 됨. 덜 찼으면 0점부터 누구나 올라감
+  const cut = rows.length >= RANK_LIMIT;
+  const gap = idx > 0 ? rows[idx - 1].total_points - rows[idx].total_points : idx < 0 && cut ? rows[rows.length - 1].total_points - (balance ?? 0) : 0;
   return (
     <Card title="내 순위" className={styles.myCard} tone="feature">
       <div className={styles.myRow}>
-        <span className={`${styles.myRank} num`}>{idx >= 0 ? <>{idx + 1}<small>위</small></> : <small>{minus ? "순위 없음" : `${rows.length}위 밖`}</small>}</span>
+        <span className={`${styles.myRank} num`}>{idx >= 0 ? <>{idx + 1}<small>위</small></> : <small>{cut && !minus ? `${rows.length}위 밖` : "순위 없음"}</small>}</span>
         <span className={styles.myScore}>
           <span className={`${styles.myPts} num`}>
             {balance != null ? fmt(balance) : <SkelInline w={90} h={20} />}
@@ -207,6 +211,10 @@ function MyRank({ rows }: { rows: RankingRow[] }) {
         <p className={styles.myHint}>
           <TrendingUp size={15} aria-hidden="true" />
           <b className="num">{fmt(-(balance ?? 0))}P</b> 더 모으면 순위에 다시 올라요
+        </p>
+      ) : idx < 0 && !cut && balance != null ? (
+        <p className={styles.myHint}>
+          <TrendingUp size={15} aria-hidden="true" /> 이번 달에 포인트가 움직이면 순위에 올라요
         </p>
       ) : (
         gap > 0 && (
@@ -227,7 +235,7 @@ function MyRank({ rows }: { rows: RankingRow[] }) {
 }
 
 export default function Ranking() {
-  const q = useRanking(50);
+  const q = useRanking(RANK_LIMIT);
   const qc = useQueryClient();
   const adminModal = useAdminUserModal(() => qc.invalidateQueries({ queryKey: ["ranking"] }));
   useTableRefetch("ranking_pings", [["ranking"]], { event: "INSERT", minIntervalMs: 8000, settleMs: 800 });
