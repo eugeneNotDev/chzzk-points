@@ -10,6 +10,7 @@ import { wolfState } from "./wolf";
 
 const CHECK_MS = 2 * 60_000;
 const RETRY_MS = 5 * 60_000; // 새로고침했는데도 아직 예전 화면이면(배포가 퍼지는 중) 이만큼 지나야 다시
+const TOUCH_MS = 8000;
 const RELOAD_KEY = "chzzk_points_update_reload";
 const SCROLL_KEY = "chzzk_points_update_scroll";
 // 이 화면들에선 보는 중에 새로고침하지 않음(떠날 때만). 늑대와 양떼는 대기실일 때만 함
@@ -19,6 +20,7 @@ const mine = document.querySelector<HTMLMetaElement>('meta[name="app-version"]')
 let next: string | null = null; // 나와 있는 새 버전
 let lastCheck = 0;
 let pending = 0;
+let lastTouch = 0; // 마지막으로 누르거나 친 시각
 
 async function check() {
   if (Date.now() - lastCheck < 20_000) return;
@@ -35,6 +37,8 @@ async function check() {
 
 // 새로고침하면 잃어버릴 게 있는지
 function busy() {
+  // 방금 뭔가 눌렀으면 처리 중일 수 있음(구매·출석 등) — 결과 안내까지 보게 잠깐 기다림
+  if (Date.now() - lastTouch < TOUCH_MS) return true;
   if (KEEP.test(location.pathname)) return true;
   if (location.pathname.endsWith("/wolf.html") && wolfState().phase !== "lobby") return true;
   if (document.querySelector("dialog[open], [role=dialog]")) return true;
@@ -116,6 +120,7 @@ function restoreScroll() {
 export function setupAutoUpdate() {
   if (!mine) return; // 개발 서버
   restoreScroll();
+  for (const ev of ["pointerdown", "keydown"]) window.addEventListener(ev, () => (lastTouch = Date.now()), { capture: true, passive: true });
   const run = () => void check().then(apply);
   window.setInterval(run, CHECK_MS);
   // 새 버전이 나와 있는데 바빠서 못 바꾼 경우 — 끝났는지 자주 봄(인터넷은 안 씀)
