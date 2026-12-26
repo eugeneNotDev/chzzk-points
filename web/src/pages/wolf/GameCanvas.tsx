@@ -8,6 +8,7 @@ import { DoorClosed, DoorOpen, EyeOff, HandHelping, Hammer, Hand, Ghost, Lightbu
 import { EMOTES, F, ITEM_INFO, ITEMS, live, send, wolfState, type GameEvent, type ItemKind, type MapInfo, type Row, type Rules, type Snap } from "../../lib/wolf";
 import { animRect, characterSheet, frameRect, FRAME_H, FRAME_W, TILE, type Assets } from "./sprites";
 import { setBgm, setBgmNear } from "./bgm";
+import { BREAK_STAGES, breakFxDone, DOOR_V, drawBreakFx, drawBreakH, drawBreakV, drawDoorV, type BreakFx } from "./doorBreak";
 import { playSfx, setSfxDuck, unlockSfx } from "./sfx";
 import { actionOf, getSettings, heartVibrate, keyLabel } from "./settings";
 import styles from "./Wolf.module.css";
@@ -418,8 +419,9 @@ export function GameCanvas({ assets, onEvent }: Props) {
     const swings: { x: number; y: number; ang: number; at: number; hit: boolean }[] = [];
     // 늑대가 휘두를 때 앞으로 살짝 튀어 나갔다 돌아오는 움직임
     const lunges = new Map<number, { at: number; ang: number }>();
-    // 늑대가 문을 부수는 중(문 번호 → 누가·언제부터·마지막으로 내리친 때) — 모두의 화면에서 내리치는 모션·문 흔들림·금 가는 모습
-    const breaking = new Map<number, { i: number; at: number; until: number; hitAt: number }>();
+    // 늑대가 문을 부수는 중(문 번호 → 누가·언제부터·마지막으로 내리친 때·내리친 횟수·망가진 단계·밀려나는 쪽) — 모두의 화면에서 보임
+    const breaking = new Map<number, { i: number; at: number; until: number; hitAt: number; n: number; stage: number; dir: 1 | -1 }>();
+    const breakFx: BreakFx[] = []; // 할퀸 흔적·튀는 유리 조각
     const trapFx = new Map<string, { x: number; y: number; st: number; at: number }>(); // 덫마다 지금 모습과 바뀐 시각(9 = 사라지는 중)
     const lockerFx = new Map<number, number>(); // 늑대가 열어본 숨는 곳 → 시각(흔들림·먼지)
     const emotes = new Map<number, { k: number; at: number }>(); // 머리 위 이모티콘 말풍선(번호 → 종류·시각)
@@ -677,6 +679,12 @@ export function GameCanvas({ assets, onEvent }: Props) {
             vol = Math.max(0.2, 1 - d / 22);
           }
           playSfx(e.s === 1 ? "board-drop" : e.s === 0 ? "door-open" : "board-break", e.s === 0 ? vol * 0.7 : vol);
+          if (b && e.s === 2) {
+            // 남은 유리가 한꺼번에 터짐
+            const [[bx0, by0], [, by1]] = b.tiles;
+            if (by0 === by1) breakFx.push({ kind: "fall", at: now, k: e.k, x: bx0 * TILE, y: (by0 + 1) * TILE - TILE * 2, stage: BREAK_STAGES + 1 });
+            else breakFx.push({ kind: "spray", at: now, x: (bx0 + 0.5) * TILE, y: ((by0 + by1) / 2 + 0.5) * TILE, dir: breaking.get(e.k)?.dir ?? 1, seed: e.k * 9 + 77, n: 46, big: true });
+          }
           if (e.s !== 1) breaking.delete(e.k);
           if (b && e.s === 2) bursts.push({ x: (b.tiles[0][0] + b.tiles[1][0]) / 2 + 0.5, y: (b.tiles[0][1] + b.tiles[1][1]) / 2 + 0.9, at: now });
         } else if (e.e === "stun") {
@@ -688,7 +696,7 @@ export function GameCanvas({ assets, onEvent }: Props) {
           }
         } else if (e.e === "breaking") {
           if (e.i === st.you) breakingUntil = now + (rules?.boardBreakSec ?? 2.5) * 1000;
-          breaking.set(e.k, { i: e.i, at: now, until: now + (rules?.boardBreakSec ?? 2.5) * 1000, hitAt: 0 });
+          breaking.set(e.k, { i: e.i, at: now, until: now + (rules?.boardBreakSec ?? 2.5) * 1000, hitAt: 0, n: 0, stage: 0, dir: 1 });
         }
         onEventRef.current(e);
       }
@@ -927,12 +935,25 @@ export function GameCanvas({ assets, onEvent }: Props) {
         }
         if (now - br.hitAt < 420) continue;
         br.hitAt = now;
+        br.n += 1;
+        // 부수는 시간이 바뀌어도 마지막 내리치기에 다 망가지게(2초면 5번 → 1·2·4·5·6단계)
+        const total = Math.floor((br.until - br.at - 1) / 420);
+        const prev = br.stage;
+        br.stage = Math.min(BREAK_STAGES, 1 + Math.round(((br.n - 1) / Math.max(1, total)) * (BREAK_STAGES - 1)));
         const b = info.boards?.[k];
         const wp = pos.get(br.i);
         if (!b || !wp) continue;
         const bx = (b.tiles[0][0] + b.tiles[1][0]) / 2 + 0.5;
         const by = (b.tiles[0][1] + b.tiles[1][1]) / 2 + 0.5;
         lunges.set(br.i, { at: now, ang: Math.atan2(by - wp.y, bx - wp.x) });
+        if (br.n === 1) br.dir = wp.x > bx ? -1 : 1; // 늑대 반대편으로 밀려남
+        if (b.tiles[0][1] === b.tiles[1][1]) {
+          for (let s = prev + 1; s <= br.stage; s++) breakFx.push({ kind: "fall", at: now, k, x: b.tiles[0][0] * TILE, y: (b.tiles[0][1] + 1) * TILE - TILE * 2, stage: s });
+        } else {
+          const y = Math.min(b.tiles[0][1], b.tiles[1][1]) * TILE + [24, 24, 43, 43, 33, 33][br.stage - 1];
+          breakFx.push({ kind: "spray", at: now, x: bx * TILE, y, dir: br.dir, seed: k * 50 + br.n * 7, n: 4 + br.stage * 2, big: false });
+          breakFx.push({ kind: "claw", at: now, x: bx * TILE, y, dir: br.dir, tilt: br.n % 2 ? 1 : -1 });
+        }
         for (let j = 0; j < 6; j++) {
           const ang = Math.atan2(wp.y - by, wp.x - bx) + (Math.random() - 0.5) * 2.2;
           const sp = 40 + Math.random() * 60;
@@ -970,8 +991,8 @@ export function GameCanvas({ assets, onEvent }: Props) {
                   g.shadowBlur = (8 + 4 * Math.sin(now / 320)) * dpr;
                 }
                 g.fillStyle = "rgb(70,70,94)";
-                g.fillRect(cx - 9, top - 3, 18, 5);
-                g.fillRect(cx - 9, bot - 2, 18, 5);
+                g.fillRect(cx - 11, top - 3, 22, 5);
+                g.fillRect(cx - 11, bot - 2, 22, 5);
                 g.fillStyle = "rgba(70,70,94,0.55)";
                 g.fillRect(cx - 1, top, 2, bot - top);
                 g.restore();
@@ -1003,28 +1024,11 @@ export function GameCanvas({ assets, onEvent }: Props) {
                 const bot = (Math.max(y0, y1) + 1) * TILE;
                 const cx = x0 * TILE + TILE / 2;
                 const h = (bot - top) * (1 - open);
-                if (h > 0.5) {
-                  g.fillStyle = "rgba(70,70,94,1)";
-                  g.fillRect(cx - 6, top, 12, h);
-                  g.fillStyle = "rgba(178,222,244,0.85)";
-                  g.fillRect(cx - 4, top + 2, 8, Math.max(0, h - 4));
-                  g.fillStyle = "rgba(255,255,255,0.75)";
-                  g.fillRect(cx - 3, top + 4, 2, Math.max(0, h * 0.55 - 4));
-                  g.fillStyle = "rgb(86,89,114)";
-                  g.fillRect(cx - 6, top + h - 3, 12, 3);
-                }
+                if (br && br.stage && st0 === "1") drawBreakV(g, k, br.stage, cx, top, br.dir, now - br.hitAt);
+                else if (h > 0.5) drawDoorV(g, cx, top, h);
               }
+              if (horiz && br && br.stage && st0 === "1") drawBreakH(g, k, br.stage, x0 * TILE, (y0 + 1) * TILE - TILE * 2, now - br.hitAt);
               g.restore();
-              // 부수는 중 — 유리에 금이 점점 번짐
-              if (br && st0 === "1") {
-                const amt = Math.min(1, (now - br.at) / Math.max(1, br.until - br.at));
-                const foot = (y0 + 1) * TILE;
-                if (horiz) drawCracks(g, x0 * TILE + TILE, foot - 34, [x0 * TILE + 6, foot - 58, TILE * 2 - 12, 50], amt, k);
-                else {
-                  const top = Math.min(y0, y1) * TILE;
-                  drawCracks(g, x0 * TILE + TILE / 2, top + TILE, [x0 * TILE + TILE / 2 - 4, top + 2, 8, (Math.abs(y1 - y0) + 1) * TILE - 4], amt, k);
-                }
-              }
               // 깨진 문 — 문틀에 남은 유리 조각 + 바닥에 흩어진 파편(열린 문과 한눈에 구분되게)
               if (st0 === "2") {
                 g.save();
@@ -1040,31 +1044,37 @@ export function GameCanvas({ assets, onEvent }: Props) {
                   const bot = (Math.max(y0, y1) + 1) * TILE;
                   const cx = x0 * TILE + TILE / 2;
                   g.save();
-                  g.translate(cx + 4, top + 2);
+                  g.translate(cx + DOOR_V / 2, top + 2);
                   g.rotate(Math.PI / 2);
-                  drawRemnant(g, 0, 0, 8, 1, k);
+                  drawRemnant(g, 0, 0, DOOR_V, 1, k);
                   g.restore();
                   g.save();
-                  g.translate(cx - 4, bot - 2);
+                  g.translate(cx - DOOR_V / 2, bot - 2);
                   g.rotate(-Math.PI / 2);
-                  drawRemnant(g, 0, 0, 8, 1, k + 7);
+                  drawRemnant(g, 0, 0, DOOR_V, 1, k + 7);
                   g.restore();
                 }
                 g.restore();
               }
             },
           });
-          if (st0 === "2") {
+          const hurt = st0 === "1" && !horiz ? (breaking.get(k)?.stage ?? 0) : 0;
+          if (st0 === "2" || hurt > 1) {
             // 바닥 파편은 바닥에 붙은 거라 캐릭터보다 먼저 그림
             items.push({
               key: Math.min(y0, y1) - 0.4,
               draw: () => {
                 if (horiz) drawShards(g, x0 * TILE - 10, (y0 + 1) * TILE - 12, TILE * 2 + 20, 40, k, 24);
-                else drawShards(g, x0 * TILE - 16, Math.min(y0, y1) * TILE + 2, TILE + 32, (Math.abs(y1 - y0) + 1) * TILE - 4, k, 20);
+                else drawShards(g, x0 * TILE - 16, Math.min(y0, y1) * TILE + 2, TILE + 32, (Math.abs(y1 - y0) + 1) * TILE - 4, k, hurt ? (hurt - 1) * 3 : 20);
               },
             });
           }
         });
+      }
+      for (let j = breakFx.length - 1; j >= 0; j--) {
+        const f = breakFx[j];
+        if (breakFxDone(f, now)) breakFx.splice(j, 1);
+        else items.push({ key: 998, draw: () => drawBreakFx(g, f, now) });
       }
       // 내리칠 때 튀는 유리 가루 — 0.45초 동안 포물선으로 떨어짐
       for (let j = glassBits.length - 1; j >= 0; j--) {
@@ -2439,82 +2449,6 @@ function drawRemnant(g: CanvasRenderingContext2D, x: number, y: number, h: numbe
   }
   g.restore();
 }
-// 픽셀 선(1칸 단위)
-function pxLine(g: CanvasRenderingContext2D, x0: number, y0: number, x1: number, y1: number) {
-  x0 = Math.round(x0);
-  y0 = Math.round(y0);
-  x1 = Math.round(x1);
-  y1 = Math.round(y1);
-  const dx = Math.abs(x1 - x0), dy = -Math.abs(y1 - y0);
-  const sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1;
-  let err = dx + dy;
-  for (let n = 0; n < 200; n++) {
-    g.fillRect(x0, y0, 1, 1);
-    if (x0 === x1 && y0 === y1) break;
-    const e2 = 2 * err;
-    if (e2 >= dy) {
-      err += dy;
-      x0 += sx;
-    }
-    if (e2 <= dx) {
-      err += dx;
-      y0 += sy;
-    }
-  }
-}
-// 유리에 번지는 금(픽셀) — amt 0~1(부수는 진행도). 가운데 충격 자국에서 갈라져 나가고, 반쯤 넘으면 거미줄 고리가 생김
-function drawCracks(g: CanvasRenderingContext2D, cx: number, cy: number, clip: [number, number, number, number], amt: number, seed: number) {
-  const r = seeded(seed + 29);
-  const rays = 7;
-  const reach = Math.max(clip[2], clip[3]) * (0.25 + 0.75 * amt);
-  const paths: [number, number][][] = [];
-  for (let i = 0; i < rays; i++) {
-    const a = (i / rays) * Math.PI * 2 + r() * 0.5;
-    const pts: [number, number][] = [[cx, cy]];
-    let px = cx, py = cy, ang = a;
-    const segs = 4;
-    for (let j = 1; j <= segs; j++) {
-      ang += (r() - 0.5) * 0.8;
-      const step = (reach / segs) * (0.7 + r() * 0.6);
-      px += Math.cos(ang) * step;
-      py += Math.sin(ang) * step;
-      pts.push([px, py]);
-    }
-    paths.push(pts);
-  }
-  g.save();
-  g.beginPath();
-  g.rect(clip[0], clip[1], clip[2], clip[3]);
-  g.clip();
-  const shown = Math.max(2, Math.round(rays * (0.45 + 0.55 * amt)));
-  // 그림자(아래로 1칸) → 흰 금 순서로 그려서 밝은 유리 위에서도 또렷하게
-  for (const [col, off] of [[GLASS.edge, 1], [GLASS.hi, 0]] as const) {
-    g.fillStyle = col;
-    for (let i = 0; i < shown; i++) {
-      const pts = paths[i];
-      for (let j = 1; j < pts.length; j++) pxLine(g, pts[j - 1][0], pts[j - 1][1] + off, pts[j][0], pts[j][1] + off);
-    }
-    // 거미줄 고리 — 이웃한 금 사이를 잇는 짧은 선
-    if (amt > 0.45) {
-      const ring = amt > 0.8 ? [1, 2] : [1];
-      for (const ri of ring) {
-        for (let i = 0; i < shown; i++) {
-          const a = paths[i][ri], b = paths[(i + 1) % rays][ri];
-          if (i + 1 >= shown && (i + 1) % rays !== 0) continue;
-          pxLine(g, a[0], a[1] + off, b[0], b[1] + off);
-        }
-      }
-    }
-  }
-  // 충격 자국 — 가운데 뿌옇게 깨진 부분
-  const hole = 1 + Math.round(amt * 2);
-  g.fillStyle = "rgba(230,246,255,0.9)";
-  g.fillRect(Math.round(cx) - hole, Math.round(cy) - hole, hole * 2 + 1, hole * 2 + 1);
-  g.fillStyle = GLASS.edge;
-  g.fillRect(Math.round(cx), Math.round(cy), 1, 1);
-  g.restore();
-}
-
 function drawEmoji(g: CanvasRenderingContext2D, ch: string, x: number, y: number, size: number) {
   g.save();
   g.font = `${Math.round(size)}px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif`;
