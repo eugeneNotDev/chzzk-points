@@ -15,6 +15,7 @@ import { setupAppMode } from "./lib/pwa";
 import { ApiError, handleOAuthCallback } from "./lib/auth";
 import { setupChunkReload } from "./components/ErrorBoundary";
 import { DialogHost } from "./components/DialogHost";
+import { setupAutoUpdate } from "./lib/autoUpdate";
 import { setupPullToRefresh } from "./lib/pullToRefresh";
 import "./styles/global.css";
 
@@ -22,6 +23,7 @@ setupAppMode();
 setupChunkReload();
 handleOAuthCallback();
 setupPullToRefresh();
+setupAutoUpdate();
 
 const queryClient = new QueryClient({
   defaultOptions: {

@@ -7,6 +7,7 @@ import { preloadPages } from "../../routes";
 import { useHasNewNotice } from "../../lib/notices";
 import { usePredictionLive, useQuizPeek } from "../../lib/quiz";
 import { useWolfLive } from "../../lib/wolf";
+import { notifyRouteChange } from "../../lib/autoUpdate";
 import { logout, startLogin, useAuth } from "../../lib/auth";
 import { useMe } from "../../lib/queries";
 import { useTheme } from "../../lib/theme";
@@ -235,6 +236,8 @@ export function AppLayout() {
     return cleanup;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [location.pathname, location.search]);
+  // 새 버전이 나와 있으면 메뉴를 옮기는 순간 새로고침
+  useEffect(() => notifyRouteChange(), [location.pathname]);
   useEffect(() => {
     document.title = item && item.path !== "" ? `${item.label} · 유진 팬보드` : "유진 팬보드";
   }, [item]);
