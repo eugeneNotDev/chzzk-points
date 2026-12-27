@@ -4,6 +4,7 @@
 import { lazy, type ComponentType, type LazyExoticComponent } from "react";
 import { LIFE_ENABLED } from "./lib/life";
 import { WOLF_ENABLED } from "./lib/wolf";
+import { TABOO_ENABLED } from "./lib/taboo";
 
 type Loader = () => Promise<{ default: ComponentType }>;
 const LOADERS: Record<string, Loader> = {
@@ -23,6 +24,8 @@ const LOADERS: Record<string, Loader> = {
   ...(LIFE_ENABLED ? { "life.html": () => import("./pages/life/Life") } : {}),
   // 늑대와 양떼 — lib/wolf.ts WOLF_ENABLED가 켜져 있을 때
   ...(WOLF_ENABLED ? { "wolf.html": () => import("./pages/wolf/Wolf") } : {}),
+  // 금지어 저챗 — 베타 빌드에서만(lib/taboo.ts TABOO_ENABLED)
+  ...(TABOO_ENABLED ? { "taboo.html": () => import("./pages/taboo/Taboo") } : {}),
   "board-free.html": () => import("./pages/board/Board").then((m) => ({ default: m.FreeBoard })),
   "board-review.html": () => import("./pages/board/Board").then((m) => ({ default: m.ReviewBoard })),
   "songs.html": () => import("./pages/songs/Songs"),

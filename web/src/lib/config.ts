@@ -34,6 +34,7 @@ export const API = {
   oddEven: `${FUNCTIONS_BASE_URL}/odd-even`,
   ladder: `${FUNCTIONS_BASE_URL}/ladder`,
   xmas: `${FUNCTIONS_BASE_URL}/xmas-letters`,
+  taboo: `${FUNCTIONS_BASE_URL}/taboo`,
   wolfStats: `${FUNCTIONS_BASE_URL}/wolf-stats`,
   songs: `${FUNCTIONS_BASE_URL}/songs`,
   drawings: `${FUNCTIONS_BASE_URL}/drawings`,

@@ -1,0 +1,138 @@
+@font-face {
+  font-family: "Chakra Petch Flap";
+  src: url("./chakra-petch-latin-700-normal.woff2") format("woff2");
+  font-weight: 700;
+  font-display: block;
+}
+/* 방송 화면일 땐 사이트를 숨기고 배경을 투명하게 */
+.root,
+.root body {
+  background: transparent !important;
+}
+.root :global(#root) {
+  visibility: hidden;
+}
+.board {
+  position: fixed;
+  left: 40px;
+  top: 40px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  color: #fff;
+}
+.row {
+  display: flex;
+  gap: 8px;
+}
+.flap {
+  position: relative;
+  width: 80px;
+  height: 104px;
+  perspective: 416px;
+  border-radius: 7px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(0, 0, 0, 0.55);
+}
+.flap::after {
+  content: "";
+  position: absolute;
+  inset: 51.25px 0 auto;
+  height: 1.5px;
+  background: rgba(8, 9, 11, 0.8);
+}
+.top,
+.bottom {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 52px;
+  overflow: hidden;
+  backface-visibility: hidden;
+  color: #f4f3ef;
+}
+.top {
+  top: 0;
+  border-radius: 7px 7px 0 0;
+  background: linear-gradient(#3b3c41, #2c2d31);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+.bottom {
+  top: 52px;
+  border-radius: 0 0 7px 7px;
+  background: linear-gradient(#212226, #2a2b2f);
+  box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.45);
+}
+.fold {
+  transform-origin: 50% 100%;
+  transform: rotateX(-90deg);
+}
+.land {
+  transform-origin: 50% 0;
+}
+.top span,
+.bottom span {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 104px;
+  line-height: 104px;
+  text-align: center;
+  font-size: 66px;
+  font-weight: 900;
+}
+.bottom span {
+  top: -52px;
+}
+.top span[data-num],
+.bottom span[data-num] {
+  font-family: "Chakra Petch Flap", var(--font-num);
+  font-size: 98px;
+  font-weight: 700;
+}
+.top[data-tone="dim"],
+.bottom[data-tone="dim"] {
+  color: #7d7e85;
+}
+.top[data-tone="red"] {
+  background: linear-gradient(#f4413a, #dd2a25);
+  color: #fff;
+}
+.bottom[data-tone="red"] {
+  background: linear-gradient(#bb1b19, #cf2521);
+  color: #fff;
+}
+.top[data-tone="ivory"] {
+  background: linear-gradient(#fff, #ece9e2);
+  color: #17181b;
+}
+.bottom[data-tone="ivory"] {
+  background: linear-gradient(#d3cfc6, #e2dfd7);
+  color: #17181b;
+}
+.side {
+  margin: 0;
+  padding-left: 10px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  white-space: nowrap;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.9), 0 0 2px rgba(0, 0, 0, 0.9);
+}
+.side b {
+  font-size: 31px;
+  line-height: 1.15;
+  font-weight: 900;
+}
+.side span {
+  font-size: 31px;
+  line-height: 1.4;
+  font-weight: 800;
+}
+.side span[data-num] {
+  font-family: "Chakra Petch Flap", var(--font-num);
+  font-size: 44px;
+  line-height: 1.05;
+  font-weight: 700;
+}

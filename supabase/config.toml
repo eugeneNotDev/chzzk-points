@@ -123,3 +123,6 @@ verify_jwt = false
 
 [functions.wolf-stats]
 verify_jwt = false
+
+[functions.taboo]
+verify_jwt = false

@@ -23,6 +23,7 @@ import {
   Trophy,
   TreePine,
   UserRound,
+  VolumeX,
   type LucideIcon, Palette } from "lucide-react";
 
 export type NavItem = {
@@ -79,6 +80,7 @@ const GROUPS: NavGroup[] = [
       { path: "minigame.html", label: "오늘의 미니게임", icon: Gamepad2 },
       { path: "life.html", label: "우진 키우기", icon: Sprout },
       { path: "wolf.html", label: "늑대와 양떼", icon: Ghost },
+      { path: "taboo.html", label: "금지어 저챗", icon: VolumeX, beta: true },
     ],
   },
   {
