@@ -666,6 +666,69 @@
   background: linear-gradient(#5a2023, #3f1517);
   color: #ffc2bd;
 }
+.times {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.time {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr) 48px;
+  align-items: center;
+  gap: 10px 4px;
+  padding: 14px;
+  border-radius: 16px;
+  background: #14181d;
+}
+.time > span {
+  grid-column: 1 / -1;
+  padding-left: 4px;
+  font-size: 15px;
+  font-weight: 700;
+  color: #b9c1ca;
+}
+.time button {
+  height: 48px;
+  border: 0;
+  border-radius: 12px;
+  background: linear-gradient(#2b323c, #1d232b);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 3px 0 #0f1318;
+  color: #fff;
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+}
+.time button:active:not(:disabled) {
+  transform: translateY(2px);
+}
+.time button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.time label {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 3px;
+  font-size: 17px;
+  font-weight: 700;
+  color: #b9c1ca;
+}
+.time input {
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: #fff;
+  font: inherit;
+  font-size: 32px;
+  font-weight: 900;
+  text-align: right;
+}
+.time:has(input:focus) {
+  box-shadow: 0 0 0 2px #1fe0a0;
+}
 .check {
   display: flex;
   align-items: flex-start;
@@ -676,6 +739,7 @@
   cursor: pointer;
 }
 .check input {
+  flex: none;
   width: 22px;
   height: 22px;
   margin: 1px 0 0;
@@ -735,8 +799,19 @@
     height: 58px;
     font-size: 17px;
   }
-  .row3 {
+  .row3,
+  .times {
     gap: 8px;
+  }
+  .time {
+    grid-template-columns: 36px minmax(0, 1fr) 36px;
+    padding: 12px 8px;
+  }
+  .time label {
+    font-size: 14px;
+  }
+  .time input {
+    font-size: 23px;
   }
   .minor {
     font-size: 14px;

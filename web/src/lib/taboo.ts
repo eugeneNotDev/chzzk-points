@@ -55,7 +55,7 @@ export type AdminState = {
   now: number;
   admin: true;
   suggestCount: number;
-  game: { id: number; status: Status; pay: boolean; guesses: string[]; winner: Pub["winner"]; seen: number; votes: number; word: string | null } | null;
+  game: { id: number; status: Status; pay: boolean; playSec: number; guesses: string[]; winner: Pub["winner"]; seen: number; votes: number; word: string | null } | null;
 };
 
 export const tabooCall = <T = { ok: boolean }>(payload: Record<string, unknown>) => apiFetch<T>(API.taboo, { body: payload });

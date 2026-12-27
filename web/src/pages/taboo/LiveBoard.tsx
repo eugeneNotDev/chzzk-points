@@ -28,7 +28,7 @@ export function LiveBoard() {
   if (ended && (!pub.word || now - ms(pub.ended_at) > SHOW_RESULT_MS)) return null;
   const word = hit ? "삐이이익" : ended ? pub.word! : "금지어?";
   const left = secondsLeft(pub, now);
-  const digits = String(pub.status === "vote" ? Math.min(99, left) : pub.catches).padStart(2, "0");
+  const digits = String(pub.status === "vote" ? left : pub.catches).padStart(2, "0");
   const label = pub.status === "vote" ? "투표 중" : pub.status === "ready" ? "곧 시작" : ended && !hit ? (pub.winner === "neru" ? "네루 승리" : "유진 승리") : "적발";
   const sub = pub.status === "play" ? (pub.paused_left !== null ? "일시정지" : ms(pub.lock_until) > now ? "정답 도전" : clock(left)) : ended ? `적발 ${pub.catches}번` : "팬보드";
   return createPortal(

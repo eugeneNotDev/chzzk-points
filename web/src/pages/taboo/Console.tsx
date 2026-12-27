@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { confirmDialog, copyDialog, toast } from "../../lib/dialog";
 import { clock, ms, secondsLeft, tabooCall, tabooErr, type AdminState, type Pub } from "../../lib/taboo";
+import { readStorage, writeStorage } from "../../lib/storage";
 import { Tape } from "./Tape";
 import eugene from "./eugene.webp";
 import styles from "./Taboo.module.css";
@@ -11,6 +12,8 @@ const LIVE_URL = `${location.origin}${import.meta.env.BASE_URL}taboo.html?live=1
 export function Console({ pub, state, now, refresh }: { pub: Pub; state: AdminState; now: number; refresh: () => void }) {
   const g = state.game;
   const [pay, setPay] = useState(false);
+  const [voteSec, setVoteSec] = useTime("taboo_vote_sec", VOTE);
+  const [playMin, setPlayMin] = useTime("taboo_play_min", PLAY);
   const [busy, setBusy] = useState(false);
   const status = g ? g.status : "none";
   const run = async (payload: Record<string, unknown>) => {
@@ -52,13 +55,17 @@ export function Console({ pub, state, now, refresh }: { pub: Pub; state: AdminSt
           <>
             <div>
               <h2 className={styles.ctitle}>{status === "none" ? "입을 막을 준비가 됐나요?" : won ? "정답! 입이 풀렸습니다" : "네루 승리"}</h2>
-              <p className={styles.csub}>{status === "end" ? `금지어는 ‘${g?.word}’였어요.` : `네루가 몰래 제보한 단어가 ${state.suggestCount}개 있어요. 투표를 열면 60초 동안 골라요.`}</p>
+              <p className={styles.csub}>{status === "end" ? `금지어는 ‘${g?.word}’였어요.` : `네루가 몰래 제보한 단어가 ${state.suggestCount}개 있어요. 투표를 열면 네루들이 금지어를 골라요.`}</p>
+            </div>
+            <div className={styles.times}>
+              <TimeField label="투표 시간" unit="초" range={VOTE} value={voteSec} onChange={setVoteSec} />
+              <TimeField label="저챗 시간" unit="분" range={PLAY} value={playMin} onChange={setPlayMin} />
             </div>
             <label className={styles.check}>
               <input type="checkbox" checked={pay} onChange={(e) => setPay(e.target.checked)} />
               <span><b>포인트 지급하기</b><small>끄면 테스트 판이에요. 보상은 후보 100P, 선정 300P, 네루 승리 시 참가자 전원 500P</small></span>
             </label>
-            <button type="button" className={styles.cta} disabled={busy} onClick={() => run({ action: "new", pay })}>{status === "none" ? "투표 열기" : "한 판 더"}</button>
+            <button type="button" className={styles.cta} disabled={busy} onClick={() => run({ action: "new", pay, voteSec, playSec: playMin * 60 })}>{status === "none" ? "투표 열기" : "한 판 더"}</button>
             <button type="button" className={styles.minor} onClick={() => copyDialog("OBS 브라우저 소스에 넣을 주소예요. 크기는 1920×1080으로 맞춰주세요.", LIVE_URL)}>방송 화면 주소 복사</button>
           </>
         )}
@@ -77,7 +84,7 @@ export function Console({ pub, state, now, refresh }: { pub: Pub; state: AdminSt
           <>
             <div>
               <h2 className={styles.ctitle}>금지어가 정해졌습니다</h2>
-              <p className={styles.csub}>시작을 누르면 30분 동안 신고를 받아요. 10번 걸리거나 시간이 끝나면 네루 승리예요.</p>
+              <p className={styles.csub}>시작을 누르면 {Math.round(g!.playSec / 60)}분 동안 신고를 받아요. 10번 걸리거나 시간이 끝나면 네루 승리예요.</p>
             </div>
             <button type="button" className={styles.cta} disabled={busy} onClick={() => run({ action: "start" })}>저챗 시작</button>
             <button type="button" className={styles.minor} disabled={busy} onClick={redraw}>금지어 다시 뽑기</button>
@@ -95,6 +102,37 @@ export function Console({ pub, state, now, refresh }: { pub: Pub; state: AdminSt
         {status !== "none" && status !== "end" && !g!.pay && <p className={styles.test}>테스트 판이라 포인트는 안 나가요.</p>}
       </div>
     </section>
+  );
+}
+
+type Range = { min: number; max: number; step: number; base: number };
+const VOTE: Range = { min: 10, max: 300, step: 10, base: 60 };
+const PLAY: Range = { min: 1, max: 180, step: 5, base: 30 };
+const fit = (v: number, r: Range) => Math.min(r.max, Math.max(r.min, Math.round(v)));
+
+// 마지막에 쓴 시간을 이 브라우저에 기억
+function useTime(key: string, range: Range) {
+  const [v, setV] = useState(() => fit(Number(readStorage(key)) || range.base, range));
+  return [v, (n: number) => { setV(n); writeStorage(key, String(n)); }] as const;
+}
+
+// − / + 로 조절하거나 숫자를 눌러 직접 입력
+function TimeField({ label, unit, range, value, onChange }: { label: string; unit: string; range: Range; value: number; onChange: (n: number) => void }) {
+  const [draft, setDraft] = useState<string | null>(null);
+  // 1분에서 +를 누르면 6분이 아니라 5분으로 가게 step 배수에 맞춤
+  const move = (d: 1 | -1) => onChange(fit((d > 0 ? Math.floor(value / range.step) + 1 : Math.ceil(value / range.step) - 1) * range.step, range));
+  const type = (raw: string) => {
+    const t = raw.replace(/\D/g, "").slice(0, 3);
+    setDraft(t);
+    if (t) onChange(fit(Number(t), range));
+  };
+  return (
+    <div className={styles.time}>
+      <span>{label}</span>
+      <button type="button" aria-label={`${label} 줄이기`} disabled={value <= range.min} onClick={() => move(-1)}>−</button>
+      <label><input className="num" inputMode="numeric" aria-label={`${label}(${unit})`} value={draft ?? value} style={{ width: `${Math.max(1, String(draft ?? value).length) + 0.3}ch` }} onChange={(e) => type(e.target.value)} onFocus={(e) => e.target.select()} onBlur={() => setDraft(null)} />{unit}</label>
+      <button type="button" aria-label={`${label} 늘리기`} disabled={value >= range.max} onClick={() => move(1)}>+</button>
+    </div>
   );
 }
 

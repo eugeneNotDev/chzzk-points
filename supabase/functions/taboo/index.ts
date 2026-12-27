@@ -9,7 +9,7 @@
 // vote    { gameId, wordId }    → { ok }
 // flag    { gameId, wordId }    → { ok, removed }  (이 단어 빼기)
 // report  { gameId }            → { ok, count, need } | { ok, caught, catches } | { ok, late }
-// 관리자: new { pay } / start { gameId } / pause { gameId, on } / lock { gameId } / guess { gameId, text } / giveup { gameId } / redraw {} / cancel {}
+// 관리자: new { pay, voteSec, playSec } / start { gameId } / pause { gameId, on } / lock { gameId } / guess { gameId, text } / giveup { gameId } / redraw {} / cancel {}
 
 import { getAdminClient, type Admin } from "../_shared/db.ts";
 import { json } from "../_shared/http.ts";
@@ -29,6 +29,8 @@ const BLOCKED = /[시씨쉬]+[이]*[발팔빨벌]|ㅅㅂ|ㅆㅂ|[병뼝]+[신싄
 const BLOCKED_WORD = /^(보지|자지)$/;
 
 const norm = (s: string) => s.replace(/[^가-힣ㄱ-ㅎㅏ-ㅣa-zA-Z0-9]/g, "").toLowerCase();
+// 범위(투표 10~300초, 저챗 1분~3시간)는 taboo_new가 맞춤
+const secs = (v: unknown, fallback: number) => (typeof v === "number" && Number.isSafeInteger(v) ? Math.min(Math.max(v, 0), 86_400) : fallback);
 const clean = (v: unknown) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim() : "");
 
 async function allowed(admin: Admin, key: string, windowSec: number, max: number) {
@@ -51,12 +53,12 @@ async function rpc(admin: Admin, fn: string, args: Record<string, unknown> = {})
   return json(d, d.error ? 400 : 200);
 }
 
-type Game = { id: number; status: string; pay: boolean; word_id: number | null; guesses: string[]; winner: string | null; ended_at: string | null; catches: number };
+type Game = { id: number; status: string; pay: boolean; play_sec: number; word_id: number | null; guesses: string[]; winner: string | null; ended_at: string | null; catches: number };
 
 async function latestGame(admin: Admin): Promise<Game | null> {
   const { data, error } = await admin
     .from("taboo_games")
-    .select("id, status, pay, word_id, guesses, winner, ended_at, catches")
+    .select("id, status, pay, play_sec, word_id, guesses, winner, ended_at, catches")
     .order("id", { ascending: false })
     .limit(1)
     .maybeSingle();
@@ -102,7 +104,7 @@ async function adminState(admin: Admin) {
     now: Date.now(),
     admin: true,
     suggestCount: suggestions,
-    game: { id: g.id, status: g.status, pay: g.pay, guesses: g.guesses, winner: g.winner, seen, votes, word: word?.word ?? null },
+    game: { id: g.id, status: g.status, pay: g.pay, playSec: g.play_sec, guesses: g.guesses, winner: g.winner, seen, votes, word: word?.word ?? null },
   });
 }
 
@@ -214,7 +216,7 @@ Deno.serve(async (req: Request) => {
 
     if (isAdmin) {
       if (action === "state") return await adminState(admin);
-      if (action === "new") return await rpc(admin, "taboo_new", { p_pay: body.pay === true });
+      if (action === "new") return await rpc(admin, "taboo_new", { p_pay: body.pay === true, p_vote_sec: secs(body.voteSec, 60), p_play_sec: secs(body.playSec, 1800) });
       if (action === "redraw") return await rpc(admin, "taboo_redraw");
       if (!okGame) return json({ error: "invalid_request" }, 400);
       if (action === "start") return await rpc(admin, "taboo_start", { p_game });
