@@ -87,7 +87,7 @@ function Suggest({ state, refresh }: { state: ViewerState; refresh: () => void }
         </Tape>
       </Scene>
       <div className={styles.body}>
-        <h2 className={styles.title}>유진이 방송에서<br />자주 하는 말은?</h2>
+        <h2 className={styles.title}>유진이 방송에서{" "}<br />자주 하는 말은?</h2>
         <p className={styles.sub}>후보에 뽑히면 {REWARD.candidate}P, 금지어로 선정되면 {REWARD.pick}P</p>
         <label className={styles.field}>
           <span>유진이라면 이렇게 말할걸요 <small>(안 써도 돼요)</small></span>
@@ -219,7 +219,7 @@ function Report({ pub, g, now }: { pub: Pub; g: ViewerGame; now: number }) {
           </div>
         }
       >
-        <Tape key={hit ? "hit" : "word"} big red={hit} slap={hit}>{hit ? "삐이이익" : g.word}</Tape>
+        <Tape key={hit ? "hit" : "word"} red={hit} slap={hit}>{hit ? "삐이이익" : g.word}</Tape>
       </Scene>
       <div className={styles.reportFoot}>
         <h2 className={styles.title} aria-live="polite">{title}</h2>

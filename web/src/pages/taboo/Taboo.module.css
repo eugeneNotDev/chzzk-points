@@ -21,26 +21,30 @@
   word-break: keep-all;
 }
 
-/* ── 그림 ── 화면이 낮으면 머리카락 쪽부터 잘려서 아래 버튼이 가려지지 않음 */
+/* ── 그림 ── 가로 100u × 세로 141u. u는 기본이 그림칸 폭의 1%이고, 그림칸이 길쭉하면 빈틈이 없게 커짐.
+   그림칸이 낮으면 아래로 내려서 테이프가 위쪽 글자(--clear)를 안 가림 */
 .stage {
+  --u: max(var(--k, 0.832) * 1cqw, 100cqh / 141);
+  --clear: 122px;
+  container-type: size;
   position: relative;
-  height: clamp(250px, calc(100svh - 470px), 116cqw);
+  height: clamp(190px, calc(100svh - 470px), 116cqw);
   overflow: hidden;
 }
 .scene {
   position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 117.2cqw;
+  left: calc(50cqw - 50 * var(--u));
+  bottom: min(0px, calc(100cqh - 34 * var(--u) - var(--clear)));
+  width: calc(100 * var(--u));
+  height: calc(141 * var(--u));
 }
 .scene img {
   position: absolute;
-  left: -15.6cqw;
+  left: calc(-30 * var(--u));
   top: 0;
-  width: 138.5cqw;
+  width: calc(166.6 * var(--u));
   max-width: none;
-  height: 117.2cqw;
+  height: calc(141 * var(--u));
   user-select: none;
 }
 .stage::after {
@@ -50,13 +54,9 @@
   pointer-events: none;
   background: linear-gradient(rgba(11, 13, 17, 0.84), rgba(11, 13, 17, 0) 28%), linear-gradient(rgba(11, 13, 17, 0) 74%, rgba(11, 13, 17, 0.82) 92%, var(--bg));
 }
-.stageBig .scene {
-  height: 141cqw;
-}
-.stageBig .scene img {
-  left: -30cqw;
-  width: 166.6cqw;
-  height: 141cqw;
+.stageBig {
+  --k: 1;
+  --clear: 150px;
 }
 .head {
   position: absolute;
@@ -85,20 +85,14 @@
   --rot: -11deg;
   position: absolute;
   z-index: 2;
-  left: 15.9cqw;
-  top: 71.8cqw;
-  width: 70.8cqw;
-  height: 21cqw;
+  --t: min(var(--u), 1.04cqw); /* 그림칸이 좁아도 테이프 양끝이 안 잘리게 */
+  left: calc(50.7 * var(--u) - 42.5 * var(--t));
+  top: calc(93.5 * var(--u));
+  width: calc(85 * var(--t));
+  height: calc(25 * var(--u));
   transform: rotate(var(--rot));
   filter: drop-shadow(0 7px 9px rgba(0, 0, 0, 0.6));
-  font-size: 13.6cqw;
-}
-.tapeBig {
-  left: 8.2cqw;
-  top: 87.5cqw;
-  width: 85cqw;
-  height: 25cqw;
-  font-size: 16.2cqw;
+  font-size: calc(16.2 * var(--t));
 }
 .paper {
   --crease: linear-gradient(96deg, rgba(0, 0, 0, 0.14), rgba(0, 0, 0, 0) 9%, rgba(255, 255, 255, 0.45) 31%, rgba(0, 0, 0, 0.05) 36%, rgba(0, 0, 0, 0) 62%, rgba(0, 0, 0, 0.09) 71%, rgba(255, 255, 255, 0.3) 75%, rgba(0, 0, 0, 0.14));
@@ -534,9 +528,10 @@
 
 /* ── 유진 화면 ── */
 .console {
+  --bg: #0b0d11;
   position: relative;
   max-width: 1100px;
-  min-height: 620px;
+  min-height: min(620px, calc(100svh - 110px));
   margin: 0 auto;
   display: flex;
   overflow: hidden;
@@ -546,36 +541,10 @@
   box-shadow: 0 0 0 1px #20262e;
   word-break: keep-all;
 }
-.face {
-  container-type: inline-size;
-  position: relative;
+.console .stage {
+  --k: 1;
   flex: 0 0 44%;
-  overflow: hidden;
-}
-.face img {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  height: max(100%, 125cqw);
-  max-width: none;
-  transform: translate(-49%, -50%);
-}
-.face::after {
-  content: "";
-  position: absolute;
-  inset: 0 -2px 0 0;
-  background: linear-gradient(90deg, rgba(11, 13, 17, 0) 64%, #0b0d11 98%);
-  pointer-events: none;
-}
-.face .peeled {
-  transform: translate(-9%, 74%) rotate(17deg);
-}
-.face .tape {
-  left: 9%;
-  top: 60.5%;
-  width: 78%;
-  height: 23cqw;
-  font-size: 14cqw;
+  height: auto;
 }
 .panel {
   flex: 1;
@@ -761,30 +730,174 @@
   font-size: 14px;
   color: #a7b0ba;
 }
-@media (max-width: 760px) {
-  .console {
+@media (max-width: 1100px) {
+  .times {
+    gap: 8px;
+  }
+  .time {
+    grid-template-columns: 36px minmax(0, 1fr) 36px;
+    padding: 12px 8px;
+  }
+  .time label {
+    font-size: 14px;
+  }
+  .time input {
+    font-size: 23px;
+  }
+}
+
+/* ── 넓은 화면(PC·태블릿·폰 가로) ── 왼쪽 그림, 오른쪽 내용 */
+@media (min-width: 720px) {
+  .card {
+    max-width: 1100px;
+    min-height: min(620px, calc(100svh - 150px));
+    display: flex;
+  }
+  .card .stage {
+    --k: 1;
+    flex: 0 0 44%;
+    height: auto;
+  }
+  .card .stage::after,
+  .console .stage::after {
+    inset: 0 -2px 0 0;
+    background: linear-gradient(rgba(11, 13, 17, 0.8), rgba(11, 13, 17, 0) 22%), linear-gradient(90deg, rgba(11, 13, 17, 0) 64%, var(--bg) 98%);
+  }
+  .body,
+  .reportFoot {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    padding: 32px 32px 32px 20px;
+    display: flex;
     flex-direction: column;
+    justify-content: center;
   }
-  .face {
-    flex: 0 0 260px;
+  .body .title,
+  .body .sub,
+  .body .note,
+  .reportFoot .title {
+    text-align: left;
   }
-  .face img {
-    height: 118cqw;
-    top: auto;
-    bottom: -16cqw;
-    transform: translateX(-49%);
+  .title,
+  .reportFoot .title {
+    font-size: 34px;
+    font-weight: 900;
   }
-  .face .tape {
-    top: auto;
-    bottom: 8cqw;
+  .sub {
+    font-size: 16px;
   }
-  .face::after {
-    inset: 0;
-    background: linear-gradient(rgba(11, 13, 17, 0) 70%, #0b0d11);
+  .chip {
+    height: 64px;
+    font-size: 21px;
+  }
+  .beep {
+    flex: 0 1 270px;
+    min-height: 130px;
+  }
+  .beep b {
+    font-size: 104px;
+  }
+  .afterPeel {
+    padding-top: 0;
+  }
+}
+@media (min-width: 720px) and (max-width: 1000px) {
+  .title,
+  .ctitle,
+  .reportFoot .title {
+    font-size: 27px;
+  }
+}
+/* 폰 가로 */
+@media (min-width: 720px) and (max-height: 520px) {
+  .body,
+  .reportFoot,
+  .panel {
+    padding: 14px 18px 14px 12px;
   }
   .panel {
-    padding: 20px;
-    gap: 18px;
+    gap: 12px;
+  }
+  .title,
+  .ctitle,
+  .reportFoot .title {
+    font-size: 21px;
+  }
+  .line {
+    min-height: 0;
+  }
+  .sub {
+    margin: 0;
+    font-size: 14px;
+  }
+  .field,
+  .cta {
+    margin-top: 10px;
+  }
+  .chips {
+    gap: 7px;
+    margin-top: 8px;
+  }
+  .chip {
+    flex: 1 0 17%;
+    height: 44px;
+    font-size: 15px;
+  }
+  .cta {
+    height: 46px;
+    font-size: 17px;
+  }
+  .note {
+    margin-top: 10px;
+  }
+  .title br {
+    display: none;
+  }
+  .stats div {
+    padding: 7px 0;
+    font-size: 15px;
+  }
+  .people {
+    margin: 8px 0 10px;
+  }
+  .beep {
+    flex: 0 0 132px;
+    height: 132px;
+  }
+  .beep b {
+    font-size: 58px;
+  }
+  .guess input,
+  .guess .cta {
+    height: 50px;
+    margin-top: 0;
+    font-size: 18px;
+  }
+  .try {
+    height: 38px;
+  }
+}
+/* 아주 큰 모니터 */
+@media (min-width: 2200px) {
+  .card,
+  .console {
+    zoom: 1.3;
+  }
+}
+
+@media (max-width: 719px) {
+  .console {
+    flex-direction: column;
+    min-height: 0;
+  }
+  .console .stage {
+    --clear: 86px;
+    flex: 0 0 clamp(170px, calc(100svh - 590px), 300px);
+  }
+  .panel {
+    padding: 16px 20px 20px;
+    gap: 16px;
   }
   .ctitle {
     font-size: 26px;
@@ -799,22 +912,69 @@
     height: 58px;
     font-size: 17px;
   }
-  .row3,
-  .times {
+  .row3 {
     gap: 8px;
-  }
-  .time {
-    grid-template-columns: 36px minmax(0, 1fr) 36px;
-    padding: 12px 8px;
-  }
-  .time label {
-    font-size: 14px;
-  }
-  .time input {
-    font-size: 23px;
   }
   .minor {
     font-size: 14px;
     padding: 0 6px;
+  }
+}
+/* 작은 폰 — 버튼이 하단 메뉴에 안 가리게 */
+@media (max-width: 719px) and (max-height: 740px) {
+  .title {
+    font-size: 22px;
+  }
+  .title.big {
+    font-size: 28px;
+  }
+  .line {
+    min-height: 1.36em;
+  }
+  .chips {
+    gap: 8px;
+    margin-top: 8px;
+  }
+  .chip {
+    height: 46px;
+    font-size: 17px;
+  }
+  .cta {
+    height: 50px;
+    margin-top: 12px;
+  }
+  .field {
+    margin-top: 10px;
+  }
+  .input {
+    height: 48px;
+  }
+  .note {
+    margin-top: 12px;
+  }
+  .stats div {
+    padding: 9px 0;
+    font-size: 15px;
+  }
+  .report .stage {
+    height: clamp(232px, calc(100svh - 370px), 139cqw);
+  }
+  .reportFoot {
+    padding-bottom: 26px;
+  }
+  .beep {
+    height: 132px;
+  }
+  .beep b {
+    font-size: 62px;
+  }
+}
+@media (max-width: 350px) {
+  .time {
+    grid-template-columns: 30px minmax(0, 1fr) 30px;
+    padding: 12px 6px;
+  }
+  .time input {
+    font-size: 20px;
   }
 }
