@@ -132,7 +132,20 @@
 }
 .tapeInput::placeholder {
   color: #77705f;
-  font-size: 0.72em;
+}
+/* 안내 글자는 작게. placeholder만 줄이면 아래로 처져 보여서 입력칸 글자 크기째로 줄임 */
+.tapeInput:placeholder-shown {
+  font-size: 0.62em;
+}
+.dots {
+  display: flex;
+  gap: 0.24em;
+}
+.dots i {
+  width: 0.2em;
+  height: 0.2em;
+  border-radius: 50%;
+  background: currentColor;
 }
 .slap {
   animation: slap 0.26s ease-out;

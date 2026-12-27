@@ -42,7 +42,7 @@ export function Console({ pub, state, now, refresh }: { pub: Pub; state: AdminSt
       <div className={styles.stage}>
         <div className={styles.scene}>
           <img src={eugene} alt="" />
-          <Tape key={won ? "won" : g?.word ?? "hidden"} peeled={won} red={status === "end" && !won}>{status === "none" ? "…" : g?.word ?? "? ? ?"}</Tape>
+          <Tape key={won ? "won" : g?.word ?? "hidden"} peeled={won} red={status === "end" && !won}>{status === "none" ? <span className={styles.dots} aria-hidden="true"><i /><i /><i /></span> : g?.word ?? "? ? ?"}</Tape>
         </div>
       </div>
       <div className={styles.panel}>
