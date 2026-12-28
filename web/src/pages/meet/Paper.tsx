@@ -18,7 +18,7 @@ function Paper({ item, week, big, cls, stamp, pressing }: { item: Item; week: st
       </div>
       <div className={styles.pTitle} style={{ fontSize: big ? fitText(item.title, 585, 660, 156, 40) : fitText(item.title, 370, 215, 66, 24) }}>{item.title}</div>
       <div className={styles.pFoot}>
-        올린 사람 <b>{item.nick ?? "이름 숨긴 네루"}</b>
+        올린 사람 <b>{item.nick ?? "익명의 네루"}</b>
         <br />
         찬성 <b>{item.n}명</b>
       </div>

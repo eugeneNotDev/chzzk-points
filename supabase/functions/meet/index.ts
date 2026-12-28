@@ -2,10 +2,10 @@
 // 회의 중인 주·초안·지금 안건은 meet_public 테이블을 화면이 직접 읽음(실시간). 여기선 안건 목록과 바꾸는 일만.
 //
 // state   {}                     → { items: [{ id, day, title, nick, n, me, mine, status }] }  (찬성 많은 순, 처리된 안건은 뒤로)
-// propose { week, day, title }   → { ok }   (한 주에 한 사람 3개까지, 올리면 자동으로 찬성. 유진은 채팅에 나온 안건을 대신 적을 수 있게 제한 없음)
+// propose { week, day, title, anon } → { ok }   (한 주에 한 사람 3개까지, 올리면 자동으로 찬성. 유진은 채팅에 나온 안건을 대신 적을 수 있게 제한 없음)
 // vote    { id }                 → { ok }   (찬성 누르기/취소)
 // remove  { id }                 → { ok }   (내가 올린 안건 지우기. 유진은 아무 안건이나 조용히 빼기)
-// 유진만: open {} / close {} / decide { id, ok } / day { week, day, off, time, title, memo } / week { week } / confirm { week }
+// 유진만: open {} / close {} / decide { id, ok, at } / clear { week, day|null } / sweep { week } / day { week, day, off, time, title, memo } / week { week } / confirm { week }
 
 import { getAdminClient, type Admin } from "../_shared/db.ts";
 import { json } from "../_shared/http.ts";
@@ -53,11 +53,11 @@ async function currentWeek(admin: Admin) {
   return data.week as string;
 }
 
-async function state(admin: Admin, me: string, isAdmin: boolean) {
+async function state(admin: Admin, me: string) {
   const week = await currentWeek(admin);
   const { data, error } = await admin
     .from("meet_items")
-    .select("id, day, title, channel_id, status, users!meet_items_channel_id_fkey(channel_name, is_public), meet_votes(channel_id)")
+    .select("id, day, title, channel_id, status, alias, users!meet_items_channel_id_fkey(channel_name, is_public), meet_votes(channel_id)")
     .eq("week", week)
     .neq("status", "hidden");
   if (error) throw new Error(`meet_items 조회 실패: ${error.message}`);
@@ -66,7 +66,7 @@ async function state(admin: Admin, me: string, isAdmin: boolean) {
     id: r.id as number,
     day: r.day as number,
     title: r.title as string,
-    nick: r.users?.is_public || isAdmin || r.channel_id === me ? (r.users?.channel_name ?? null) : null,
+    nick: (r.alias ?? (r.users?.is_public ? r.users.channel_name : null)) as string | null,
     n: r.meet_votes.length as number,
     me: r.meet_votes.some((v: { channel_id: string }) => v.channel_id === me),
     mine: r.channel_id === me,
@@ -81,12 +81,13 @@ async function propose(admin: Admin, me: string, isAdmin: boolean, body: Record<
   if (!norm(title) || [...title].length > MAX_TITLE) return json({ error: "invalid_title" }, 400);
   if (!okDay(body.day)) return json({ error: "invalid_day" }, 400);
   if (BLOCKED.test(norm(title))) return json({ error: "blocked" }, 400);
+  const alias = isAdmin ? "네루" : body.anon === true ? "익명의 네루" : null; // 방송에 닉네임 대신 보일 이름
   const week = await currentWeek(admin);
   if (body.week !== week) return json({ error: "week_changed" }, 409);
   if (addDays(week, body.day) < kstToday()) return json({ error: "past_day" }, 400);
   const { count } = await admin.from("meet_items").select("id", { count: "exact", head: true }).eq("week", week).eq("channel_id", me);
   if (!isAdmin && (count ?? 0) >= MAX_MINE) return json({ error: "too_many" }, 400);
-  const { data, error } = await admin.from("meet_items").insert({ week, day: body.day, title, norm: norm(title), channel_id: me }).select("id").single();
+  const { data, error } = await admin.from("meet_items").insert({ week, day: body.day, title, norm: norm(title), channel_id: me, alias }).select("id").single();
   if (error) {
     if (error.code === "23505") return json({ error: "duplicate" }, 409);
     throw new Error(`안건 저장 실패: ${error.message}`);
@@ -154,14 +155,16 @@ Deno.serve(async (req: Request) => {
     if (user.banned) return json({ error: "banned" }, 403);
     if (!(await allowed(admin, `meet:${me}`, 10, 40))) return json({ error: "too_fast" }, 429);
 
-    if (action === "state") return await state(admin, me, isAdmin);
+    if (action === "state") return await state(admin, me);
     const id = Number(body.id);
     if (action === "remove") return Number.isSafeInteger(id) ? await remove(admin, me, isAdmin, id) : json({ error: "invalid_request" }, 400);
 
     if (isAdmin) {
       if (action === "open") return await rpc(admin, "meet_open");
       if (action === "close") return await rpc(admin, "meet_close");
-      if (action === "decide" && Number.isSafeInteger(id)) return await rpc(admin, "meet_decide", { p_id: id, p_ok: body.ok === true });
+      if (action === "decide" && Number.isSafeInteger(id)) return await rpc(admin, "meet_decide", { p_id: id, p_ok: body.ok === true, p_at: Number.isSafeInteger(body.at) ? body.at : null });
+      if (action === "clear" && (body.day === null || okDay(body.day))) return await rpc(admin, "meet_clear", { p_week: body.week, p_day: body.day });
+      if (action === "sweep") return await rpc(admin, "meet_sweep", { p_week: body.week });
       if (action === "day") return await saveDay(admin, body);
       if (action === "confirm") return await rpc(admin, "meet_confirm", { p_week: body.week });
       if (action === "week") {

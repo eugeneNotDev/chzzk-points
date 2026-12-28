@@ -5,7 +5,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Card } from "../../components/Card";
 import { PageHead } from "../../components/ui";
 import { confirmDialog, copyDialog, toast } from "../../lib/dialog";
-import { addDays, DAYS, fitText, MAX_TITLE, meetCall, meetErr, shortDay, thisMonday, useDesk, type Day, type ListItem, type Pub } from "../../lib/meet";
+import { addDays, DAYS, fitText, MAX_TITLE, meetCall, meetErr, shortDay, STAMP_LEAD, thisMonday, useDesk, type Day, type ListItem, type Pub } from "../../lib/meet";
 import { DESK_BUTTONS, DESK_CONFIRM, DESK_DAYS, DESK_OPEN } from "./geo";
 import { okInk, Papers } from "./Paper";
 import weekBg from "./desk-week.webp";
@@ -46,10 +46,10 @@ export function useFit(width: number) {
 export function Console({ pub, days, items }: { pub: Pub; days: Day[]; items: ListItem[] }) {
   const qc = useQueryClient();
   const { ref, scale } = useFit(1920);
-  const desk = useDesk(pub, { hold: 1000 });
+  const desk = useDesk(pub);
   const [busy, setBusy] = useState(false);
   const [ask, setAsk] = useState(false);
-  const { edits, change, leave, flush } = useDrafts(pub.week, days);
+  const { edits, change, leave, flush, drop } = useDrafts(pub.week, days);
   const open = items.filter((x) => x.status === "open");
   const mon = thisMonday();
   const changed = Object.keys(pub.draft).length > 0 || Object.keys(edits).length > 0;
@@ -59,7 +59,7 @@ export function Console({ pub, days, items }: { pub: Pub; days: Day[]; items: Li
       setBusy(true);
       try {
         await flush();
-        await meetCall(payload);
+        await meetCall(payload.action === "decide" ? { ...payload, at: Date.now() + STAMP_LEAD } : payload);
         return true;
       } catch (e) {
         toast(meetErr(e), "error");
@@ -88,6 +88,10 @@ export function Console({ pub, days, items }: { pub: Pub; days: Day[]; items: Li
       toast("방송 스케줄에 올렸어요.");
     }
   }
+  // 비운 요일에 방송 스케줄 일정이 원래 있었으면, 확정할 때 거기서도 지워짐
+  async function clearAll() {
+    if (await confirmDialog("7일 모두 비울까요?\n이미 방송 스케줄에 있던 일정은 확정을 눌러야 지워져요.", { danger: true, okText: "비우기" })) void run({ action: "clear", week: pub.week, day: null });
+  }
   async function changeWeek(week: string) {
     if (week === pub.week) return;
     if (changed && !(await confirmDialog("아직 확정하지 않은 내용이 사라져요. 다른 주로 바꿀까요?", { danger: true, okText: "바꾸기" }))) return;
@@ -110,6 +114,7 @@ export function Console({ pub, days, items }: { pub: Pub; days: Day[]; items: Li
           ))}
         </div>
         <p className="muted" aria-live="polite">{changed ? "아직 확정 전이에요. 확정해야 팬보드 방송 스케줄에 올라가요." : pub.confirmed_at ? "확정했어요. 팬보드 방송 스케줄에 올라가 있어요." : "종이를 눌러 시간과 방송을 써주세요."}</p>
+        <button type="button" className={`btn btn-sm ${styles.barEnd}`} disabled={busy || pub.open || days.every((d) => !d.off && !d.title && !d.time && !d.memo)} onClick={clearAll}>전체 비우기</button>
       </div>
 
       <div className={styles.deskScroll}>
@@ -126,6 +131,10 @@ export function Console({ pub, days, items }: { pub: Pub; days: Day[]; items: Li
                 order={desk.scene === "week" ? desk.sealed.indexOf(i) : -1}
                 onChange={(v) => change(i, v)}
                 onLeave={() => leave(i)}
+                onClear={() => {
+                  drop(i);
+                  void run({ action: "clear", week: pub.week, day: i });
+                }}
               />
             ))}
             <button type="button" className={styles.leather} style={{ width: 420, height: 136, transform: DESK_OPEN }} aria-label={`안건 보기, ${open.length}개`} disabled={busy || !open.length || desk.scene !== "week"} onClick={() => run({ action: "open" })}>
@@ -237,10 +246,17 @@ function useDrafts(week: string, days: Day[]) {
     focus.current = null;
     await Promise.all(Object.keys(now.current).map((k) => save(Number(k), true)));
   }, [save]);
-  return { edits, change, leave, flush };
+  // 쓰던 내용을 저장하지 않고 버림
+  const drop = (i: number) => {
+    clearTimeout(timers.current[i]);
+    focus.current = null;
+    const { [i]: _, ...restEdits } = now.current;
+    put(restEdits);
+  };
+  return { edits, change, leave, flush, drop };
 }
 
-function DeskDay({ i, d, date, seal, order, onChange, onLeave }: { i: number; d: Draft; date: string; seal: boolean; order: number; onChange: (v: Partial<Draft>) => void; onLeave: () => void }) {
+function DeskDay({ i, d, date, seal, order, onChange, onLeave, onClear }: { i: number; d: Draft; date: string; seal: boolean; order: number; onChange: (v: Partial<Draft>) => void; onLeave: () => void; onClear: () => void }) {
   const name = `${DAYS[i]}요일`;
   const one = (s: string) => s.replace(/\n/g, "");
   const fresh = order >= 0;
@@ -258,7 +274,10 @@ function DeskDay({ i, d, date, seal, order, onChange, onLeave }: { i: number; d:
         </div>
       )}
       {seal && !d.off && <img src={okInk} alt="승인된 안건" className={`${styles.dSeal} ${fresh ? styles.sealOn : ""}`} style={at(0.75)} />}
-      <button type="button" className={styles.toggle} onClick={() => onChange({ off: !d.off })}>{d.off ? "방송하기" : "쉬는 날로"}</button>
+      <div className={styles.tools}>
+        <button type="button" onClick={() => onChange({ off: !d.off })}>{d.off ? "방송하기" : "쉬는 날로"}</button>
+        {(d.off || d.title || d.time || d.memo) && <button type="button" aria-label={`${name} 비우기`} onMouseDown={(e) => e.preventDefault()} onClick={onClear}>비우기</button>}
+      </div>
     </div>
   );
 }
@@ -271,7 +290,7 @@ function Agenda({ items, week, busy, run }: { items: ListItem[]; week: string; b
   const done = items.filter((x) => x.status !== "open");
   return (
     <Card className={styles.agenda}>
-      <h2 className={styles.agendaTitle}>올라온 안건 {open.length}개</h2>
+      <h2 className={styles.agendaTitle}>남은 안건 {open.length}개</h2>
       <p className="muted">찬성이 많은 순서로 나와요. 방송에 띄우기 곤란한 안건은 여기서 미리 빼주세요.</p>
       <form
         className={styles.addRow}
@@ -292,13 +311,18 @@ function Agenda({ items, week, busy, run }: { items: ListItem[]; week: string; b
             <li key={x.id}>
               <span className={styles.rowDay}>{DAYS[x.day]}</span>
               <b>{x.title}</b>
-              <span className="muted">{x.nick} · 찬성 {x.n}명</span>
+              <span className="muted">{x.nick ?? "익명의 네루"} · 찬성 {x.n}명</span>
               <button type="button" className="btn btn-ghost icon-btn" aria-label={`${x.title} 빼기`} title="빼기" disabled={busy} onClick={() => run({ action: "remove", id: x.id })}><X size={18} /></button>
             </li>
           ))}
         </ul>
       )}
-      {done.length > 0 && <p className="muted">처리한 안건: {done.map((x) => `${x.title}(${x.status === "ok" ? "승인" : "거절"})`).join(", ")}</p>}
+      {done.length > 0 && (
+        <div className={styles.doneRow}>
+          <p className="muted">처리한 안건: {done.map((x) => `${x.title}(${x.status === "ok" ? "승인" : "거절"})`).join(", ")}</p>
+          <button type="button" className="btn btn-sm" disabled={busy} onClick={() => run({ action: "sweep", week })}>목록 비우기</button>
+        </div>
+      )}
     </Card>
   );
 }

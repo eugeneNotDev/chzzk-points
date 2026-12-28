@@ -7,6 +7,7 @@
 .live,
 .deskStage,
 .formStage,
+.wideStage,
 .board {
   color: #1b1713;
   font-family: "Noto Serif KR", "Nanum Myeongjo", serif;
@@ -171,29 +172,39 @@
 .edit textarea:focus {
   background: rgba(179, 22, 27, 0.08);
 }
-.toggle {
+.tools {
   position: absolute;
   left: 20px;
-  top: 612px;
-  height: 46px;
+  right: 16px;
+  top: 616px;
+  display: flex;
+  justify-content: space-between;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.tools button {
+  height: 44px;
   padding: 0;
   border: 0;
   background: transparent;
   font: inherit;
   font-size: 21px;
-  color: #6b5f52;
+  color: #51473c;
   text-decoration: underline;
   text-underline-offset: 5px;
   cursor: pointer;
-  opacity: 0;
-  transition: opacity 0.15s;
 }
-.edit:hover .toggle,
-.edit:focus-within .toggle {
+.edit:hover .tools,
+.edit:focus-within .tools {
   opacity: 1;
 }
+/* 승인 도장이 있으면 글자가 도장에 겹쳐 안 읽혀서, 누르려고 올렸을 때 도장을 흐리게 */
+.edit:hover .dSeal,
+.edit:focus-within .dSeal {
+  opacity: 0.25;
+}
 @media (hover: none) {
-  .toggle {
+  .tools {
     opacity: 1;
   }
 }
@@ -343,6 +354,9 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 16px;
+}
+.barEnd {
+  margin-left: auto;
 }
 .deskScroll {
   overflow-x: auto;
@@ -514,6 +528,19 @@
   margin-left: auto;
   flex: none;
 }
+.doneRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.doneRow p {
+  min-width: 0;
+  margin: 0;
+}
+.doneRow button {
+  flex: none;
+}
 .rowDay {
   flex: none;
   width: 24px;
@@ -522,15 +549,8 @@
 }
 
 /* ── 네루 화면 ── */
-.neruWrap {
-  container-type: inline-size;
-}
 .neru {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 0;
-  max-width: 460px;
-  width: 100%;
+  position: relative;
   margin: 0 auto;
   overflow: hidden;
   border-radius: 18px;
@@ -540,6 +560,45 @@
   position: relative;
   aspect-ratio: 390 / 606;
   overflow: hidden;
+}
+.wideStage {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 892px;
+  height: 608px;
+  transform-origin: 0 0;
+}
+.wideStage > img {
+  display: block;
+  width: 892px;
+  height: 608px;
+  max-width: none;
+}
+/* 안건판 안쪽 — 많아지면 이 안에서만 넘어감 */
+.wideList {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 342px;
+  height: 490px;
+  display: flex;
+  flex-direction: column;
+  transform-origin: 0 0;
+}
+.wideList .boardHead {
+  flex: none;
+  margin: 14px 8px 4px;
+}
+.wideList ul {
+  flex: 1;
+  min-height: 0;
+  margin: 0 0 24px;
+  padding: 0 3px 14px;
+  mask-image: linear-gradient(#000 calc(100% - 16px), transparent);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(243, 220, 174, 0.55) transparent;
 }
 .formStage {
   position: absolute;
@@ -564,13 +623,13 @@
   font-size: 14px;
   line-height: 20px;
 }
-.form label,
+.fLabel,
 .fDayLabel {
   position: absolute;
   left: 24px;
   color: #6b5f52;
 }
-.form label {
+.fLabel {
   top: 86px;
 }
 .fDayLabel {
@@ -680,14 +739,27 @@
   top: 343px;
   width: 294px;
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   gap: 10px;
   line-height: 28px;
   color: #6b5f52;
 }
-.fFoot span {
+.fFoot label {
   flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 40px;
+  margin: -6px 0;
+  cursor: pointer;
+}
+.fFoot input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: #b3161b;
+  color-scheme: light;
 }
 .fFoot b {
   min-width: 0;
@@ -700,7 +772,7 @@
 }
 /* 목록판: 렌더링한 가죽판을 9조각으로 나눠 늘림(모서리 장식·박음질 유지) */
 .board {
-  margin: 4px 8px 10px;
+  margin: 0;
   padding: 0;
   border: 43px solid transparent;
   border-image: url("./panel.webp") 86 fill / 43px stretch;
@@ -823,17 +895,6 @@
   text-underline-offset: 3px;
   cursor: pointer;
 }
-@container (min-width: 820px) {
-  .neru {
-    grid-template-columns: 460px minmax(0, 1fr);
-    max-width: 1000px;
-    align-items: stretch;
-  }
-  .board {
-    margin: 14px 14px 14px 6px;
-  }
-}
-
 /* ── 움직임 ── 방송 PC에서 애니메이션을 꺼 둬도 시청자에겐 보여야 해서 .motion 안은 길이를 되살림(--d) */
 @media (prefers-reduced-motion: reduce) {
   .motion * {

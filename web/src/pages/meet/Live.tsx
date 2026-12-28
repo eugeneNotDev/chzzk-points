@@ -26,10 +26,11 @@ export function Live() {
   const hit = useCallback(() => {
     const a = sound.current;
     if (!a) return;
+    a.volume = 0.8;
     a.currentTime = 0;
     a.play().catch(() => undefined); // 일반 브라우저에선 화면을 한 번 눌러야 들림(OBS는 바로 남)
   }, []);
-  const desk = useDesk(pub, { hold: 1250, onHit: hit });
+  const desk = useDesk(pub, hit);
   // OBS(1920×1080)에선 1배. 일반 브라우저로 열어도 창에 맞게 줄어듦
   const [scale, setScale] = useState(1);
   useLayoutEffect(() => {

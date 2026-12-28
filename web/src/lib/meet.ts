@@ -1,11 +1,10 @@
 // 스케줄 회의 — 서버(meet 함수) 호출과 공통 값.
 // 회의 중인 주·초안·지금 안건은 공개 테이블 한 줄(meet_public)을 실시간으로 읽고, 안건 목록은 함수로 받음.
 import { useEffect, useMemo, useRef, useState } from "react";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiFetch, ApiError, useAuth } from "./auth";
 import { API } from "./config";
 import { kstToday } from "./format";
-import { useTableRefetch } from "./realtime";
 import { supabase } from "./supabase";
 
 // 베타 전용. 본 사이트에 열려면 true로(nav.ts의 beta: true도 같이 빼기)
@@ -16,7 +15,7 @@ export const DAYS = ["월", "화", "수", "목", "금", "토", "일"];
 
 export type Day = { off: boolean; time: string | null; title: string; memo: string };
 export type Item = { id: number; day: number; title: string; nick: string | null; n: number };
-export type Done = Item & { ok: boolean };
+export type Done = Item & { ok: boolean; at?: number | null }; // at: 도장 찍을 시각(유진 PC 시계)
 export type Pub = {
   week: string;
   draft: Record<string, Day>;
@@ -32,15 +31,31 @@ export type ListItem = Item & { me: boolean; mine: boolean; status: "open" | "ok
 
 export const meetCall = <T = { ok: boolean }>(payload: Record<string, unknown>) => apiFetch<T>(API.meet, { body: payload });
 
-// 실시간 연결이 끊겨도 따라잡게 자주 확인(방송 화면은 1.5초)
+const PUB_KEY = ["meet", "pub"];
+let channelSeq = 0;
+// 실시간으로 온 값을 다시 불러오지 않고 바로 씀(방송 화면이 팬보드보다 늦지 않게).
+// 연결이 끊겨도 따라잡게 따로 자주 확인함(방송 화면은 1.5초)
 export function useMeetPub(live = false) {
-  useTableRefetch("meet_public", [["meet", "pub"]], { minIntervalMs: 120, settleMs: 0 });
+  const qc = useQueryClient();
+  useEffect(() => {
+    const ch = supabase
+      .channel(`rt_meet_${++channelSeq}`)
+      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "meet_public" }, (m) => {
+        const next = m.new as Pub;
+        if (!next?.week || !next.log) return void qc.invalidateQueries({ queryKey: PUB_KEY });
+        qc.setQueryData<Pub>(PUB_KEY, (old) => (old && old.rev >= next.rev ? old : next));
+      })
+      .subscribe();
+    return () => void supabase.removeChannel(ch);
+  }, [qc]);
   return useQuery({
-    queryKey: ["meet", "pub"],
+    queryKey: PUB_KEY,
     queryFn: async () => {
       const { data, error } = await supabase.from("meet_public").select("week, draft, seals, open, run, cur, log, confirmed_at, rev").eq("id", 1).single();
       if (error) throw error;
-      return data as Pub;
+      // 받아 오는 사이 실시간으로 더 새 값이 왔으면 그걸 유지
+      const old = qc.getQueryData<Pub>(PUB_KEY);
+      return old && old.rev > data.rev ? old : (data as Pub);
     },
     refetchInterval: live ? 1500 : 10_000,
     refetchIntervalInBackground: live,
@@ -136,7 +151,10 @@ export type Desk = {
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const IDLE: Desk = { scene: "week", item: null, next: null, stamp: null, hit: false, sealed: [] };
 
-export function useDesk(pub: Pub | undefined, { hold, onHit }: { hold: number; onHit?: () => void }) {
+// 누른 뒤 도장을 찍기까지 두는 틈 — 그사이 방송 화면에도 소식이 가서 둘이 같은 순간에 찍음
+export const STAMP_LEAD = 700;
+const HOLD = 1250; // 도장 찍고 결과를 보여주는 시간
+export function useDesk(pub: Pub | undefined, onHit?: () => void) {
   const [desk, setDesk] = useState<Desk>(IDLE);
   const latest = useRef(pub);
   latest.current = pub;
@@ -185,10 +203,12 @@ export function useDesk(pub: Pub | undefined, { hold, onHit }: { hold: number; o
       const done = p.log[s.n];
       if (done) {
         if (v.item?.id !== done.id) await swap(done);
+        const wait = (done.at ?? 0) - Date.now();
+        if (wait > 0) await sleep(Math.min(wait, 1200));
         s.n++;
         show({ hit: true, stamp: done.ok ? "ok" : "no", sealed: done.ok ? [...s.view.sealed.filter((d) => d !== done.day), done.day] : s.view.sealed });
         hitRef.current?.();
-        await sleep(hold);
+        await sleep(HOLD);
         show({ hit: false });
         const q = latest.current!;
         const next = q.run === s.run ? (q.log[s.n] ?? q.cur) : null;
@@ -212,7 +232,7 @@ export function useDesk(pub: Pub | undefined, { hold, onHit }: { hold: number; o
       while (s.alive && (await step())) await sleep(0);
       s.busy = false;
     })();
-  }, [pub, hold]);
+  }, [pub]);
   useEffect(() => {
     if (st.current) st.current.alive = true;
     return () => {
@@ -235,7 +255,7 @@ const ERR: Record<string, string> = {
   closed: "이미 처리된 안건이에요.",
   on_desk: "지금 결재 중인 안건이에요.",
   no_item: "아직 올라온 안건이 없어요.",
-  opened: "결재판을 닫고 확정해 주세요.",
+  opened: "결재판을 닫고 다시 눌러주세요.",
   too_fast: "너무 빨라요. 잠시 후에 다시 눌러주세요.",
   banned: "이용이 제한된 계정이에요.",
   unauthorized: "로그인이 필요해요.",
