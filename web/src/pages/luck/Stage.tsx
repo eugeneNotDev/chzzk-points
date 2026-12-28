@@ -7,14 +7,18 @@ import { NICHES, SIGN } from "./geo";
 import { imgOf, ITEMS } from "./items";
 import room from "./room.webp";
 import door from "./door.webp";
-import openSound from "./open.mp3";
-import shutSound from "./shut.mp3";
+import open1 from "./open.mp3";
+import open2 from "./open2.mp3";
+import open3 from "./open3.mp3";
+import shut from "./shut.mp3";
 import styles from "./Luck.module.css";
 
 const NTH = ["첫 번째", "두 번째", "세 번째"];
 const NOTE_AFTER = 2100; // 칸을 연 뒤 뜻 쪽지가 떨어지기까지(ms)
 const LONG_AGO = -1e6;
+const SOUNDS = [open1, open2, open3, shut]; // 문마다 종 음이 올라가고, 마지막은 닫히는 소리
 const VOLUME = 0.64; // 스케줄 회의 도장 소리와 같은 크기
+const BELL = 1.74; // 문이 열리기 시작해 종이 울리기까지(초). 빛도 여기에 맞춤
 
 const clamp = (x: number) => Math.max(0, Math.min(1, x));
 const ease = (x: number) => (x < 0.5 ? 4 * x * x * x : 1 - (-2 * x + 2) ** 3 / 2);
@@ -37,7 +41,7 @@ export function Stage({ pub, full = false, closed = false }: { pub: Pub; full?: 
   const plates = useRef<(HTMLDivElement | null)[]>([]);
   const doors = useRef<{ o: boolean; t: number }[] | null>(null);
   const wake = useRef(0);
-  const sounds = useRef<{ open: HTMLAudioElement; shut: HTMLAudioElement } | null>(null);
+  const sounds = useRef<HTMLAudioElement[]>([]);
   // 문이 닫히는 동안 물건이 먼저 바뀌어 보이지 않게, 칸이 새로 열릴 때만 바꿈
   const [vis, setVis] = useState<(number | null)[]>([null, null, null]);
   if (items.some((v, i) => vis[i] !== v)) setVis(vis.map((v, i) => items[i] ?? v));
@@ -45,15 +49,15 @@ export function Stage({ pub, full = false, closed = false }: { pub: Pub; full?: 
   useLayoutEffect(() => {
     const now = performance.now();
     if (!doors.current) doors.current = NICHES.map((_, i) => ({ o: i < n, t: LONG_AGO }));
-    let moved: "open" | "shut" | undefined;
+    let moved = -1;
     for (const [i, d] of doors.current.entries()) {
       if (d.o === i < n) continue;
       Object.assign(d, { o: i < n, t: now });
-      moved = i < n ? "open" : "shut";
+      moved = i < n ? i : 3;
     }
     wake.current = now;
     // 세 문이 같이 닫혀도 한 번만 남
-    const a = moved && sounds.current?.[moved];
+    const a = sounds.current[moved];
     if (a) {
       a.currentTime = 0;
       a.play().catch(() => {});
@@ -63,10 +67,9 @@ export function Stage({ pub, full = false, closed = false }: { pub: Pub; full?: 
   // 문 소리는 방송 화면에서만(네루 화면에서도 나면 두 번 들림)
   useEffect(() => {
     if (!full) return;
-    const load = (src: string) => Object.assign(new Audio(src), { preload: "auto", volume: VOLUME });
-    sounds.current = { open: load(openSound), shut: load(shutSound) };
+    sounds.current = SOUNDS.map((src) => Object.assign(new Audio(src), { preload: "auto", volume: VOLUME }));
     return () => {
-      sounds.current = null;
+      sounds.current = [];
     };
   }, [full]);
 
@@ -91,7 +94,7 @@ export function Stage({ pub, full = false, closed = false }: { pub: Pub; full?: 
         const t = still ? 1e3 : (T - d.t) / 1e3;
         const y = lift(d.o, t);
         const on = d.o ? clamp((t - 0.75) / 0.5) : clamp(1 - t / 0.4);
-        const flash = d.o ? Math.exp(-(((t - 1.35) / 0.38) ** 2)) : 0;
+        const flash = d.o ? Math.exp(-(((t - BELL) / 0.34) ** 2)) : 0;
         e.dr.style.transform = `translateY(${10 - y * 670}px)`;
         e.dr.style.visibility = y > 0.999 ? "hidden" : "";
         e.dk.style.opacity = String(0.62 * (1 - on));
@@ -100,7 +103,7 @@ export function Stage({ pub, full = false, closed = false }: { pub: Pub; full?: 
         const k = t - 0.3;
         const sway = still || e.ob.dataset.hang !== "1" ? 0 : 0.35 * Math.sin(T / 1700 + i) + (d.o && k > 0 ? 5 * Math.exp(-0.75 * k) * Math.sin(k * 3.3) : 0);
         e.ob.style.transform = sway ? `rotate(${sway}deg)` : "";
-        const ink = d.o ? clamp((t - 1.45) / 0.45) : clamp(1 - t / 0.3);
+        const ink = d.o ? clamp((t - BELL + 0.06) / 0.4) : clamp(1 - t / 0.3);
         const [nth, name] = plates.current[i]!.children as unknown as HTMLElement[];
         name.style.opacity = String(ink);
         nth.style.transform = `translateY(${17 * (1 - ink)}px) scale(${1 + 0.35 * (1 - ink)})`;
