@@ -1,0 +1,1163 @@
+/* 스케줄 회의 — 배경은 전부 렌더링한 그림(webp)이고 그 위에 글자만 얹음(좌표는 geo.ts).
+   방송 화면은 1920×1080, 유진 화면은 같은 그림을 폭에 맞춰 통째로 줄임 */
+.loading {
+  height: 480px;
+  border-radius: 16px;
+}
+.live,
+.deskStage,
+.formStage,
+.board {
+  color: #1b1713;
+  font-family: "Noto Serif KR", "Nanum Myeongjo", serif;
+  font-weight: 700;
+  word-break: keep-all;
+}
+.full {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1920px;
+  height: 1080px;
+  max-width: none;
+}
+.leather {
+  position: absolute;
+  left: 0;
+  top: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 16px;
+  background: transparent;
+  transform-origin: 0 0;
+  cursor: pointer;
+}
+.leather:hover:not(:disabled) {
+  background: rgba(255, 217, 140, 0.1);
+}
+.leather:active:not(:disabled) {
+  background: rgba(0, 0, 0, 0.3);
+}
+.leather:focus-visible {
+  outline: 4px solid #ffd98c;
+  outline-offset: 2px;
+}
+.leather:disabled {
+  cursor: default;
+}
+
+/* ── 스케줄표 종이 한 장 240×678 ── */
+.day {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 240px;
+  height: 678px;
+  transform-origin: 0 0;
+}
+.dHead {
+  position: absolute;
+  left: 20px;
+  top: 38px;
+  width: 200px;
+  height: 90px;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  border-bottom: 4px solid #1b1713;
+  font-weight: 900;
+  line-height: 80px;
+}
+.dHead::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -8px;
+  border-bottom: 1px solid #1b1713;
+}
+.dHead b {
+  font-weight: 900;
+  font-size: 74px;
+  letter-spacing: -3px;
+}
+.dHead span {
+  font-size: 29px;
+  color: #6b5f52;
+}
+.dOff {
+  position: absolute;
+  left: 0;
+  top: 170px;
+  width: 240px;
+  text-align: center;
+  font-weight: 900;
+  font-size: 168px;
+  line-height: 196px;
+  color: #b9aea0;
+}
+.dBody {
+  position: absolute;
+  inset: 0;
+}
+.dTime,
+.dTitle,
+.dMemo {
+  position: absolute;
+  left: 20px;
+  box-sizing: border-box;
+  width: 206px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  border-radius: 4px;
+  background: transparent;
+  font-family: inherit;
+  resize: none;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  word-break: keep-all;
+}
+.dTime {
+  top: 146px;
+  height: 58px;
+  font-weight: 900;
+  font-size: 43px;
+  line-height: 58px;
+  color: #6b5f52;
+  white-space: nowrap;
+}
+.live .dTime {
+  letter-spacing: -0.03em;
+}
+.dTitle {
+  top: 206px;
+  height: 240px;
+  font-weight: 900;
+  line-height: 1.17;
+  letter-spacing: -0.05em;
+  color: #1b1713;
+}
+.dMemo {
+  top: 450px;
+  height: 114px;
+  font-weight: 700;
+  font-size: 27px;
+  line-height: 38px;
+  letter-spacing: -0.03em;
+  color: #51473c;
+}
+.dSeal {
+  position: absolute;
+  left: 86px;
+  top: 524px;
+  width: 140px;
+  height: 140px;
+  max-width: none;
+  transform: rotate(-11deg);
+  pointer-events: none;
+}
+.edit input::placeholder,
+.edit textarea::placeholder {
+  color: #a89d8e;
+  opacity: 1;
+}
+.edit input:hover,
+.edit textarea:hover {
+  background: rgba(27, 23, 19, 0.04);
+}
+.edit input:focus,
+.edit textarea:focus {
+  background: rgba(179, 22, 27, 0.08);
+}
+.toggle {
+  position: absolute;
+  left: 20px;
+  top: 612px;
+  height: 46px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  font-size: 21px;
+  color: #6b5f52;
+  text-decoration: underline;
+  text-underline-offset: 5px;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.edit:hover .toggle,
+.edit:focus-within .toggle {
+  opacity: 1;
+}
+@media (hover: none) {
+  .toggle {
+    opacity: 1;
+  }
+}
+
+/* ── 결재판 종이 ── */
+.bigPaper,
+.smallPaper {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+}
+.pHead {
+  position: absolute;
+  display: flex;
+  justify-content: space-between;
+}
+.pTitle {
+  position: absolute;
+  font-weight: 900;
+  line-height: 1.17;
+  letter-spacing: -0.05em;
+  overflow-wrap: anywhere;
+}
+.pFoot {
+  position: absolute;
+}
+.pFoot b {
+  margin-left: 0.25em;
+  font-weight: 900;
+}
+.ink {
+  position: absolute;
+  max-width: none;
+  transform: rotate(-13deg);
+}
+.bigPaper {
+  width: 900px;
+  height: 1150px;
+  color: #2a2119;
+  mix-blend-mode: multiply;
+}
+.bigPaper .pHead {
+  left: 75px;
+  top: 84px;
+  width: 750px;
+  height: 50px;
+  border-bottom: 5px solid #2a2119;
+  font-size: 32px;
+  line-height: 40px;
+}
+.bigPaper .pTitle {
+  left: 70px;
+  top: 178px;
+  width: 610px;
+}
+.bigPaper .pFoot {
+  left: 75px;
+  top: 893px;
+  width: 750px;
+  padding-top: 20px;
+  border-top: 1px solid #2a2119;
+  font-size: 42px;
+  line-height: 62px;
+}
+.bigPaper .ink {
+  left: 446px;
+  top: 506px;
+  width: 368px;
+  height: 368px;
+}
+.smallPaper {
+  width: 430px;
+  height: 440px;
+}
+.smallPaper .pHead {
+  left: 28px;
+  top: 66px;
+  width: 374px;
+  height: 33px;
+  border-bottom: 3px solid #1b1713;
+  font-size: 21px;
+  line-height: 28px;
+  color: #5c5145;
+}
+.smallPaper .pTitle {
+  left: 26px;
+  top: 114px;
+  width: 384px;
+}
+.smallPaper .pFoot {
+  left: 28px;
+  top: 342px;
+  font-size: 22px;
+  line-height: 34px;
+  color: #5c5145;
+}
+.smallPaper .pFoot b {
+  color: #1b1713;
+}
+.smallPaper .ink {
+  left: 222px;
+  top: 227px;
+  width: 190px;
+  height: 190px;
+}
+
+/* ── 방송 화면 ── */
+.liveRoot,
+.liveRoot body {
+  overflow: hidden;
+  background: #0d0705 !important;
+}
+.liveRoot :global(#root) {
+  visibility: hidden;
+}
+.live {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 1920px;
+  height: 1080px;
+  overflow: hidden;
+  background: #0d0705;
+  transform-origin: 0 0;
+}
+.away {
+  visibility: hidden;
+}
+.hold {
+  opacity: 0;
+}
+.bigStamp {
+  position: absolute;
+  left: 422px;
+  top: 0;
+  width: 1498px;
+  height: 1080px;
+  background-size: 5992px 4320px;
+  background-position: -9999px 0;
+  background-repeat: no-repeat;
+}
+
+/* ── 유진 화면 ── */
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+.deskScroll {
+  overflow-x: auto;
+  border-radius: 14px;
+}
+.deskBox {
+  position: relative;
+  min-width: 720px;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: 14px;
+  background: #1a0f0b;
+}
+.deskStage {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1920px;
+  height: 1080px;
+  overflow: hidden;
+  transform-origin: 0 0;
+}
+.count {
+  position: absolute;
+  right: 34px;
+  top: 30px;
+  min-width: 76px;
+  height: 76px;
+  box-sizing: border-box;
+  border-radius: 38px;
+  background: #b3161b;
+  color: #fff4e2;
+  font-weight: 900;
+  font-size: 40px;
+  line-height: 74px;
+  text-align: center;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.5), inset 0 2px 3px rgba(255, 255, 255, 0.25);
+}
+.dim {
+  background: rgba(9, 4, 3, 0.66);
+}
+.folder {
+  position: absolute;
+  left: 270px;
+  top: -146px;
+  width: 680px;
+  height: 760px;
+  transform: scale(1.44);
+  transform-origin: 0 0;
+}
+.fl {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 680px;
+  height: 760px;
+  max-width: none;
+}
+.folderShadow {
+  filter: drop-shadow(0 16px 18px rgba(0, 0, 0, 0.6));
+}
+.smallStamp {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 680px;
+  height: 760px;
+  background-size: 1360px 6840px;
+  background-repeat: no-repeat;
+}
+.pads {
+  position: absolute;
+  left: 1150px;
+  top: 206px;
+  width: 440px;
+  height: 540px;
+}
+.pads > img {
+  width: 440px;
+  height: 540px;
+  max-width: none;
+  filter: brightness(0.86) saturate(0.86) drop-shadow(0 10px 10px rgba(0, 0, 0, 0.5));
+}
+.ask {
+  position: absolute;
+  left: 12px;
+  top: 60px;
+  width: 416px;
+  box-sizing: border-box;
+  padding: 30px;
+  background: #f1eadd;
+  box-shadow: 0 14px 30px rgba(0, 0, 0, 0.6);
+  transform: rotate(-0.6deg);
+}
+.ask p {
+  margin: 0;
+  font-size: 25px;
+  line-height: 36px;
+  color: #5c5145;
+}
+.ask strong {
+  display: block;
+  font-weight: 900;
+  font-size: 42px;
+  line-height: 54px;
+  letter-spacing: -2px;
+}
+.ask div {
+  display: flex;
+  gap: 12px;
+  margin-top: 22px;
+}
+.ask button {
+  height: 66px;
+  padding: 0 24px;
+  border: 0;
+  border-radius: 8px;
+  background: #ded4c3;
+  color: #1b1713;
+  font: inherit;
+  font-weight: 900;
+  font-size: 27px;
+  cursor: pointer;
+}
+.ask button:first-child {
+  background: #9c141b;
+  color: #fff4e2;
+}
+.agenda {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.agendaTitle {
+  margin: 0;
+  font-size: 18px;
+}
+.addRow {
+  display: flex;
+  gap: 8px;
+}
+.addRow select {
+  width: auto;
+  flex: none;
+}
+.addRow input {
+  flex: 1;
+  min-width: 0;
+}
+.addRow button {
+  flex: none;
+}
+.rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.rows li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  border-top: 1px solid var(--border);
+}
+.rows b {
+  min-width: 0;
+}
+.rows li > button {
+  margin-left: auto;
+  flex: none;
+}
+.rowDay {
+  flex: none;
+  width: 24px;
+  font-weight: 700;
+  color: var(--accent);
+}
+
+/* ── 네루 화면 ── */
+.neruWrap {
+  container-type: inline-size;
+}
+.neru {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+  max-width: 460px;
+  width: 100%;
+  margin: 0 auto;
+  overflow: hidden;
+  border-radius: 18px;
+  background: #1d120d url("./wood.webp") center / cover;
+}
+.formBox {
+  position: relative;
+  aspect-ratio: 390 / 606;
+  overflow: hidden;
+}
+.formStage {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 390px;
+  height: 606px;
+  transform-origin: 0 0;
+}
+.formStage > img {
+  width: 390px;
+  height: 606px;
+  max-width: none;
+}
+.form {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 342px;
+  height: 398px;
+  transform-origin: 0 0;
+  font-size: 14px;
+  line-height: 20px;
+}
+.form label,
+.fDayLabel {
+  position: absolute;
+  left: 24px;
+  color: #6b5f52;
+}
+.form label {
+  top: 86px;
+}
+.fDayLabel {
+  top: 249px;
+}
+.fHead {
+  position: absolute;
+  left: 24px;
+  top: 46px;
+  width: 294px;
+  height: 27px;
+  display: flex;
+  justify-content: space-between;
+  border-bottom: 3px solid #1b1713;
+  font-size: 15px;
+}
+.form textarea {
+  position: absolute;
+  left: 20px;
+  top: 108px;
+  width: 302px;
+  height: 128px;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 2px 4px 0;
+  border: 0;
+  outline: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  font-family: inherit;
+  font-weight: 900;
+  line-height: 1.17;
+  letter-spacing: -0.05em;
+  resize: none;
+  overflow: hidden;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  caret-color: #b3161b;
+}
+.form textarea:focus {
+  background: rgba(179, 22, 27, 0.06);
+}
+.form textarea::placeholder {
+  color: #a59a8b;
+  opacity: 1;
+}
+.fDays {
+  position: absolute;
+  left: 17px;
+  top: 273px;
+  width: 308px;
+  display: flex;
+}
+.form::before,
+.form::after {
+  content: "";
+  position: absolute;
+  left: 24px;
+  width: 294px;
+  border-top: 1px solid #1b1713;
+}
+.form::before {
+  top: 240px;
+}
+.form::after {
+  top: 332px;
+}
+.fDays button {
+  position: relative;
+  width: 44px;
+  height: 48px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 900;
+  font-size: 25px;
+  line-height: 48px;
+  cursor: pointer;
+}
+.fDays button:disabled {
+  color: #b9aea0;
+  cursor: default;
+}
+.fDays button:focus-visible {
+  outline: 2px solid #b3161b;
+  border-radius: 8px;
+}
+.fDays img {
+  position: absolute;
+  left: -3px;
+  top: -1px;
+  width: 50px;
+  height: 50px;
+  max-width: none;
+  transform: rotate(-12deg);
+  animation: press 0.26s cubic-bezier(0.3, 0.9, 0.4, 1);
+}
+.fDays span {
+  position: relative;
+}
+.fFoot {
+  position: absolute;
+  left: 24px;
+  top: 343px;
+  width: 294px;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  line-height: 28px;
+  color: #6b5f52;
+}
+.fFoot span {
+  flex: none;
+}
+.fFoot b {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 900;
+  font-size: 20px;
+  color: #1b1713;
+}
+/* 목록판: 렌더링한 가죽판을 9조각으로 나눠 늘림(모서리 장식·박음질 유지) */
+.board {
+  margin: 4px 8px 10px;
+  padding: 0;
+  border: 43px solid transparent;
+  border-image: url("./panel.webp") 86 fill / 43px stretch;
+}
+.boardHead {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin: -16px -10px 10px;
+  color: #f3dcae;
+  font-size: 16px;
+  line-height: 22px;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
+}
+.boardHead span:last-child {
+  flex: none;
+}
+.none {
+  margin: 40px 0;
+  text-align: center;
+  color: #e6cfa6;
+  line-height: 1.7;
+}
+.board ul {
+  margin: 0 -20px -14px;
+  padding: 0;
+  list-style: none;
+}
+.slip {
+  position: relative;
+  margin-top: 8px;
+  background: url("./slip.webp") center / 100% 100%;
+  filter: drop-shadow(0 3px 3px rgba(0, 0, 0, 0.45));
+}
+.slip:nth-child(3n + 1) {
+  transform: rotate(-0.25deg);
+}
+.slip:nth-child(3n + 2) {
+  transform: rotate(0.3deg);
+}
+.slipBtn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  min-height: 72px;
+  padding: 7px 12px 7px 16px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.slipBtn:disabled {
+  cursor: default;
+}
+.slipBtn:focus-visible {
+  outline: 3px solid #b3161b;
+  outline-offset: -3px;
+}
+.slipText {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.slipText b {
+  font-weight: 900;
+  font-size: 21px;
+  line-height: 28px;
+  letter-spacing: -0.03em;
+  overflow-wrap: anywhere;
+}
+.slipText span {
+  font-size: 13px;
+  line-height: 19px;
+  color: #6b5f52;
+}
+.slipBtn img,
+.yesEmpty {
+  flex: none;
+  width: 58px;
+  height: 58px;
+  box-sizing: border-box;
+}
+.slipBtn img {
+  transform: rotate(-12deg);
+}
+.yes {
+  animation: press 0.26s cubic-bezier(0.3, 0.9, 0.4, 1);
+}
+.yesEmpty {
+  border: 1.5px dashed #998c7c;
+  border-radius: 50%;
+  text-align: center;
+  font-size: 14px;
+  line-height: 54px;
+  color: #6b5f52;
+}
+.slipBtn:hover:not(:disabled) .yesEmpty {
+  border-color: #b3161b;
+  color: #b3161b;
+}
+.slipDone .slipText {
+  opacity: 0.6;
+}
+.slipDel {
+  position: absolute;
+  right: 80px;
+  bottom: 4px;
+  height: 28px;
+  padding: 0 6px;
+  border: 0;
+  background: transparent;
+  color: #6b5f52;
+  font: inherit;
+  font-size: 13px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+@container (min-width: 820px) {
+  .neru {
+    grid-template-columns: 460px minmax(0, 1fr);
+    max-width: 1000px;
+    align-items: stretch;
+  }
+  .board {
+    margin: 14px 14px 14px 6px;
+  }
+}
+
+/* ── 움직임 ── 방송 PC에서 애니메이션을 꺼 둬도 시청자에겐 보여야 해서 .motion 안은 길이를 되살림(--d) */
+@media (prefers-reduced-motion: reduce) {
+  .motion * {
+    animation-duration: var(--d, 0.001ms) !important;
+  }
+}
+@keyframes press {
+  from {
+    transform: rotate(-2deg) scale(2);
+    opacity: 0;
+  }
+  45% {
+    transform: rotate(-11deg) scale(0.94);
+    opacity: 1;
+  }
+}
+/* 부드러운 경계가 위에서 아래로 내려가며 글자를 지우거나 드러냄(글자가 옆에서 잘려 보이지 않게) */
+@keyframes sweep {
+  from {
+    mask-position: 0 83%;
+  }
+  to {
+    mask-position: 0 17%;
+  }
+}
+.wipeOut,
+.writeIn,
+.writeDay {
+  mask-size: 100% 300%;
+  mask-repeat: no-repeat;
+}
+.wipeOut {
+  --d: 0.65s;
+  mask-image: linear-gradient(transparent 45%, #000 55%);
+  animation: sweep 0.65s cubic-bezier(0.45, 0.05, 0.55, 0.95) both;
+}
+.writeIn {
+  --d: 0.65s;
+  mask-image: linear-gradient(#000 45%, transparent 55%);
+  animation: sweep 0.65s cubic-bezier(0.45, 0.05, 0.55, 0.95) 0.25s both;
+}
+.writeDay {
+  --d: 0.6s;
+  mask-image: linear-gradient(#000 45%, transparent 55%);
+  animation: sweep 0.6s cubic-bezier(0.45, 0.05, 0.55, 0.95) both;
+}
+.sealOn {
+  --d: 0.28s;
+  animation: press 0.28s cubic-bezier(0.3, 0.9, 0.4, 1) backwards;
+}
+@keyframes appear {
+  from,
+  to {
+    opacity: 1;
+  }
+}
+.inkOn {
+  --d: 0.01s;
+  opacity: 0;
+  animation: appear 0.01s linear 0.25s forwards;
+}
+@keyframes weekOut {
+  to {
+    transform: scale(1.3);
+    filter: blur(12px);
+    opacity: 0;
+  }
+}
+@keyframes weekIn {
+  from {
+    transform: scale(1.16);
+    filter: blur(10px);
+    opacity: 0;
+  }
+}
+@keyframes cineIn {
+  from {
+    transform: scale(1.14);
+    filter: blur(10px);
+    opacity: 0;
+  }
+}
+@keyframes cineOut {
+  to {
+    transform: scale(1.08);
+    filter: blur(10px);
+    opacity: 0;
+  }
+}
+.weekOut {
+  --d: 0.42s;
+  transform-origin: 20% 90%;
+  animation: weekOut 0.42s cubic-bezier(0.5, 0, 0.8, 0.4) forwards;
+}
+.weekIn {
+  --d: 0.55s;
+  animation: weekIn 0.55s cubic-bezier(0.1, 0.7, 0.3, 1);
+}
+.cineIn {
+  --d: 0.6s;
+  animation: cineIn 0.6s cubic-bezier(0.1, 0.7, 0.3, 1) 0.32s backwards;
+}
+.cineOut {
+  --d: 0.45s;
+  animation: cineOut 0.45s ease-in forwards;
+}
+@keyframes quake {
+  0% {
+    transform: translate(0, 13px) scale(1.026);
+  }
+  20% {
+    transform: translate(-6px, -10px) scale(1.02);
+  }
+  40% {
+    transform: translate(4px, 7px) scale(1.014);
+  }
+  60% {
+    transform: translate(-2px, -4px) scale(1.008);
+  }
+  80% {
+    transform: translate(1px, 2px) scale(1.003);
+  }
+  100% {
+    transform: none;
+  }
+}
+.quake {
+  --d: 0.3s;
+  animation: quake 0.3s linear 0.25s;
+}
+@keyframes shake {
+  0% {
+    transform: translate(0, 9px) rotate(0.5deg);
+  }
+  25% {
+    transform: translate(-4px, -6px);
+  }
+  50% {
+    transform: translate(3px, 4px);
+  }
+  75% {
+    transform: translate(-1px, -2px);
+  }
+  100% {
+    transform: none;
+  }
+}
+.shake {
+  --d: 0.26s;
+  animation: shake 0.26s linear 0.21s;
+}
+.shake .inkOn {
+  animation-delay: 0.22s;
+}
+@keyframes rise {
+  from {
+    transform: translateY(960px) rotate(5deg);
+  }
+}
+@keyframes sink {
+  to {
+    transform: translateY(960px) rotate(4deg);
+  }
+}
+.rise {
+  --d: 0.5s;
+  animation: rise 0.5s cubic-bezier(0.15, 0.85, 0.3, 1);
+}
+.sink {
+  --d: 0.42s;
+  animation: sink 0.42s cubic-bezier(0.6, 0, 0.9, 0.5) forwards;
+}
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes fadeAway {
+  to {
+    opacity: 0;
+  }
+}
+.fadeIn {
+  --d: 0.3s;
+  animation: fade 0.3s ease-out;
+}
+.fadeOut {
+  --d: 0.42s;
+  animation: fadeAway 0.42s ease-in forwards;
+}
+/* 도장 프레임(24fps) — 큰 도장 4열, 작은 도장 2열 격자. 큰 도장이 종이에 닿은 순간은 따로 뽑은 선명한 한 장(.hold) */
+@keyframes bigStamp {
+  0% {
+    background-position: 0px 0px;
+  }
+  6.25% {
+    background-position: -1498px 0px;
+  }
+  12.5% {
+    background-position: -2996px 0px;
+  }
+  18.75% {
+    background-position: -4494px 0px;
+  }
+  25% {
+    background-position: 0px -1080px;
+  }
+  31.25% {
+    background-position: -1498px -1080px;
+  }
+  37.5% {
+    background-position: -9999px 0;
+  }
+  43.75% {
+    background-position: -9999px 0;
+  }
+  50% {
+    background-position: -2996px -1080px;
+  }
+  56.25% {
+    background-position: -4494px -1080px;
+  }
+  62.5% {
+    background-position: 0px -2160px;
+  }
+  68.75% {
+    background-position: -1498px -2160px;
+  }
+  75% {
+    background-position: -2996px -2160px;
+  }
+  81.25% {
+    background-position: -4494px -2160px;
+  }
+  87.5% {
+    background-position: 0px -3240px;
+  }
+  93.75% {
+    background-position: -1498px -3240px;
+  }
+  100% {
+    background-position: -9999px 0;
+  }
+}
+.bigStampOn {
+  --d: 0.6667s;
+  animation: bigStamp 0.6667s step-end both;
+}
+.holdOn {
+  --d: 0.0833s;
+  animation: appear 0.0833s step-end 0.25s;
+}
+@keyframes vanish {
+  from,
+  to {
+    opacity: 0;
+  }
+}
+.restHide {
+  --d: 0.6667s;
+  animation: vanish 0.6667s step-end;
+}
+@keyframes smallStamp {
+  0% {
+    background-position: 0px 0px;
+  }
+  4.762% {
+    background-position: -680px 0px;
+  }
+  9.524% {
+    background-position: 0px -760px;
+  }
+  14.29% {
+    background-position: -680px -760px;
+  }
+  19.05% {
+    background-position: 0px -1520px;
+  }
+  23.81% {
+    background-position: -680px -1520px;
+  }
+  28.57% {
+    background-position: 0px -2280px;
+  }
+  52.38% {
+    background-position: -680px -2280px;
+  }
+  57.14% {
+    background-position: 0px -3040px;
+  }
+  61.9% {
+    background-position: -680px -3040px;
+  }
+  66.67% {
+    background-position: 0px -3800px;
+  }
+  71.43% {
+    background-position: -680px -3800px;
+  }
+  76.19% {
+    background-position: 0px -4560px;
+  }
+  80.95% {
+    background-position: -680px -4560px;
+  }
+  85.71% {
+    background-position: 0px -5320px;
+  }
+  90.48% {
+    background-position: -680px -5320px;
+  }
+  95.24% {
+    background-position: 0px -6080px;
+  }
+  100% {
+    background-position: 0px -6080px;
+  }
+}
+@keyframes leave {
+  to {
+    transform: translate(70px, -560px);
+  }
+}
+.smallStamp {
+  --d: 0.8750s, 0.2s;
+  animation: smallStamp 0.8750s step-end both, leave 0.2s linear 0.8450s forwards;
+}

@@ -18,6 +18,7 @@ import {
   Music,
   Sprout,
   ShieldCheck,
+  Stamp,
   Star,
   Store,
   Trophy,
@@ -56,6 +57,7 @@ const GROUPS: NavGroup[] = [
       { path: "", label: "홈", icon: House },
       { path: "notice.html", label: "공지사항", icon: Megaphone },
       { path: "schedule.html", label: "방송 스케줄", icon: CalendarDays },
+      { path: "meet.html", label: "스케줄 회의", icon: Stamp, beta: true },
     ],
   },
   {
