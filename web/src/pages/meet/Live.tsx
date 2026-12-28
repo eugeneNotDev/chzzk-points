@@ -26,7 +26,7 @@ export function Live() {
   const hit = useCallback(() => {
     const a = sound.current;
     if (!a) return;
-    a.volume = 0.8;
+    a.volume = 0.64;
     a.currentTime = 0;
     a.play().catch(() => undefined); // 일반 브라우저에선 화면을 한 번 눌러야 들림(OBS는 바로 남)
   }, []);
