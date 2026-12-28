@@ -7,11 +7,14 @@ import { NICHES, SIGN } from "./geo";
 import { imgOf, ITEMS } from "./items";
 import room from "./room.webp";
 import door from "./door.webp";
+import openSound from "./open.mp3";
+import shutSound from "./shut.mp3";
 import styles from "./Luck.module.css";
 
 const NTH = ["첫 번째", "두 번째", "세 번째"];
 const NOTE_AFTER = 2100; // 칸을 연 뒤 뜻 쪽지가 떨어지기까지(ms)
 const LONG_AGO = -1e6;
+const VOLUME = 0.64; // 스케줄 회의 도장 소리와 같은 크기
 
 const clamp = (x: number) => Math.max(0, Math.min(1, x));
 const ease = (x: number) => (x < 0.5 ? 4 * x * x * x : 1 - (-2 * x + 2) ** 3 / 2);
@@ -34,6 +37,7 @@ export function Stage({ pub, full = false, closed = false }: { pub: Pub; full?: 
   const plates = useRef<(HTMLDivElement | null)[]>([]);
   const doors = useRef<{ o: boolean; t: number }[] | null>(null);
   const wake = useRef(0);
+  const sounds = useRef<{ open: HTMLAudioElement; shut: HTMLAudioElement } | null>(null);
   // 문이 닫히는 동안 물건이 먼저 바뀌어 보이지 않게, 칸이 새로 열릴 때만 바꿈
   const [vis, setVis] = useState<(number | null)[]>([null, null, null]);
   if (items.some((v, i) => vis[i] !== v)) setVis(vis.map((v, i) => items[i] ?? v));
@@ -41,11 +45,30 @@ export function Stage({ pub, full = false, closed = false }: { pub: Pub; full?: 
   useLayoutEffect(() => {
     const now = performance.now();
     if (!doors.current) doors.current = NICHES.map((_, i) => ({ o: i < n, t: LONG_AGO }));
-    doors.current.forEach((d, i) => {
-      if (d.o !== i < n) Object.assign(d, { o: i < n, t: now });
-    });
+    let moved: "open" | "shut" | undefined;
+    for (const [i, d] of doors.current.entries()) {
+      if (d.o === i < n) continue;
+      Object.assign(d, { o: i < n, t: now });
+      moved = i < n ? "open" : "shut";
+    }
     wake.current = now;
+    // 세 문이 같이 닫혀도 한 번만 남
+    const a = moved && sounds.current?.[moved];
+    if (a) {
+      a.currentTime = 0;
+      a.play().catch(() => {});
+    }
   }, [n]);
+
+  // 문 소리는 방송 화면에서만(네루 화면에서도 나면 두 번 들림)
+  useEffect(() => {
+    if (!full) return;
+    const load = (src: string) => Object.assign(new Audio(src), { preload: "auto", volume: VOLUME });
+    sounds.current = { open: load(openSound), shut: load(shutSound) };
+    return () => {
+      sounds.current = null;
+    };
+  }, [full]);
 
   useEffect(() => {
     let raf = 0;
