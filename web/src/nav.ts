@@ -16,6 +16,7 @@ import {
   NotebookPen,
   MessageSquare,
   Music,
+  Sparkles,
   Sprout,
   ShieldCheck,
   Stamp,
@@ -83,6 +84,7 @@ const GROUPS: NavGroup[] = [
       { path: "life.html", label: "우진 키우기", icon: Sprout },
       { path: "wolf.html", label: "늑대와 양떼", icon: Ghost },
       { path: "taboo.html", label: "금지어 저챗", icon: VolumeX, beta: true },
+      { path: "luck.html", label: "운세", icon: Sparkles, beta: true },
     ],
   },
   {

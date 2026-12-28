@@ -129,3 +129,6 @@ verify_jwt = false
 
 [functions.meet]
 verify_jwt = false
+
+[functions.luck]
+verify_jwt = false
