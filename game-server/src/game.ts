@@ -1206,7 +1206,7 @@ export class Game {
           role: p.role!,
           survived: p.role === "wolf" || !p.ghost,
           tasks: p.taskCount,
-          reward: paid && p.role === "sheep" ? (p.ghost ? RULES.ghostReward : RULES.winReward) + this.R.taskReward * Math.min(this.R.taskRewardMax, p.taskCount - p.stats.ghostTasks) : 0,
+          reward: paid && p.role === "sheep" ? (p.ghost ? RULES.ghostReward : RULES.winReward) + this.R.taskReward * Math.min(this.R.taskRewardMax, p.taskCount - p.stats.ghostTasks) + RULES.ghostTaskReward * Math.min(RULES.ghostTaskRewardMax, p.stats.ghostTasks) : 0,
           quest: p.quest?.st === "done" ? p.quest.id : null,
           bonus: paid && p.quest?.st === "done" ? RULES.questReward : 0,
           stats: p.stats,

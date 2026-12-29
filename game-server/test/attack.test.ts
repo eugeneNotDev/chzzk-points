@@ -27,6 +27,6 @@ const mk = (hits = 1) => {
 for (const h of [1, 2]) {
   const { g, a, b, c } = mk(h); a.taskCount = 5; b.taskCount = 6; b.stats.ghostTasks = 4; b.ghost = true; c.taskCount = 20;
   (g as any).finish("sheep"); const r = new Map(g.result!.players.map((p) => [p.id, p.reward]));
-  ok(r.get("a0") === 350 && r.get("a1") === 170 && r.get("a2") === 380, `${h}대: 생존 임무 5개 350P · 잡히기 전 2개+유령 4개 170P · 최대 8개 380P`);
+  ok(r.get("a0") === 350 && r.get("a1") === 190 && r.get("a2") === 380, `${h}대: 생존 임무 5개 350P · 잡히기 전 2개+유령 4개 190P · 최대 8개 380P`);
 }
 if (bad) process.exit(1);

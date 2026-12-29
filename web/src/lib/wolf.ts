@@ -40,7 +40,7 @@ export type Rules = {
   sprintMul?: number; sprintSec?: number; sprintCooldown?: number;
   boardDist?: number; boardBreakSec?: number; boardStunSec?: number; doorCooldown?: number;
   itemChance?: number; extRange?: number; extAngle?: number; extSec?: number; extSlowMul?: number; bananaSlipSec?: number;
-  winReward?: number; ghostReward?: number; taskReward?: number; taskRewardMax?: number;
+  winReward?: number; ghostReward?: number; taskReward?: number; taskRewardMax?: number; ghostTaskReward?: number; ghostTaskRewardMax?: number;
   questReward?: number;
   dangerRange?: number; dangerRangeRage?: number; wolfView?: number; catchDistY?: number; whiffStunSec?: number;
   trapDisarmSec?: number; trapDisarmDist?: number; ghostDoorCooldown?: number; timeSwingSec?: number;

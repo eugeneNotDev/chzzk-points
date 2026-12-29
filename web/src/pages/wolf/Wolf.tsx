@@ -515,7 +515,7 @@ function Guide({ open, onClose }: { open: boolean; onClose: () => void }) {
                 잡혀도 이기면 <b>+{fmt(rules?.ghostReward ?? 150)}P</b>
               </span>
               <span>
-                이기면 살아서 끝낸 임무마다 <b>+{fmt(rules?.taskReward ?? 10)}P</b> (최대 {rules?.taskRewardMax ?? 8}개)
+                이기면 살아서 끝낸 임무마다 <b>+{fmt(rules?.taskReward ?? 10)}P</b> (최대 {rules?.taskRewardMax ?? 8}개) · 유령일 땐 <b>+{fmt(rules?.ghostTaskReward ?? 5)}P</b> (최대 {rules?.ghostTaskRewardMax ?? 4}개)
               </span>
             </div>
           </article>
@@ -642,7 +642,7 @@ function Guide({ open, onClose }: { open: boolean; onClose: () => void }) {
               부상을 입으면 잠깐 빨라지지만 {rules?.bleedSec ?? 12}초 동안 지나간 자리에 핏자국이 남아요.
             </li>
             <li>
-              잡히면 유령이 돼요. <b>벽을 통과해서</b> 빠르게 다닐 수 있어요. 임무도 도울 수 있고(오래 걸리고, 임무 보상은 없어요), 한 번에 {rules?.ghostTaskCutSec ?? 1}초씩(한 판 최대 {rules?.ghostCutMaxSec ?? 40}초) 줄어요.
+              잡히면 유령이 돼요. <b>벽을 통과해서</b> 빠르게 다닐 수 있어요. 임무도 도울 수 있고(오래 걸리고, 보상은 적어요), 한 번에 {rules?.ghostTaskCutSec ?? 1}초씩(한 판 최대 {rules?.ghostCutMaxSec ?? 40}초) 줄어요.
             </li>
             <li>
               유령은 {key("sprint", "가짜 신호")} <b>가짜 신호</b>로 늑대에게 엉뚱한 곳을 표시하고({rules?.fakeCooldown ?? 25}초마다, 마지막 1분엔 못 써요), 임무 {rules?.lightsTasks ?? 2}개를 끝낼 때마다{" "}
@@ -1737,7 +1737,7 @@ function WatchLobby() {
               <span>
                 플레이어 승리 보상
                 <small>
-                  잡혔으면 +{fmt(rules?.ghostReward ?? 150)}P · 살아서 끝낸 임무마다 +{fmt(rules?.taskReward ?? 10)}P
+                  잡혔으면 +{fmt(rules?.ghostReward ?? 150)}P · 임무마다 +{fmt(rules?.taskReward ?? 10)}P (유령은 +{fmt(rules?.ghostTaskReward ?? 5)}P)
                 </small>
               </span>
               <b className="num">+{fmt(rules?.winReward ?? 300)}P</b>

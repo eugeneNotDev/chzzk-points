@@ -1,4 +1,4 @@
-// 2026-12-29 패치: 문 12개만 · 덫 순환 · 덫에 걸린 채 맞으면 한 방
+// 2026-12-29 패치: 문 17개만 · 덫 순환 · 덫에 걸린 채 맞으면 한 방
 import { Game, type MapData } from "../src/game";
 import { RULES } from "../src/rules";
 import { MAPS } from "../src/maps";
@@ -12,7 +12,7 @@ const mk = (map: MapData, hits = 2) => {
 for (const m of MAPS) {
   const sets = new Set<string>(); let n = 0;
   for (let i = 0; i < 20; i++) { const { g } = mk(m); n = g.boards.filter((x) => x === 0).length; if (n !== RULES.doorMax) break; sets.add(g.boards.join("")); }
-  ok(n === 12 && sets.size > 10, `${m.id} 문 12개, 판마다 다른 자리`);
+  ok(n === 17 && sets.size > 10, `${m.id} 문 17개, 판마다 다른 자리`);
 }
 const free = (g: Game, n: number) => { const r: [number, number][] = []; for (let y = 2; y < 32 && r.length < n; y += 3) for (let x = 3; x < 60 && r.length < n; x += 9) if (![-1, 0, 1].some((d) => (g as any).solid(x + d, y) || (g as any).solid(x, y + d) || (g as any).boardAt.has(y * 64 + x))) r.push([x + 0.5, y + 0.5]); return r; };
 {
