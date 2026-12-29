@@ -65,7 +65,7 @@ export const ITEM_INFO: Record<ItemKind, { icon: string; name: string; desc: str
 };
 // b: 문 상태(번호 순서대로 한 글자씩 — 0 열림 · 1 닫힘 · 2 부서짐) · ba: 바나나 껍질 [x, y, …] · al: 알람시계 [x, y, 울리는중, …] (×100)
 // tr: 덫 6개씩 [x×100, y×100, 상태(0 까는 중·1 작동·2 걸림), 풀어 주는 진행 0~100, 혼자 빠져나오기까지 초×10, 걸린 사람 번호(-1)]
-export type Snap = { at: number; ph: Phase; tl: number; pu: number; p: Row[]; b?: string; ba?: number[]; al?: number[]; tr?: number[]; lo?: boolean; gd?: number }; // gd: 한 대 버티기 남은 초(-1이면 2대 규칙) · // lo: 유령이 불을 꺼서 늑대 시야가 좁은 동안
+export type Snap = { at: number; ts?: number; ph: Phase; tl: number; pu: number; p: Row[]; b?: string; ba?: number[]; al?: number[]; tr?: number[]; lo?: boolean; gd?: number }; // gd: 한 대 버티기 남은 초(-1이면 2대 규칙) · // lo: 유령이 불을 꺼서 늑대 시야가 좁은 동안
 // 이모티콘(소통) — 숫자키 1~8 · 폰은 말풍선 버튼. 순서는 게임 서버 RULES.emoteCount와 맞춤
 export const EMOTES = [
   { icon: "👋", text: "안녕" },
@@ -146,7 +146,18 @@ function set(patch: Partial<State>) {
 export const live = {
   snaps: [] as Snap[],
   events: [] as GameEvent[], // 화면이 꺼내 가면서 비움
+  // 통신이 들쭉날쭉할 때 남들 움직임이 뚝뚝 끊기지(순간이동하지) 않게, 밀리는 만큼만 조금 늦춰 그리는 값
+  base: 0, // 서버 시각 → 내 시각(가장 빨리 온 것 기준)
+  late: 0, // 요즘 가장 늦게 온 정도(ms, 천천히 줄어듦)
+  raws: [] as number[],
 };
+function noteArrival(at: number, ts: number) {
+  const raw = at - ts;
+  live.raws.push(raw);
+  if (live.raws.length > 150) live.raws.shift(); // 약 10초
+  live.base = Math.min(...live.raws);
+  live.late = Math.min(400, Math.max(raw - live.base, live.late * 0.99));
+}
 
 let ws: WebSocket | null = null;
 let retry: ReturnType<typeof setTimeout> | null = null;
@@ -204,6 +215,8 @@ export function disconnect() {
   ws?.close();
   ws = null;
   live.snaps = [];
+  live.raws = [];
+  live.late = 0;
   baseRules = rules2 = null;
   set({ ...initial });
 }
@@ -226,6 +239,9 @@ function onMessage(data: string) {
   switch (m.t) {
     case "hello":
       baseRules = m.rules as Rules;
+      live.raws = []; // 다시 접속하면 서버 시각이 새로 시작했을 수 있음
+      live.late = 0;
+      live.snaps = [];
       rules2 = (m.rules2 as Partial<Rules>) ?? null;
       set({
         status: "open",
@@ -245,10 +261,11 @@ function onMessage(data: string) {
       if (m.ph === "release" && state.newAch.length) set({ newAch: [] });
       break;
     case "s": {
-      const snap: Snap = { at: performance.now(), ph: m.ph as Phase, tl: m.tl as number, pu: m.pu as number, p: m.p as Row[], b: typeof m.b === "string" ? m.b : "",
+      const snap: Snap = { at: performance.now(), ts: typeof m.ts === "number" ? m.ts : undefined, ph: m.ph as Phase, tl: m.tl as number, pu: m.pu as number, p: m.p as Row[], b: typeof m.b === "string" ? m.b : "",
         ba: Array.isArray(m.ba) ? (m.ba as number[]) : [], al: Array.isArray(m.al) ? (m.al as number[]) : [], tr: Array.isArray(m.tr) ? (m.tr as number[]) : [], lo: m.lo === 1, gd: typeof m.gd === "number" ? m.gd : 0 };
+      if (snap.ts !== undefined) noteArrival(snap.at, snap.ts);
       live.snaps.push(snap);
-      if (live.snaps.length > 6) live.snaps.shift();
+      if (live.snaps.length > 14) live.snaps.shift();
       for (const e of m.ev as GameEvent[]) live.events.push(e);
       if (snap.ph !== state.phase) set({ phase: snap.ph });
       break;

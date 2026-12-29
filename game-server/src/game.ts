@@ -100,6 +100,7 @@ export type Player = {
   dy: number;
   // 화면이 보낸 내 위치(먼저 움직인 위치). 서버가 속도·벽을 검사하고 받아들임
   want: { x: number; y: number } | null;
+  mids: { x: number; y: number }[]; // 한 틱에 위치가 여러 개 몰려 오면 그 사이 것들(순서대로 따라가야 모서리에서 안 걸림)
   wantAt: number; // 마지막으로 위치를 보낸 시각(이게 최근이면 서버가 직접 움직이지 않음)
   budget: number; // 이동 허용량(칸) — 속도만큼 쌓이고 움직인 만큼 줄어듦
   ghost: boolean;
@@ -353,7 +354,7 @@ export class Game {
     p = {
       idx: this.nextIdx++, id, name, look: { body: 0, eyes: 0, outfit: 0, hair: 0, acc: -1, skin: -1, oc: 0, hc: 0, ac: 0 }, joined: false, role: null,
       x: 0, y: 0, dir: 3, dx: 0, dy: 0, trapUntil: 0, rescueIdx: -1, rescueProg: 0, disarm: null, disarmProg: 0, doorAt: 0, hurt: false, ghost: false, locker: -1, lockerSince: 0, lockerUses: 0, lockerReadyAt: 0,
-      acting: false, taskIdx: -1, taskProg: 0, partial: new Map(), doneTasks: new Set(), want: null, wantAt: -99, budget: 0, taskCount: 0, caughtAt: null, catchReadyAt: 0,
+      acting: false, taskIdx: -1, taskProg: 0, partial: new Map(), doneTasks: new Set(), want: null, mids: [], wantAt: -99, budget: 0, taskCount: 0, caughtAt: null, catchReadyAt: 0,
       pingUntil: 0, sprintUntil: 0, hurtRunUntil: 0, sprintReadyAt: 0, stunUntil: 0, stunImmuneUntil: 0, breakBoard: -1, breakUntil: 0, item: null, slowUntil: 0, xrayUntil: 0, lightN: 0, lights: false, quest: null, stats: emptyStats(), lockerNear: false, connected: true, awayAt: 0, trail: [],
     };
     this.players.set(id, p);
@@ -430,6 +431,9 @@ export class Game {
   pos(id: string, x: number, y: number) {
     const p = this.players.get(id);
     if (!p || !Number.isFinite(x) || !Number.isFinite(y)) return;
+    // 인터넷이 잠깐 밀리면 위치가 한꺼번에 몰려 옴 — 마지막 것만 보면 모서리를 가로지른 걸로 보여 거절되고, 화면이 뒤로 끌려감
+    if (!p.want) p.mids = [];
+    else if (p.mids.length < 12) p.mids.push(p.want);
     p.want = { x, y };
     p.wantAt = this.t;
   }
@@ -442,13 +446,13 @@ export class Game {
     const p = this.players.get(id);
     if (!p) return;
     if (!on) return this.stopTask(p);
+    // 못 움직이는 중(멈춤·덫·사물함)이 아니면 화면 속 위치부터 반영 — 임무도 서버 위치가 늦으면 "멀다"고 안 시작됐음
+    if (p.role === "wolf" ? this.wolfReady(p) : p.role && p.locker < 0 && p.trapUntil <= 0 && (this.phase === "play" || this.phase === "release")) {
+      this.flushPos(p);
+      if (Number.isFinite(x) && Number.isFinite(y)) this.acceptPos(p, x!, y!);
+    }
     // 늑대: E = 휘두르기. 닿는 거리에 네루가 있으면 잡고, 없으면 닫힌 문 부수기, 그것도 아니면 헛손질
     if (p.role === "wolf") {
-      if (this.wolfReady(p)) {
-        if (p.want) this.acceptPos(p, p.want.x, p.want.y);
-        p.want = null;
-        if (Number.isFinite(x) && Number.isFinite(y)) this.acceptPos(p, x!, y!);
-      }
       if (this.wolfStrike(p)) return;
       if (this.boardAct(p)) return;
       this.wolfSwing(p, false);
@@ -942,15 +946,14 @@ export class Game {
           : p.ghost ? RULES.ghostSpeed : RULES.sheepSpeed * (this.t < p.hurtRunUntil ? RULES.hurtMul : sprinting ? RULES.sprintMul : 1);
       const moving = p.dx !== 0 || p.dy !== 0;
       if (moving && p.taskIdx >= 0) this.stopTask(p); // 임무 중에 움직이면 임무가 멈춤(진행도는 기억)
-      // 이동 허용량: 속도의 1.3배까지 쌓임(전송이 몰려 와도 받아들이게), 최대 0.6초어치
-      p.budget = Math.min(p.budget + speed * dt * 1.3, speed * 0.6);
+      // 이동 허용량: 속도의 1.3배까지 쌓임(전송이 몰려 와도 받아들이게), 최대 1초어치
+      p.budget = Math.min(p.budget + speed * dt * 1.3, speed);
       this.unstick(p);
       const ox = p.x, oy = p.y;
       if (this.t - p.wantAt < 0.5) {
         // 화면이 보낸 위치를 씀 — 너무 멀리 뛰었거나 벽을 지나가면 무시(그 화면은 서버 위치로 되돌아감)
         if (p.want) {
-          this.acceptPos(p, p.want.x, p.want.y);
-          p.want = null;
+          this.flushPos(p);
         }
       } else if (moving) {
         // 위치를 안 보내는 화면(예전 화면 등) — 서버가 직접 움직임
@@ -1117,6 +1120,15 @@ export class Game {
       p.taskProg = 0;
       p.acting = false;
     }
+  }
+
+  // 화면이 보낸 위치들을 온 순서대로 반영
+  private flushPos(p: Player) {
+    if (!p.want) return;
+    for (const m of p.mids) this.acceptPos(p, m.x, m.y);
+    this.acceptPos(p, p.want.x, p.want.y);
+    p.mids = [];
+    p.want = null;
   }
 
   private acceptPos(p: Player, x: number, y: number) {

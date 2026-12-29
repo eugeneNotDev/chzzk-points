@@ -50,6 +50,7 @@ export class Room extends DurableObject<Env> {
   timer: ReturnType<typeof setInterval> | null = null;
   rosterDirty = false;
   tickCount = 0;
+  startedAt = Date.now(); // 상태마다 보낸 시각을 붙여서, 인터넷이 밀려도 화면이 원래 간격대로 이어 그리게
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -115,7 +116,7 @@ export class Room extends DurableObject<Env> {
       this.broadcast(this.game.roster());
     }
     if (this.game.phase !== "lobby") {
-      this.broadcast(this.game.snapshot());
+      this.broadcast({ ...this.game.snapshot(), ts: Date.now() - this.startedAt });
       if (this.tickCount % 5 === 0) this.sendPrivate();
     }
   }

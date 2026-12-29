@@ -28,22 +28,34 @@ const SKILL_ZONE = 46; // 성공 구간 크기(도)
 
 type Pos = { idx: number; x: number; y: number; dir: number; flags: number; prog: number };
 
+let lagMs = 0; // 지금 더 늦춰 그리는 정도(ms)
+let lagAt = 0;
 // 다른 사람은 받은 상태 두 개 사이를 이어 그림(살짝 늦게 그려야 끊김 없이 이어짐)
 function interpolate(now: number, tickMs: number, lag = 1.25): { snap: Snap; pos: Map<number, Pos> } | null {
   const s = live.snaps;
   if (s.length === 0) return null;
-  const rt = now - tickMs * lag;
+  // 서버가 보낸 시각이 있으면 그 간격대로 그림 — 한꺼번에 몰려 와도 순간이동처럼 튀지 않게. 요즘 밀리는 만큼(live.late)만 더 늦춤
+  const last = s[s.length - 1];
+  const timed = last.ts !== undefined;
+  if (timed) {
+    const dtLag = Math.min(100, Math.max(0, now - lagAt));
+    lagAt = now;
+    // 늦추는 정도도 천천히 바꿈(갑자기 바꾸면 그 순간 멈칫하거나 빨리 감김)
+    lagMs += Math.max(-0.05 * dtLag, Math.min(0.25 * dtLag, live.late - lagMs));
+  }
+  const tOf = (q: Snap) => (timed && q.ts !== undefined ? q.ts : q.at);
+  const rt = timed ? now - live.base - lagMs - tickMs * lag : now - tickMs * lag;
   let a = s[0];
   let b = s[0];
   for (let i = 0; i < s.length - 1; i++) {
-    if (s[i].at <= rt && s[i + 1].at >= rt) {
+    if (tOf(s[i]) <= rt && tOf(s[i + 1]) >= rt) {
       a = s[i];
       b = s[i + 1];
       break;
     }
-    if (s[i + 1].at < rt) a = b = s[i + 1];
+    if (tOf(s[i + 1]) < rt) a = b = s[i + 1];
   }
-  const k = b.at === a.at ? 1 : Math.min(1, Math.max(0, (rt - a.at) / (b.at - a.at)));
+  const k = b === a ? 1 : Math.min(1, Math.max(0, (rt - tOf(a)) / Math.max(1, tOf(b) - tOf(a))));
   const prev = new Map<number, Row>(a.p.map((r) => [r[0], r]));
   const pos = new Map<number, Pos>();
   for (const r of b.p) {
@@ -215,7 +227,8 @@ export function GameCanvas({ assets, onEvent }: Props) {
     const row = snap?.p.find((r) => r[0] === st.you);
     const starting = !(row && row[4] & F.task);
     const k = hintKind.current;
-    send({ t: "act", on: starting, ...(k === "board" || k === "task" ? { k } : {}) });
+    const mp = myPos.current; // 화면 속 내 위치도 같이 — 서버가 아는 위치가 늦어도 바로 시작되게
+    send({ t: "act", on: starting, ...(starting && mp ? { x: Math.round(mp.x * 1000) / 1000, y: Math.round(mp.y * 1000) / 1000 } : {}), ...(k === "board" || k === "task" ? { k } : {}) });
     if (starting && k === "board" && row && row[4] & F.ghost) ghostDoorAt.current = performance.now() + (st.rules?.ghostDoorCooldown ?? 5) * 1000;
     if (starting && hintKey.current.startsWith("task")) playSfx("task-start", 0.8);
   }
@@ -361,6 +374,7 @@ export function GameCanvas({ assets, onEvent }: Props) {
     let beatFill = 1; // 다음 박동까지 채워진 정도(1이면 뜀) — 범위에 들어오면 바로 한 번
     let lastBeatAt = 0;
     let wasFrozen = false;
+    let myPath: { x: number; y: number; at: number }[] = []; // 화면 속 내가 지나온 길(최근 2초)
     let shakeUntil = 0; // 사물함에서 튕겨 나올 때 화면 흔들림
     // 다른 사람 위치를 부드럽게 따라가게(위치를 초당 10번 받아서 생기는 미세한 끊김을 메움)
     const smoothPos = new Map<number, { x: number; y: number }>();
@@ -760,6 +774,7 @@ export function GameCanvas({ assets, onEvent }: Props) {
           pred.init = true;
           sentPos.x = sx;
           sentPos.y = sy;
+          myPath = [];
         } else {
           if (movingIn) {
             const sprinting = !wolf && !ghost && now < sprint.current.until;
@@ -793,13 +808,22 @@ export function GameCanvas({ assets, onEvent }: Props) {
             });
           // 벽·가구에 겹쳐 있으면(숨는 곳에서 나올 때 등) 서버가 빼 준 자리로
           const jammed = !ghost && move.hit(pred.x, pred.y, r0 - 0.06);
-          if (err > 2.2 || inDoor || jammed) {
+          // 서버 위치는 통신 시간만큼 늦게 오니까, 내가 방금 지나온 길 위에 있으면 정상 — 뒤로 끌어당기지 않음.
+          // (예전엔 거리만 봐서, 통신이 느린 사람은 질주하면 정상적으로 달려도 뒤로 끌려가 멈칫했음)
+          // 지나온 길에 없거나(서버가 거절·밀어냄) 0.8초 넘게 뒤처져 있으면 진짜 어긋난 것
+          myPath.push({ x: pred.x, y: pred.y, at: now });
+          while (myPath.length && now - myPath[0].at > 2000) myPath.shift();
+          let age = -1;
+          for (let q = myPath.length - 1; q >= 0 && age < 0; q--) if (Math.hypot(myPath[q].x - sx, myPath[q].y - sy) < 0.4) age = now - myPath[q].at;
+          const lost = err > 0.4 && (age < 0 || age > 800);
+          if ((lost && err > 2.2) || inDoor || jammed) {
             pred.x = sx;
             pred.y = sy;
+            myPath = [];
           } else {
             // 마지막 위치를 보낸 지 얼마 안 됐으면 서버가 아직 모름 → 기다림
             const settled = now - sentPos.at > 300;
-            const k = movingIn || serverMoving || !settled ? (err > 1.2 ? dt * 3 : 0) : Math.min(1, dt * 6);
+            const k = movingIn || serverMoving || !settled ? (lost ? Math.min(1, dt * 10) : 0) : Math.min(1, dt * 6);
             pred.x += (sx - pred.x) * k;
             pred.y += (sy - pred.y) * k;
           }
