@@ -679,6 +679,12 @@ function Guide({ open, onClose }: { open: boolean; onClose: () => void }) {
             <li>맵은 판마다 학교·병원·감옥·저택 중 하나가 무작위로 나와요.</li>
           </ul>
         </section>
+        <p className={styles.credit}>
+          도트 그림 · Modern Interiors by{" "}
+          <a href="https://limezu.itch.io" target="_blank" rel="noreferrer">
+            LimeZu
+          </a>
+        </p>
       </div>
     </Modal>
   );

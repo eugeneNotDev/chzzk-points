@@ -8,6 +8,7 @@
 구매한 도트 원본과 assets/는 재배포 금지라 git에 올리지 않음(.gitignore).
 필요: Python 3, Pillow (pip install pillow)
 """
+import colorsys
 import json
 import re
 import os
@@ -136,6 +137,78 @@ SKINS = [
 LEGACY = os.path.join(SRC, "2_Characters", "Old", "Single_Characters_Legacy", "32x32")
 
 
+# 원본에 완성된 그림이 없어서 부위를 합쳐 만드는 스페셜 — 번호는 SKINS 뒤에 이어짐(중간에 끼워 넣으면 이미 뽑은 옷 번호가 밀림)
+MADE = [
+    ("개구리 잠옷", lambda: pajama("6_pajama_frog")), ("호랑이 잠옷", lambda: pajama("7_pajama_tiger")),
+    ("늑대 잠옷", lambda: pajama("7_pajama_tiger", (58, 62, 88), (150, 160, 186))), ("백호 잠옷", lambda: pajama("7_pajama_tiger", (92, 98, 124), (246, 248, 252))),
+    ("청소부", lambda: cleaner("Cleaner_boy")), ("청소부 2", lambda: cleaner("Cleaner_girl")),
+]
+
+
+def recolor(sheet, f):
+    out = sheet.copy()
+    px = out.load()
+    for y in range(out.height):
+        for x in range(out.width):
+            r, g, b, a = px[x, y]
+            if a:
+                px[x, y] = (*f(r, g, b), a)
+    return out
+
+
+def pajama(outfit, dark=None, light=None):
+    """꼬마 몸 + 동물 잠옷. dark·light를 주면 주황 털색을 그 색으로 바꿈"""
+    part = lambda d, f: img(os.path.join(CHARS, d, "32x32", f)).crop((0, 0, 768, 192))
+    suit = part("Outfits_kids", f"Outfit_kid_{outfit}_32x32.png")
+    if dark:
+        def fur(r, g, b):
+            h, s, _ = colorsys.rgb_to_hsv(r / 255, g / 255, b / 255)
+            if s < 0.35 or not 0.02 < h < 0.17:
+                return r, g, b
+            t = max(0, min(1, ((r * 0.3 + g * 0.59 + b * 0.11) / 255 - 0.25) / 0.5))
+            return tuple(round(a + (c - a) * t) for a, c in zip(dark, light))
+        suit = recolor(suit, fur)
+    sheet = Image.new("RGBA", (768, 192))
+    for layer in (part("Bodies_kids", "Body_2_kid_32x32.png"), part("Eyes_kids", "Eyes_kids_32x32_1.png"), suit):
+        sheet.alpha_composite(layer)
+    return legacy_strip(sheet)
+
+
+# 동작마다 머리가 위아래로 움직이는 정도(원본 16배율 도트, 줄 순서는 ANIM_ROWS). 방향이 넷 다 같으면 하나만, 다르면 오른쪽·위·왼쪽·아래
+_PICK_S, _PICK_F = [0, 0, 1, 2, 2, 1, 0, 0, 0, 0, 0, 0], [1, 1, 2, 3, 3, 2, 1, 1, 1, 1, 0, 0]
+HEAD_DY = [
+    [[0, 0, -1, -1, 0, 0]], [[0, -1, 0, 0, -1, 0]] * 3 + [[-1, 0, -1, -1, 0, -1]],
+    [[0, 0, 1, 0, 0, 0]], [[0, 1, 0]], [_PICK_S, _PICK_F, _PICK_S, _PICK_F],
+]
+
+
+def cleaner(name):
+    """걷기 그림이 없는 청소부 — 머리는 원본, 몸은 생성기 몸·옷(하늘색 윗옷, 흰 바지)의 동작을 씀"""
+    def cloth(r, g, b):
+        if max(r, g, b) < 112 and b >= r - 4 and abs(r - g) < 14:
+            return r, g, b  # 외곽선
+        h, _, _ = colorsys.rgb_to_hsv(r / 255, g / 255, b / 255)
+        l = r * 0.3 + g * 0.59 + b * 0.11
+        shirt, pants = ((140, 160, 214), (164, 182, 234), (194, 212, 242)), ((204, 200, 224), (236, 232, 246), (236, 232, 246))
+        ramp, t = (shirt, (l - 90) / 50) if 0.65 < h < 0.95 else (pants, (l - 85) / 30)
+        return ramp[int(max(0, min(0.999, t)) * 3)]
+    out = strip(os.path.join(CHARS, "Bodies", "32x32", "Body_32x32_02.png"))
+    out.alpha_composite(recolor(strip(os.path.join(CHARS, "Outfits", "32x32", "Outfit_01_32x32_01.png")), cloth))
+    heads = img(os.path.join(LEGACY, f"{name}_32x32.png"))
+    for row, (_, n) in enumerate(ANIM_ROWS):
+        per = n // 4
+        for i in range(n):
+            d, y = i // per, HEAD_DY[row][(i // per) % len(HEAD_DY[row])][i % per] * 2
+            cut = 46 + y  # 목 아래부터 몸
+            cell = out.crop((i * 32, row * 64, i * 32 + 32, row * 64 + 64))
+            cell.paste((0, 0, 0, 0), (0, 0, 32, cut))
+            cell.alpha_composite(heads.crop((d * 192, 64, d * 192 + 32, 64 + 46)).crop((0, max(0, -y), 32, 46)), (0, max(0, y)))
+            if row == 3:  # 맞기: 흰 테두리 → 붉게 → 원래 모습
+                cell = (white_outline, red_flash, lambda c: c)[i % per](cell)
+            out.paste(cell, (i * 32, row * 64))
+    return out
+
+
 def white_outline(cell):
     """그림 바깥쪽 한 칸 둘레를 흰색으로(맞을 때 번쩍)"""
     w, h = cell.size
@@ -165,7 +238,11 @@ def red_flash(cell):
 
 
 def skin_strip(name):
-    sheet = img(os.path.join(LEGACY, f"{name}_32x32.png"))
+    return legacy_strip(img(os.path.join(LEGACY, f"{name}_32x32.png")))
+
+
+def legacy_strip(sheet):
+    """둘째 줄 서 있기·셋째 줄 걷기만 있는 그림을 게임이 쓰는 줄 모양으로"""
     out = Image.new("RGBA", (STRIP_W, 64 * len(ANIM_ROWS)))
     idle = sheet.crop((0, 64, 24 * 32, 128))
     out.paste(idle, (0, 0))
@@ -205,15 +282,16 @@ def build_chars():
         counts[part] = len(items)
     out_dir = os.path.join(OUT_ASSETS, "chars", "skin")
     os.makedirs(out_dir, exist_ok=True)
-    rows = (len(SKINS) + THUMB_COLS - 1) // THUMB_COLS
+    skins = [(n, lambda f=f: skin_strip(f)) for f, n in SKINS] + MADE
+    rows = (len(skins) + THUMB_COLS - 1) // THUMB_COLS
     thumbs = Image.new("RGBA", (THUMB_COLS * 32, rows * 64))
-    for i, (name, _) in enumerate(SKINS):
-        s = skin_strip(name)
+    for i, (_, make) in enumerate(skins):
+        s = make()
         s.save(os.path.join(out_dir, f"{i}.png"))
         thumbs.paste(s.crop((18 * 32, 0, 19 * 32, 64)), ((i % THUMB_COLS) * 32, (i // THUMB_COLS) * 64))
     thumbs.save(os.path.join(OUT_ASSETS, "chars", "skin-thumbs.png"))
-    index["skin"] = [{"s": i, "v": 1, "c": "#888", "n": n} for i, (_, n) in enumerate(SKINS)]
-    counts["skin"] = len(SKINS)
+    index["skin"] = [{"s": i, "v": 1, "c": "#888", "n": n} for i, (n, _) in enumerate(skins)]
+    counts["skin"] = len(skins)
     with open(os.path.join(OUT_ASSETS, "chars", "index.json"), "w", encoding="utf-8") as f:
         json.dump({"cols": THUMB_COLS, "parts": index}, f, ensure_ascii=False)
     with open(os.path.join(ROOT, "src", "looks.json"), "w", encoding="utf-8") as f:
