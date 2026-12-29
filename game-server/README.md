@@ -12,7 +12,16 @@
 
 `assets/`(그림, 화면용 맵 정보)와 `src/maps/school.json`(서버용 맵 정보)이 생김.
 
-## 배포
+## 배포 (서울 서버)
+
+실시간 게임은 서울(AWS Lightsail) 서버에서 돎: `https://game.eugene4lpha.com`. 한국에서 Cloudflare로 가면 미국을 거쳐서 옮김.
+코드를 고쳤으면 `deploy.bat`을 두 번 누르면 묶어서 올리고 다시 켬(진행 중인 판은 끊김).
+처음 한 번은 `server-ip.txt`(고정 주소)와 `wolf-game.pem`(Lightsail 기본 키)이 이 폴더에 있어야 함 — 둘 다 git에 안 올라감.
+서버 설정은 `server/setup.sh`, 로그는 서버에서 `journalctl -u wolf-game`.
+
+## 그림 배포 (Cloudflare)
+
+맵·캐릭터 그림은 계속 Cloudflare에서 받음. 그림을 바꿨을 때만:
 
     npm install
     npx wrangler login

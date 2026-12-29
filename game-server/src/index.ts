@@ -63,6 +63,12 @@ export class Room extends DurableObject<Env> {
     const pair = new WebSocketPair();
     const [client, server] = [pair[0], pair[1]];
     server.accept();
+    this.attach(server);
+    return new Response(null, { status: 101, webSocket: client });
+  }
+
+  // 새로 들어온 연결 하나를 맡음 — 서울 서버(server/main.ts)도 이걸 부름
+  attach(server: WebSocket) {
     const conn: Conn = { ws: server, id: null, name: "", watch: false, admin: false };
     this.conns.add(conn);
     // 10초 안에 로그인 확인이 안 되면 끊음
@@ -84,7 +90,6 @@ export class Room extends DurableObject<Env> {
     server.addEventListener("close", onClose);
     server.addEventListener("error", onClose);
     this.startLoop();
-    return new Response(null, { status: 101, webSocket: client });
   }
 
   // 메뉴 "진행 중" — 주인이 참가를 눌러 둔 상태(모집 중)이거나 판이 도는 중. 혼자 하는 연습은 빼고.

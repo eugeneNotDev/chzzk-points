@@ -1,4 +1,4 @@
-// 늑대와 양떼 — 게임 서버(Cloudflare, game-server/)와의 연결과 받은 상태.
+// 늑대와 양떼 — 게임 서버(서울, game-server/)와의 연결과 받은 상태.
 // 판정은 전부 서버가 하고, 여기선 받은 상태를 모아두기만 함. 대기실 명단은 React가 구독(useWolf),
 // 매 틱 위치는 화면(캔버스)이 직접 읽음(React를 거치면 초당 15번 다시 그려져서 무거움).
 import { useSyncExternalStore } from "react";
@@ -10,12 +10,14 @@ import { API } from "./config";
 // 베타 전용으로 되돌리려면 import.meta.env.MODE !== "live"로(nav.ts의 beta: true, push 함수의 WOLF_PUBLIC도 같이)
 export const WOLF_ENABLED: boolean = true;
 
-// 게임 서버 주소 — Cloudflare에 배포하면 나오는 주소(https://wolf-game.<계정>.workers.dev)
+// 그림(맵·캐릭터) 주소 — Cloudflare. 게임 서버를 서울로 옮긴 뒤로는 그림만 여기서 받음
 // (로컬 테스트 땐 VITE_WOLF_HTTP로 바꿔 끼움 — 커밋하는 설정엔 안 넣음)
 export const WOLF_HTTP: string = import.meta.env.VITE_WOLF_HTTP || "https://wolf-game.eugene4lpha.workers.dev";
 // 로컬 테스트용 가짜 로그인 이름(?dev=이름) — VITE_WOLF_DEV=1로 빌드했을 때만. 서버도 DEV_AUTH일 때만 받아줌
 const DEV_NAME = import.meta.env.VITE_WOLF_DEV === "1" ? new URLSearchParams(location.search).get("dev") : null;
-const WOLF_WS = WOLF_HTTP.replace(/^http/, "ws") + "/ws";
+// 실시간 게임 서버 — 서울(AWS Lightsail, game-server/deploy.bat으로 올림). Cloudflare는 한국에서 가면 미국을 거쳐서 느렸음
+const WOLF_GAME: string = import.meta.env.VITE_WOLF_HTTP || "https://game.eugene4lpha.com";
+const WOLF_WS = WOLF_GAME.replace(/^http/, "ws") + "/ws";
 
 // 외형 — 캐릭터 생성기 부위 번호(개수는 게임 서버의 chars/index.json). acc는 -1이면 액세서리 없음
 // skin: 스페셜 외형(-1 없음, 있으면 그것만 통째로 입음) · oc·hc·ac: 옷·머리·액세서리 물들이기(0 원래 색)
@@ -370,7 +372,7 @@ export function useWolfLive() {
     refetchInterval: 30_000,
     retry: false,
     queryFn: async () => {
-      const res = await fetch(`${WOLF_HTTP}/live`);
+      const res = await fetch(`${WOLF_GAME}/live`);
       if (!res.ok) throw new Error(String(res.status));
       return ((await res.json()) as { live: boolean }).live;
     },
