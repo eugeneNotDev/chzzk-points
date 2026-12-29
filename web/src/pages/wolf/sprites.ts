@@ -106,6 +106,7 @@ export type Assets = {
   objects: CanvasImageSource; // 임무 물건·사물함만 따로 모은 그림(빛 테두리용)
   front: CanvasImageSource; // 캐릭터 앞에 그려질 벽 앞면·가구만 모은 투명 그림
   doorH: HTMLImageElement | null; // 가로 출입구 유리 미닫이문(64×64, 8프레임 닫힘→열림). 없는 맵이면 null
+  box: HTMLImageElement | null; // 아이템 상자(32×64, 12프레임 — 0 닫힘 · 1~5 열리는 중 · 6 열림)
   doorV: HTMLImageElement | null; // 세로 출입구 문 옆면(4×64 띠)
   info: MapInfo;
   chars: CharIndex;
@@ -132,7 +133,8 @@ export function loadAssets(mapId = "school"): Promise<Assets> {
       charsP,
       loadImage(`${WOLF_HTTP}/maps/${mapId}-door-h.png`).catch(() => null),
       loadImage(`${WOLF_HTTP}/maps/${mapId}-door-v.png`).catch(() => null),
-    ]).then(([map, objects, front, info, chars, doorH, doorV]) => ({ map, objects, front, info, chars, doorH, doorV }));
+      loadImage(`${WOLF_HTTP}/maps/box.png`).catch(() => null),
+    ]).then(([map, objects, front, info, chars, doorH, doorV, box]) => ({ map, objects, front, info, chars, doorH, doorV, box }));
     cache.set(mapId, p);
     p.catch(() => cache.delete(mapId));
   }

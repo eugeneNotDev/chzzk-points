@@ -39,7 +39,7 @@ export type Rules = {
   tickHz: number; gameSec: number; releaseSec: number; rageSec: number; taskSec: number; lockerUses: number; catchDist: number;
   sprintMul?: number; sprintSec?: number; sprintCooldown?: number;
   boardDist?: number; boardBreakSec?: number; boardStunSec?: number; doorCooldown?: number;
-  itemChance?: number; extRange?: number; extAngle?: number; extSec?: number; extSlowMul?: number; bananaSlipSec?: number;
+  boxSec?: number; boxDist?: number; extRange?: number; extAngle?: number; extSec?: number; extSlowMul?: number; bananaSlipSec?: number;
   winReward?: number; ghostReward?: number; taskReward?: number; taskRewardMax?: number; ghostTaskReward?: number; ghostTaskRewardMax?: number;
   questReward?: number;
   dangerRange?: number; dangerRangeRage?: number; wolfView?: number; catchDistY?: number; whiffStunSec?: number;
@@ -52,8 +52,8 @@ export type Rules = {
 };
 // 상태 한 줄: [번호, x×100, y×100, 방향, 상태비트, 임무진행 0~100, 든 아이템(0 없음, 1~ ITEMS 순서)]
 export type Row = [number, number, number, number, number, number, number?];
-export const F = { moving: 1, ghost: 2, locker: 4, wolf: 8, ping: 16, task: 32, stun: 64, ext: 128, hurt: 256 } as const;
-// 임무 보상 아이템 — 순서는 서버(game-server/src/game.ts의 ITEMS)와 같아야 함
+export const F = { moving: 1, ghost: 2, locker: 4, wolf: 8, ping: 16, task: 32, stun: 64, ext: 128, hurt: 256, box: 512 } as const;
+// 상자에서 나오는 아이템 — 순서는 서버(game-server/src/game.ts의 ITEMS)와 같아야 함
 export const ITEMS = ["ext", "drink", "banana", "alarm", "key", "xray", "charm"] as const;
 export type ItemKind = (typeof ITEMS)[number];
 export const ITEM_INFO: Record<ItemKind, { icon: string; name: string; desc: string }> = {
@@ -67,7 +67,8 @@ export const ITEM_INFO: Record<ItemKind, { icon: string; name: string; desc: str
 };
 // b: 문 상태(번호 순서대로 한 글자씩 — 0 열림 · 1 닫힘 · 2 부서짐) · ba: 바나나 껍질 [x, y, …] · al: 알람시계 [x, y, 울리는중, …] (×100)
 // tr: 덫 6개씩 [x×100, y×100, 상태(0 까는 중·1 작동·2 걸림), 풀어 주는 진행 0~100, 혼자 빠져나오기까지 초×10, 걸린 사람 번호(-1)]
-export type Snap = { at: number; ts?: number; ph: Phase; tl: number; pu: number; p: Row[]; b?: string; ba?: number[]; al?: number[]; tr?: number[]; lo?: boolean; gd?: number }; // gd: 한 대 버티기 남은 초(-1이면 2대 규칙) · // lo: 유령이 불을 꺼서 늑대 시야가 좁은 동안
+// bx: 아이템 상자 4개씩 [칸 x, 칸 y, 상태(0 닫힘 · 1 여는 중 · 2 열림), 진행 0~100]
+export type Snap = { bx?: number[]; at: number; ts?: number; ph: Phase; tl: number; pu: number; p: Row[]; b?: string; ba?: number[]; al?: number[]; tr?: number[]; lo?: boolean; gd?: number }; // gd: 한 대 버티기 남은 초(-1이면 2대 규칙) · // lo: 유령이 불을 꺼서 늑대 시야가 좁은 동안
 // 이모티콘(소통) — 숫자키 1~8 · 폰은 말풍선 버튼. 순서는 게임 서버 RULES.emoteCount와 맞춤
 export const EMOTES = [
   { icon: "👋", text: "안녕" },
@@ -89,6 +90,7 @@ export type GameEvent =
   | { e: "slip"; i: number; x: number; y: number } | { e: "swing"; i: number; d: number; hit: boolean } | { e: "alarm"; x: number; y: number } | { e: "charm"; i: number; w: number } | { e: "hurt"; i: number; w: number }
   | { e: "emote"; i: number; k: number }
   | { e: "trap"; i: number; x: number; y: number } | { e: "trapped"; i: number } | { e: "freed"; i: number; by: number } | { e: "disarm"; i: number; x: number; y: number }
+  | { e: "box"; i: number; k: number; it: ItemKind }
   | { e: "quest"; i: number } | { e: "fake"; i: number } | { e: "lights"; i: number }
   | { e: "search"; i: number; l: number; found: boolean };
 
@@ -265,7 +267,7 @@ function onMessage(data: string) {
       break;
     case "s": {
       const snap: Snap = { at: performance.now(), ts: typeof m.ts === "number" ? m.ts : undefined, ph: m.ph as Phase, tl: m.tl as number, pu: m.pu as number, p: m.p as Row[], b: typeof m.b === "string" ? m.b : "",
-        ba: Array.isArray(m.ba) ? (m.ba as number[]) : [], al: Array.isArray(m.al) ? (m.al as number[]) : [], tr: Array.isArray(m.tr) ? (m.tr as number[]) : [], lo: m.lo === 1, gd: typeof m.gd === "number" ? m.gd : 0 };
+        ba: Array.isArray(m.ba) ? (m.ba as number[]) : [], al: Array.isArray(m.al) ? (m.al as number[]) : [], tr: Array.isArray(m.tr) ? (m.tr as number[]) : [], bx: Array.isArray(m.bx) ? (m.bx as number[]) : [], lo: m.lo === 1, gd: typeof m.gd === "number" ? m.gd : 0 };
       if (snap.ts !== undefined) noteArrival(snap.at, snap.ts);
       live.snaps.push(snap);
       if (live.snaps.length > 14) live.snaps.shift();

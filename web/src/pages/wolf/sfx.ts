@@ -2,7 +2,7 @@
 // 크기는 상점 알림음과 비슷하게 파일에서 맞춰 둠. 설정의 효과음 크기를 곱해서 냄.
 import { getSettings } from "./settings";
 
-const NAMES = ["skill-warn", "skill-ok", "skill-fail", "task-start", "task-done", "caught", "hunt", "heartbeat", "locker-in", "locker-out", "sprint", "board-drop", "board-break", "door-open", "item-get", "item-use", "spray", "slip", "alarm", "charm", "swing", "locker-search", "trap-set", "trap-snap", "lights-out", "signal", "wound"] as const;
+const NAMES = ["skill-warn", "skill-ok", "skill-fail", "task-start", "task-done", "caught", "hunt", "heartbeat", "locker-in", "locker-out", "sprint", "board-drop", "board-break", "door-open", "item-get", "item-use", "spray", "slip", "alarm", "charm", "swing", "locker-search", "trap-set", "trap-snap", "lights-out", "signal", "wound", "box-knock", "box-open"] as const;
 export type SfxName = (typeof NAMES)[number];
 
 let ctx: AudioContext | null = null;
@@ -68,6 +68,7 @@ export function playSfx(name: SfxName, volume = 1) {
   if (!c || !buf || c.state !== "running") return;
   const src = c.createBufferSource();
   src.buffer = buf;
+  if (name === "box-knock") src.playbackRate.value = 0.9 + Math.random() * 0.2; // 덜컹덜컹 되풀이될 때 똑같이 안 들리게
   const gain = c.createGain();
   gain.gain.value = Math.max(0, Math.min(1, v));
   src.connect(gain).connect(c.destination);

@@ -4,11 +4,12 @@
 // 그리는 순서: 맵 → 임무 지점 빛 → 캐릭터(아래쪽이 앞) → 어둠(내 주변만 밝음) → 이름표·경고 표시.
 // 임무 안내·진행 막대·스킬 체크는 캔버스 위에 겹친 HTML(TaskOverlay).
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as RPointerEvent } from "react";
-import { DoorClosed, DoorOpen, EyeOff, HandHelping, Hammer, Hand, Ghost, LightbulbOff, MessageCircle, Search, Target, Wrench, Zap } from "lucide-react";
+import { DoorClosed, DoorOpen, EyeOff, HandHelping, Hammer, Hand, Ghost, LightbulbOff, MessageCircle, PackageOpen, Search, Target, Wrench, Zap } from "lucide-react";
 import { EMOTES, F, ITEM_INFO, ITEMS, live, send, wolfState, type GameEvent, type ItemKind, type MapInfo, type Row, type Rules, type Snap } from "../../lib/wolf";
 import { animRect, characterSheet, frameRect, FRAME_H, FRAME_W, TILE, type Assets } from "./sprites";
 import { setBgm, setBgmNear } from "./bgm";
 import { BREAK_STAGES, breakFxDone, DOOR_V, drawBreakFx, drawBreakH, drawBreakV, drawDoorV, type BreakFx } from "./doorBreak";
+import { boxKnock, boxOpened, chestY, drawBox, drawBoxFx, newBoxFx, type BoxFx } from "./boxFx";
 import { playSfx, setSfxDuck, unlockSfx } from "./sfx";
 import { actionOf, getSettings, heartVibrate, keyLabel } from "./settings";
 import styles from "./Wolf.module.css";
@@ -126,7 +127,7 @@ function makeMover(info: MapInfo) {
   return Object.assign(mover, { hit });
 }
 
-type Hint = { kind: "task" | "locker" | "inLocker" | "open" | "board" | "break" | "stuck" | "rescue" | "disarm"; text: string } | null;
+type Hint = { kind: "task" | "locker" | "inLocker" | "open" | "board" | "break" | "stuck" | "rescue" | "disarm" | "box"; text: string } | null;
 type SkillResult = "ok" | "fail" | null;
 
 export function GameCanvas({ assets, onEvent }: Props) {
@@ -218,7 +219,7 @@ export function GameCanvas({ assets, onEvent }: Props) {
     if (row[4] & F.task) return; // 임무 중엔 스킬 체크에만 씀 — 연타하다 임무가 꺼지지 않게(그만두려면 움직이기)
     const k = hintKind.current;
     if (k === "locker" || k === "inLocker") send({ t: "locker" });
-    else if (k === "task" || k === "board" || k === "rescue" || k === "disarm") toggleTask();
+    else if (k === "task" || k === "board" || k === "rescue" || k === "disarm" || k === "box") toggleTask();
   }
 
   // 임무 시작/그만두기 — 지금 임무 중이면 그만두고, 아니면 시작(폰 임무 버튼도 이걸 씀)
@@ -367,6 +368,10 @@ export function GameCanvas({ assets, onEvent }: Props) {
     // 문마다 마지막 상태와 바뀐 시각 — 여닫히는 그림을 짧게 움직이려고
     const doorAnim = (info.boards ?? []).map(() => ({ st: "0", at: 0 }));
     (info.boards ?? []).forEach((b, k) => b.tiles.forEach(([x, y]) => boardTile.set(y * info.w + x, k)));
+    // 아이템 상자 — 서버가 판마다 자리를 정해 보냄. 상자가 놓인 칸은 막힘(서버와 같게)
+    let boxFx: BoxFx[] = [];
+    let boxKey = "";
+    const boxOn = (x: number, y: number) => boxFx.some((b) => b.x === x && b.y === y);
     const pred = { x: 0, y: 0, dir: 3, init: false };
     // 로컬 테스트 빌드에서만 자동 테스트가 내 예측 위치를 읽을 수 있게
     if (import.meta.env.VITE_WOLF_DEV === "1") (window as unknown as Record<string, unknown>).__wolfPred = pred;
@@ -548,6 +553,8 @@ export function GameCanvas({ assets, onEvent }: Props) {
         const rowOf = (i: number) => lastRows?.find((r) => r[0] === i);
         const myRow = st.you != null ? rowOf(st.you) : undefined;
         const povId = st.watch || st.spec ? st.players.find((p) => p.id === (st.watch ? st.followId : st.spec))?.i : st.you;
+        // 상자 소리 — 가까울수록 크고 12칸 넘게 떨어지면 안 들림(늑대가 소리로만 눈치채게)
+        const boxVol = (b: BoxFx) => (myRow ? Math.max(0, 1 - Math.hypot(b.x + 0.5 - myRow[1] / 100, b.y + 0.5 - myRow[2] / 100) / 12) ** 1.3 : 0.6);
         // 내 위치에서 멀수록 작게(최소 0.2)
         const volAt = (x: number, y: number, base = 1) =>
           myRow ? base * Math.max(0.2, 1 - Math.hypot(x - myRow[1] / 100, y - myRow[2] / 100) / 22) : base * 0.6;
@@ -564,7 +571,17 @@ export function GameCanvas({ assets, onEvent }: Props) {
             playSfx("signal", 0.85);
           }
         }
-        if (e.e === "got" && e.i === st.you) playSfx("item-get", 0.9);
+        // 아이템 받는 소리는 상자에서 튀어나온 아이템이 내게 들어올 때(열린 뒤 1.3초) 맞춰서
+        if (e.e === "got" && e.i === st.you) {
+          if (!boxFx.some((b) => b.by === e.i && now - b.openAt < 200)) playSfx("item-get", 0.9);
+        }
+        if (e.e === "box") {
+          const b = boxFx[e.k];
+          if (b) {
+            boxOpened(b, now, e.i, ITEM_INFO[e.it]?.icon ?? null);
+            playSfx("box-open", boxVol(b));
+          }
+        }
         else if (e.e === "swing") {
           const r = rowOf(e.i);
           if (r) {
@@ -788,7 +805,7 @@ export function GameCanvas({ assets, onEvent }: Props) {
             const speed = wolf ? (rage ? rules.wolfRageSpeed : rules.wolfSpeed) * slow : ghost ? rules.ghostSpeed : rules.sheepSpeed * (now < hurtRunUntil ? (rules.hurtMul ?? rules.sprintMul ?? 1) : sprinting ? (rules.sprintMul ?? 1) : 1);
             // 닫힌 문 칸은 유령 빼고 다 막힘(서버와 같게)
             const bx = pred.x, by = pred.y;
-            const shut = ghost ? undefined : (x: number, y: number) => boardTile.get(y * info.w + x) !== undefined && (snap.b ?? "")[boardTile.get(y * info.w + x)!] === "1";
+            const shut = ghost ? undefined : (x: number, y: number) => boxOn(x, y) || boardTile.get(y * info.w + x) !== undefined && (snap.b ?? "")[boardTile.get(y * info.w + x)!] === "1";
             // 벽을 뚫지 않게 0.05초씩 나눠서
             for (let left = walkDt; left > 1e-4; left -= 0.05) move(pred, mx * speed * Math.min(left, 0.05), my * speed * Math.min(left, 0.05), rules.radius, ghost, shut);
             // 바라보는 방향은 실제로 움직인 쪽(벽에 비스듬히 밀며 미끄러질 때 뒷걸음질 안 하게) — 막혀서 못 움직이면 누르는 쪽
@@ -813,7 +830,7 @@ export function GameCanvas({ assets, onEvent }: Props) {
               return bk !== undefined && (snap.b ?? "")[bk] === "1";
             });
           // 벽·가구에 겹쳐 있으면(숨는 곳에서 나올 때 등) 서버가 빼 준 자리로
-          const jammed = !ghost && move.hit(pred.x, pred.y, r0 - 0.06);
+          const jammed = !ghost && move.hit(pred.x, pred.y, r0 - 0.06, boxOn);
           // 서버 위치는 통신 시간만큼 늦게 오니까, 내가 방금 지나온 길 위에 있으면 정상 — 뒤로 끌어당기지 않음.
           // (예전엔 거리만 봐서, 통신이 느린 사람은 질주하면 정상적으로 달려도 뒤로 끌려가 멈칫했음)
           // 지나온 길에 없거나(서버가 거절·밀어냄) 0.8초 넘게 뒤처져 있으면 진짜 어긋난 것
@@ -1132,6 +1149,34 @@ export function GameCanvas({ assets, onEvent }: Props) {
           },
         });
       }
+      // 아이템 상자
+      const bxArr = snap.bx ?? [];
+      {
+        let key = "";
+        for (let i = 0; i + 3 < bxArr.length; i += 4) key += `${bxArr[i]},${bxArr[i + 1]};`;
+        if (key !== boxKey) {
+          boxKey = key;
+          boxFx = [];
+          for (let i = 0; i + 3 < bxArr.length; i += 4) boxFx.push(newBoxFx(bxArr[i], bxArr[i + 1], bxArr[i + 2] === 2));
+        }
+        boxFx.forEach((b, k) => {
+          const st2 = bxArr[k * 4 + 2];
+          // 열렸다는 소식을 놓쳤으면(다시 접속 등) 열린 모습으로만
+          if (st2 === 2 && b.openAt === -1 && !live.events.some((e) => e.e === "box" && e.k === k)) b.openAt = -Infinity;
+          const prog = st2 === 1 ? bxArr[k * 4 + 3] / 100 : -1;
+          if (prog >= 0 && boxKnock(b, now, prog)) {
+            const d = me ? Math.hypot(b.x + 0.5 - me.x, b.y + 0.5 - me.y) : 5;
+            if (d < 12) playSfx("box-knock", Math.max(0, 1 - d / 12) ** 1.3 * (0.75 + 0.25 * prog));
+          }
+          const img = assets.box;
+          if (img) items.push({ key: b.y + 0.8, draw: () => drawBox(g, img, b, now, prog) });
+          // 떠 있던 아이템이 들어오는 순간
+          if (b.by === st.you && b.openAt > 0 && b.icon && now - b.openAt >= 1330) {
+            b.by = -2;
+            playSfx("item-get", 0.9);
+          }
+        });
+      }
       // 덫 — 모두에게 보임(어둠 속이면 시야 안에서만). 걸린 사람 번호·남은 시간·풀어 주는 진행
       const trArr = snap.tr ?? [];
       const trapKeys = new Set<string>();
@@ -1347,7 +1392,7 @@ export function GameCanvas({ assets, onEvent }: Props) {
             ? animRect("hurt", p.dir, Math.min(2, Math.floor((now - wd.at) / 120)))
             : lg && hk < 1
             ? animRect("hit", swingDir, Math.min(5, Math.floor(hk * 6)))
-            : (p.flags & F.task && !(p.flags & F.moving)) || (p.flags & F.wolf && p.flags & F.stun && placing(p.x, p.y))
+            : (p.flags & (F.task | F.box) && !(p.flags & F.moving)) || (p.flags & F.wolf && p.flags & F.stun && placing(p.x, p.y))
               ? animRect("pickup", p.dir, Math.floor((t + p.idx * 0.37) * 8))
               : frameRect(p.dir, (p.flags & F.moving) !== 0, t + p.idx * 0.13);
         const drawChar = (alpha: number) => {
@@ -1625,6 +1670,20 @@ export function GameCanvas({ assets, onEvent }: Props) {
         }
       }
 
+      // 상자에서 나오는 빛과 아이템 — 시야 안에서만, 어둠 위에
+      if (boxFx.length) {
+        g.save();
+        g.setTransform(s, 0, 0, s, ox, oy);
+        g.imageSmoothingEnabled = false;
+        boxFx.forEach((b, k) => {
+          const d = me ? Math.hypot(b.x + 0.5 - me.x, b.y + 0.5 - me.y) : 0;
+          const a = me ? Math.min(1, Math.max(0, (radius * 0.9 - d) / 1.2)) : 1;
+          const o = b.openAt > 0 ? list.find((p) => p.idx === b.opener) : undefined;
+          drawBoxFx(g, b, now, bxArr[k * 4 + 2] === 1 ? bxArr[k * 4 + 3] / 100 : -1, a, o ? { x: o.x * TILE, y: chestY(o.y) } : null);
+        });
+        g.restore();
+      }
+
       // 바나나 껍질 — 시야 안이면 어둠 위에 한 번 더 그려서(빛 가장자리에서도) 또렷하게 보이게
       if (me) {
         const ba = snap.ba ?? [];
@@ -1714,6 +1773,28 @@ export function GameCanvas({ assets, onEvent }: Props) {
           g.beginPath();
           g.roundRect(bx, by2, Math.max(h, w * Math.min(1, Math.max(0, v))), h, h / 2);
           g.fill();
+        }
+        // 상자 여는 중 — 이름표 아래 초록 막대
+        if (p.flags & F.box) {
+          let bp = -1, bd = 2;
+          boxFx.forEach((b, k) => {
+            const d = Math.hypot(b.x + 0.5 - p.x, b.y + 0.5 - p.y);
+            if (bxArr[k * 4 + 2] === 1 && d < bd) {
+              bd = d;
+              bp = bxArr[k * 4 + 3] / 100;
+            }
+          });
+          if (bp >= 0) {
+            const w = 46 * udpr, h = 5 * udpr, x0 = sx - w / 2, y0 = sy + 11 * udpr;
+            g.fillStyle = "rgba(10,12,20,0.85)";
+            g.beginPath();
+            g.roundRect(x0 - 1.5 * udpr, y0 - 1.5 * udpr, w + 3 * udpr, h + 3 * udpr, 4 * udpr);
+            g.fill();
+            g.fillStyle = "#3ee6a8";
+            g.beginPath();
+            g.roundRect(x0, y0, Math.max(h, w * bp), h, h / 2);
+            g.fill();
+          }
         }
         // 남이 임무 중이면 이름표 아래 얇은 진행선
         if (p.flags & F.task && p.idx !== st.you) {
@@ -1997,6 +2078,9 @@ export function GameCanvas({ assets, onEvent }: Props) {
           trapNear = { prog: trArr[i + 3] };
         }
       }
+      // 열 수 있는 상자(서버 nearBox와 같은 판정) — 남이 열고 있으면 안 됨
+      const opening = !!me && (me.flags & F.box) !== 0;
+      const boxNear = !!me && !iAmWolf && !iAmGhost && snap.ph === "play" && boxFx.some((b, k) => (bxArr[k * 4 + 2] === 0 || (opening && bxArr[k * 4 + 2] === 1)) && Math.hypot(b.x + 0.5 - me!.x, b.y + 0.5 - me!.y) <= (rules?.boxDist ?? 1.35));
       const inLocker = !!povRow && (povRow[4] & F.locker) !== 0;
       if (!pov || (!me && !inLocker)) setHintOnce(null);
       else if (inLocker) {
@@ -2015,6 +2099,7 @@ export function GameCanvas({ assets, onEvent }: Props) {
       else if (myTask) setHintOnce(null);
       else if (hideFirst) setHintOnce({ kind: "locker", text: `사물함에 숨기 · 남은 ${st.lockersLeft}번` });
       else if (trapNear) setHintOnce({ kind: "disarm", text: trapNear.prog > 0 ? "덫 해체하는 중…" : "덫 해체" });
+      else if (boxNear) setHintOnce({ kind: "box", text: opening ? "상자 여는 중…" : "상자 열기" });
       else if (nearTask >= 0) setHintOnce({ kind: "task", text: info.tasks[nearTask].name });
       else if (nearBoard >= 0) setHintOnce({ kind: "board", text: (snap.b ?? "")[nearBoard] === "1" ? "문 열기" : "문 닫기" });
       else if (canHide) setHintOnce({ kind: "locker", text: `사물함에 숨기 · 남은 ${st.lockersLeft}번` });
@@ -2122,6 +2207,7 @@ export function GameCanvas({ assets, onEvent }: Props) {
             {hint.kind === "task" && <small>눌러서 임무 시작</small>}
             {hint.kind === "inLocker" && <small>{TOUCH ? "숨기를 누르면 나가요" : `${keyLabel(getSettings().keys.act)}를 누르면 나가요`}</small>}
             {hint.kind === "disarm" && <small>{wolfState().rules?.trapDisarmSec ?? 3}초 걸려요 · 움직이면 처음부터</small>}
+            {hint.kind === "box" && <small>{wolfState().rules?.boxSec ?? 4}초 걸려요 · 덜컹거리는 소리가 근처 늑대에게 들려요</small>}
             {hint.kind === "open" && <small>안에 플레이어가 있으면 잡혀요</small>}
             {hint.kind === "board" && <small>{roleUi === "ghost" ? `유령은 ${wolfState().rules?.ghostDoorCooldown ?? 20}초마다 한 번` : hint.text === "문 닫기" ? "닫히면 아무도 못 지나가요 · 늑대는 부숴야 해요" : "닫힌 문은 나도 못 지나가요"}</small>}
             {hint.kind === "break" && <small>{wolfState().rules?.boardBreakSec ?? 2.5}초 동안 제자리에서 부숴요</small>}
@@ -2172,7 +2258,7 @@ export function GameCanvas({ assets, onEvent }: Props) {
         </div>
         {(() => {
           const wolf = roleUi === "wolf";
-          const actReady = !!hint && (hint.kind === "task" || hint.kind === "board" || hint.kind === "break" || hint.kind === "rescue" || hint.kind === "disarm");
+          const actReady = !!hint && (hint.kind === "task" || hint.kind === "board" || hint.kind === "break" || hint.kind === "rescue" || hint.kind === "disarm" || hint.kind === "box");
           const hideReady = !!hint && (hint.kind === "locker" || hint.kind === "inLocker" || hint.kind === "open");
           const door = hint?.kind === "board";
           const act = wolf
@@ -2183,6 +2269,8 @@ export function GameCanvas({ assets, onEvent }: Props) {
               ? { icon: <HandHelping />, label: "구출" }
               : hint?.kind === "disarm"
                 ? { icon: <Wrench />, label: "해체" }
+              : hint?.kind === "box"
+                ? { icon: <PackageOpen />, label: "열기" }
               : door
                 ? { icon: hint!.text === "문 닫기" ? <DoorClosed /> : <DoorOpen />, label: "문" }
               : { icon: <Wrench />, label: "임무" };

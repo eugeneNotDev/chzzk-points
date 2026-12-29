@@ -609,7 +609,7 @@ function Guide({ open, onClose }: { open: boolean; onClose: () => void }) {
 
         <section className={styles.gSec}>
           <h5>
-            아이템 <small>임무를 끝내면 가끔 받아요 · 한 번에 하나, 새로 받으면 바뀌어요</small>
+            아이템 <small>벽 쪽에 놓인 나무 상자를 {rules?.boxSec ?? 4}초 동안 열면 하나 나와요 · 상자 자리는 판마다 달라요 · 한 번에 하나, 새로 받으면 바뀌어요</small>
           </h5>
           <ul className={styles.gItems}>
             {ITEMS.map((it) => (
@@ -1724,7 +1724,7 @@ function WatchLobby() {
                 <li>
                   <kbd>{keyLabel(DEFAULT_SETTINGS.keys.item)}</kbd>
                   <p>
-                    아이템 — 임무를 끝내면 가끔 받아요 (🧯🍌⏰🧿 등)
+                    아이템 — 벽 쪽 나무 상자를 열면 하나 나와요 (🧯🍌⏰🧿 등)
                   </p>
                 </li>
                 <li>
