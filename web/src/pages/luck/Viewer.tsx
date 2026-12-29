@@ -43,7 +43,7 @@ export function Viewer({ pub, st }: { pub: Pub; st: MyState }) {
 
   return (
     <>
-      <PageHead title="운세" desc="카드 세 장을 고르면 유진 알파가 방송에서 풀이해드려요." />
+      <PageHead title="운세" desc="징표 세 개를 뽑으면 유진 알파가 방송에서 풀이해드려요." />
       {picking ? (
         <div className={styles.cabinet}><Deck key={pub.turn} busy={busy} onDone={(cards) => call({ action: "choose", cards })} /></div>
       ) : (
@@ -52,7 +52,7 @@ export function Viewer({ pub, st }: { pub: Pub; st: MyState }) {
           <div className={styles.side}>{mine ? <Letters st={st} busy={busy} call={call} /> : <Join pub={pub} st={st} busy={busy} call={call} />}</div>
         </div>
       )}
-      <p className={styles.credit}>물건 모델: {CREDITS}</p>
+      <p className={styles.credit}>3D 모델: {CREDITS}</p>
     </>
   );
 }
@@ -65,7 +65,7 @@ function Join({ pub, st, busy, call }: { pub: Pub; st: MyState; busy: boolean; c
     s === "wait" ? [st.mine!.ahead ? `앞에 ${st.mine!.ahead}명 있어요` : "바로 다음 차례예요", "차례가 되면 카드 고르는 화면으로 바뀌어요.\n이 화면을 켜두고 방송을 봐주세요."]
     : s === "now" ? ["곧 시작해요", "잠시만 기다려 주세요."]
     : s === "done" ? ["오늘 운세를 봤어요", "하루에 한 번 볼 수 있어요.\n내일 아침 6시부터 다시 신청할 수 있어요."]
-    : pub.taking ? [`${isNewYear() ? "올해" : "오늘의"} 운세,\n카드 세 장으로 봐드려요`, `${st.waiting ? `지금 ${st.waiting}명이 기다리고 있어요.` : "아직 기다리는 네루가 없어요."}\n차례가 되면 카드 36장 중 3장을 직접 골라요.`]
+    : pub.taking ? [`${isNewYear() ? "올해" : "오늘의"} 운세,\n징표 세 개로 봐드려요`, `${st.waiting ? `지금 ${st.waiting}명이 기다리고 있어요.` : "아직 기다리는 네루가 없어요."}\n차례가 되면 카드 36장 중 3장을 골라요.\n카드마다 징표가 하나씩 숨어 있어요.`]
     : ["지금은 신청을 받지 않아요", "유진 알파가 방송에서 신청을 열면\n이 화면에서 바로 신청할 수 있어요."];
   return (
     <div className={styles.panel}>

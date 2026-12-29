@@ -28,7 +28,7 @@ export function Console({ pub, st }: { pub: Pub; st: OwnerState }) {
             <div className={styles.tabs}>
               {TOPICS.map((t, i) => <button key={t} type="button" aria-pressed={i === topic} onClick={() => setTopic(i)}>{t}</button>)}
             </div>
-            {pub.phase === "idle" && <button type="button" className={styles.plain} onClick={() => setPractice(draw())}>다른 물건 뽑기</button>}
+            {pub.phase === "idle" && <button type="button" className={styles.plain} onClick={() => setPractice(draw())}>다른 징표 뽑기</button>}
           </div>
           {!items || !r ? (
             <p className={styles.empty}>네루가 카드를 고르면 여기에 풀이가 나와요</p>
@@ -146,7 +146,7 @@ function Control({ pub, st }: { pub: Pub; st: OwnerState }) {
           ) : (
             <>
               <button type="button" className={pub.chat ? "" : styles.step} disabled={busy} onClick={step}>
-                {doors < 3 ? `${["첫", "두", "세"][doors]} 번째 칸 열기` : pub.chat ? "물건 뜻으로 돌아가기" : "쪽지로 넘어가기"}
+                {doors < 3 ? `${["첫", "두", "세"][doors]} 번째 칸 열기` : pub.chat ? "징표 뜻으로 돌아가기" : "쪽지로 넘어가기"}
               </button>
               {pub.chat && <button type="button" disabled={busy || !on.length} onClick={() => call({ action: "air", turn: pub.turn, ids: [] })}>쪽지 내리기</button>}
             </>
