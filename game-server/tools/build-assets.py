@@ -141,7 +141,7 @@ LEGACY = os.path.join(SRC, "2_Characters", "Old", "Single_Characters_Legacy", "3
 MADE = [
     ("개구리 잠옷", lambda: pajama("6_pajama_frog")), ("호랑이 잠옷", lambda: pajama("7_pajama_tiger")),
     ("늑대 잠옷", lambda: pajama("7_pajama_tiger", (58, 62, 88), (150, 160, 186))), ("백호 잠옷", lambda: pajama("7_pajama_tiger", (92, 98, 124), (246, 248, 252))),
-    ("청소부", lambda: cleaner("Cleaner_boy")), ("청소부 2", lambda: cleaner("Cleaner_girl")),
+    ("청소부", lambda: cleaner("Cleaner_boy")), ("청소부 2", lambda: cleaner("Cleaner_girl")), ("늑대 가죽 망토", lambda: pelt()),
 ]
 
 
@@ -203,6 +203,136 @@ def cleaner(name):
             cell = out.crop((i * 32, row * 64, i * 32 + 32, row * 64 + 64))
             cell.paste((0, 0, 0, 0), (0, 0, 32, cut))
             cell.alpha_composite(heads.crop((d * 192, 64, d * 192 + 32, 64 + 46)).crop((0, max(0, -y), 32, 46)), (0, max(0, y)))
+            if row == 3:  # 맞기: 흰 테두리 → 붉게 → 원래 모습
+                cell = (white_outline, red_flash, lambda c: c)[i % per](cell)
+            out.paste(cell, (i * 32, row * 64))
+    return out
+
+
+# ── 늑대 가죽 망토 ── 직접 그린 머리 가죽·망토(16배율 도트). 사람 몸·옷 동작 위에 머리 위치를 따라 붙임
+# 글자: O 외곽선 · H A B C 털(밝은 → 어두운) · W 흰 털 · N 검정 · P 귀 안 · T 이빨 · R 금색 고리. 앞의 숫자는 시작 줄
+PELT_COLORS = {
+    "O": (58, 58, 80), "H": (196, 204, 224), "A": (160, 170, 196), "B": (122, 131, 160), "C": (92, 98, 126),
+    "W": (242, 240, 248), "N": (42, 38, 56), "P": (224, 142, 152), "T": (255, 255, 255), "R": (226, 176, 70),
+}
+PELT = {  # 방향: (망토, 머리) — 0 오른쪽 · 1 위 · 3 아래(왼쪽은 오른쪽을 뒤집음)
+    0: ((22, """
+...OCBBBBO......
+..OCBBAABBO.....
+..OCBBAAWO......
+..OCBBBAO.......
+.OCCBBBO........
+.OCCBBBO........
+.OWCOWBO........
+..OO.OO.........
+"""), (6, """
+....OO..OO......
+...OBBOOBBO.....
+...OBPBOBPBO....
+..OBBPBBBPBOO...
+..OBBBBHHHHAAO..
+.OBBBBHHAAAAAAOO
+.OBBBAAAAANNAAWN
+OBBBAAAAAAAAWWWN
+OBBBAAAAAAWWWWWO
+OBBBBAAAWWWOTOTO
+OBBBBBBOOOOO.O.O
+OCBBBBO.........
+OCBBBBO.........
+.OCBBBO.........
+.OCCBBBO........
+..OCCBBBO.......
+...OCCCOO.......
+....OOO.........
+""")),
+    1: ((22, """
+..OCBBBBBBBBCO..
+.OCBBAAAAAABBCO.
+.OCBBBAAAABBBCO.
+.OCBBBAAAABBBCO.
+.OCCBBBAABBBCCO.
+..OCCBBBBBBCCO..
+..OWCOBBBBOCWO..
+...OO.OWWO.OO...
+.......OO.......
+"""), (6, """
+..OO........OO..
+.OBBO......OBBO.
+.OBBBO....OBBBO.
+.OBBBBOOOOBBBBO.
+.OBBBHHHHHHBBBO.
+.OBBHHAAAAHHBBO.
+.OBAAAAAAAAAABO.
+OBBAAAAAAAAAABBO
+OBBAAAAAAAAAABBO
+OBBBAAAAAAAABBBO
+OBBBAAAAAAAABBBO
+OCBBBAAAAAABBBCO
+OCBBCBBAABBCBBCO
+OCCBBCBBBBCBBCCO
+.OCCBBCBBCBBCCO.
+.OCCCCCBBCCCCCO.
+..OCCCCCCCCCCO..
+...OOOOOOOOOO...
+""")),
+    3: ((22, """
+..OCBOOOOOOBCO..
+.OCABBAAAABBACO.
+.OBOWAAWWAAWOBO.
+..O.OWWRRWWO.O..
+.....OORROO.....
+"""), (6, """
+..OO........OO..
+.OBBO......OBBO.
+.OBPBO....OBPBO.
+.OBPPBOOOOBPPBO.
+.OBPBHHAAHHBPBO.
+.OBBHAABBAAHBBO.
+.OBAAAABBAAAABO.
+OBANNAAAAAANNABO
+OBBAAAWWWWAAABBO
+OCBAWWWNNWWWABCO
+OCBOWWWWWWWWOBCO
+OCBOTOTOOTOTOBCO
+OCBO.O.OO.O.OBCO
+OCBO........OBCO
+.OCO........OCO.
+.OCO........OCO.
+..OCO......OCO..
+...OO......OO...
+""")),
+}
+
+
+def pelt():
+    def cloth(r, g, b):
+        if max(r, g, b) < 112 and b >= r - 4 and abs(r - g) < 14:
+            return r, g, b  # 외곽선
+        h, _, _ = colorsys.rgb_to_hsv(r / 255, g / 255, b / 255)
+        l = r * 0.3 + g * 0.59 + b * 0.11
+        ramp, t = (((92, 58, 46), (122, 80, 58), (150, 104, 74)), (l - 90) / 50) if 0.65 < h < 0.95 else (((62, 58, 72), (84, 80, 96)), (l - 85) / 30)
+        return ramp[int(max(0, min(0.999, t)) * len(ramp))]
+    over = {}
+    for d, layers in PELT.items():
+        im = Image.new("RGBA", (16, 32))
+        for y0, text in layers:
+            for y, line in enumerate(text.split()):
+                for x, ch in enumerate(line):
+                    if ch != ".":
+                        im.putpixel((x, y0 + y), PELT_COLORS[ch] + (255,))
+        over[d] = im.resize((32, 64), Image.NEAREST)
+    over[2] = over[0].transpose(Image.FLIP_LEFT_RIGHT)
+    out = strip(os.path.join(CHARS, "Bodies", "32x32", "Body_32x32_02.png"))
+    out.alpha_composite(strip(os.path.join(CHARS, "Eyes", "32x32", "Eyes_32x32_01.png")))
+    out.alpha_composite(recolor(strip(os.path.join(CHARS, "Outfits", "32x32", "Outfit_01_32x32_01.png")), cloth))
+    for row, (_, n) in enumerate(ANIM_ROWS):
+        per = n // 4
+        for i in range(n):
+            d, y = i // per, HEAD_DY[row][(i // per) % len(HEAD_DY[row])][i % per] * 2
+            cell = out.crop((i * 32, row * 64, i * 32 + 32, row * 64 + 64))
+            fur = Image.new("RGBA", (32, 64))
+            fur.paste(over[d], (0, y))
+            cell.alpha_composite(fur)
             if row == 3:  # 맞기: 흰 테두리 → 붉게 → 원래 모습
                 cell = (white_outline, red_flash, lambda c: c)[i % per](cell)
             out.paste(cell, (i * 32, row * 64))
