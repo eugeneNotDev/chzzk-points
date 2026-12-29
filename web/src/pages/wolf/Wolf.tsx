@@ -1,7 +1,7 @@
 // 늑대와 양떼 — 베타 전용 시참 게임. 유진(늑대)이 네루(양)를 쫓고, 네루는 임무를 끝내 시간을 줄이며 버팀.
 // 주소 뒤에 ?watch=1을 붙이면 방송 화면(OBS)용 관전 화면(주인 계정만, 사이드바 없이 맵 전체).
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
-import { BookOpen, ChevronLeft, ChevronRight, Eye, EyeOff, Ghost, HandHelping, LightbulbOff, RotateCw, Search, Settings as Gear, Shirt, Target, TriangleAlert, Trophy } from "lucide-react";
+import { BookOpen, ChevronLeft, ChevronRight, Eye, EyeOff, Ghost, HandHelping, HeartPulse, LightbulbOff, Link2, RotateCw, Search, Settings as Gear, Shirt, Target, TriangleAlert, Trophy, VenetianMask } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "../../lib/auth";
 import { confirmDialog } from "../../lib/dialog";
@@ -18,6 +18,8 @@ import {
   MAP_SHORT,
   saveLook,
   savedLook,
+  SKILL_INFO,
+  SKILLS,
   spectate,
   send,
   useWolf,
@@ -522,7 +524,7 @@ function Guide({ open, onClose }: { open: boolean; onClose: () => void }) {
           <article className={`${styles.gGoal} ${styles.gWolf}`}>
             <span className={styles.gRole}>늑대 · 유진</span>
             <h4>모두 잡기</h4>
-            <p>가까이 가서 잡고, 숨는 곳도 열어볼 수 있어요. 덫을 깔아 길목을 막아요. 시간 안에 모두 잡으면 늑대 승리.</p>
+            <p>가까이 가서 잡고, 숨는 곳도 열어볼 수 있어요. 판마다 스킬 하나를 써요. 시간 안에 모두 잡으면 늑대 승리.</p>
             <div className={styles.gReward}>
               <span>
                 마지막 1분엔 <b>더 빨라져요</b>
@@ -579,7 +581,7 @@ function Guide({ open, onClose }: { open: boolean; onClose: () => void }) {
               <li>
                 {key("sprint", "질주")}
                 <span>
-                  {rules?.sprintSec ?? 2}초 동안 빨라져요 · {rules?.sprintCooldown ?? 12}초마다 · 늑대는 같은 키로 <b>덫 놓기</b>(최대 {rules?.trapMax ?? 3}개, {rules?.trapCooldown ?? 15}초마다 · 더 깔면 가장 오래된 게 사라져요)
+                  {rules?.sprintSec ?? 2}초 동안 빨라져요 · {rules?.sprintCooldown ?? 12}초마다 · 늑대는 같은 키로 <b>이번 판 스킬</b>
                 </span>
               </li>
               <li>
@@ -609,6 +611,27 @@ function Guide({ open, onClose }: { open: boolean; onClose: () => void }) {
 
         <section className={styles.gSec}>
           <h5>
+            늑대 스킬 <small>판마다 셋 중 하나 · 시작할 때 모두에게 알려 줘요 · 직전 판과 같은 건 안 나와요</small>
+          </h5>
+          <ul className={styles.gItems}>
+            {SKILLS.map((k) => (
+              <li key={k}>
+                <span className={styles.gItemIcon} aria-hidden="true">
+                  {SKILL_INFO[k].icon}
+                </span>
+                <div>
+                  <b>{SKILL_INFO[k].name}</b>
+                  <span>
+                    {SKILL_INFO[k].desc}. {SKILL_INFO[k].tip}
+                  </span>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        <section className={styles.gSec}>
+          <h5>
             아이템 <small>벽 쪽에 놓인 나무 상자를 {rules?.boxSec ?? 4}초 동안 열면 하나 나와요 · 상자 자리는 판마다 달라요 · 한 번에 하나, 새로 받으면 바뀌어요</small>
           </h5>
           <ul className={styles.gItems}>
@@ -619,7 +642,10 @@ function Guide({ open, onClose }: { open: boolean; onClose: () => void }) {
                 </span>
                 <div>
                   <b>{ITEM_INFO[it].name}</b>
-                  <span>{ITEM_INFO[it].desc}</span>
+                  <span>
+                    {ITEM_INFO[it].desc}
+                    {it === "med" && " · 두 대 규칙에서만 나와요"}
+                  </span>
                 </div>
               </li>
             ))}
@@ -1105,8 +1131,8 @@ const skinFree = () => Date.now() < SKIN_FREE_UNTIL;
 
 // ── 게임 화면 + 위에 겹치는 표시들 ─────────────────────
 const touchDevice = typeof matchMedia !== "undefined" && matchMedia("(pointer: coarse)").matches; // 폰이면 키 대신 버튼 이름으로 안내
-type Toast = { id: number; title: string; sub?: string; tone?: "red" | "gold"; icon?: "trap" | "free" | "eye" | "hide" | "search" | "warn" | "quest" | "ghost" | "lights" };
-const TOAST_ICON = { trap: Target, free: HandHelping, eye: Eye, hide: EyeOff, search: Search, warn: TriangleAlert, quest: Trophy, ghost: Ghost, lights: LightbulbOff };
+type Toast = { id: number; title: string; sub?: string; tone?: "red" | "gold"; icon?: "hook" | "mask" | "heal" | "trap" | "free" | "eye" | "hide" | "search" | "warn" | "quest" | "ghost" | "lights" };
+const TOAST_ICON = { hook: Link2, mask: VenetianMask, heal: HeartPulse, trap: Target, free: HandHelping, eye: Eye, hide: EyeOff, search: Search, warn: TriangleAlert, quest: Trophy, ghost: Ghost, lights: LightbulbOff };
 // 화면 위 가운데에 크게 뜨는 알림(임무 완료·잡힘·늑대 출발)
 type Banner = { id: number; tone: "gold" | "red" | "plain"; label: string; title: string; cut?: number; mine?: boolean };
 
@@ -1135,6 +1161,14 @@ function GameView({ assets }: { assets: Assets }) {
   };
   const youRef = useRef(st.you);
   youRef.current = st.you;
+  // 시작 알림이 끝나면 이번 판 늑대 스킬을 모두에게 알려 줌(늑대 없는 연습 판은 빼고)
+  const phase = st.phase, skill = st.skill, hasWolf = st.players.some((p) => p.r === "wolf"), wolfMe = me?.r === "wolf";
+  useEffect(() => {
+    if (phase !== "release" || !hasWolf) return;
+    const id = setTimeout(() => show({ tone: "red", label: `이번 판 늑대 스킬 · ${SKILL_INFO[skill].name}`, title: wolfMe ? SKILL_INFO[skill].desc : SKILL_INFO[skill].tip }, 4500), 3200);
+    return () => clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phase, skill, hasWolf, wolfMe]);
   const onEvent = (e: GameEvent) => {
     const n = (i: number) => namesRef.current.get(i) ?? "누군가";
     const mine = "i" in e && e.i === youRef.current;
@@ -1147,6 +1181,13 @@ function GameView({ assets }: { assets: Assets }) {
         push("퀘스트 완료", { sub: st.practice ? "연습 판은 보너스가 없어요" : `이기면 보너스 +${st.rules?.questReward ?? 100}P`, tone: "gold", icon: "quest" });
       }
     } else if (e.e === "start") show({ tone: "plain", label: "판 시작", title: "늑대가 곧 풀려나요. 흩어지세요!" }, 3000);
+    else if (e.e === "hookhit" && !st.watch && !st.spec) {
+      if (e.v === youRef.current) push("갈고리에 걸렸어요", { sub: "끌려가고 나면 바로 도망치세요", tone: "red", icon: "hook" });
+    } else if (e.e === "mask" && mine) push(`${n(e.as)} 님으로 변장했어요`, { sub: "공격이나 스킬 키를 누르면 탈을 벗어요", tone: "gold", icon: "mask" });
+    else if (e.e === "heal" && !st.watch && !st.spec) {
+      if (e.to === youRef.current) push("치료됐어요", { sub: e.i === e.to ? "한 대 더 버틸 수 있어요" : `${n(e.i)} 님이 치료해 줬어요`, tone: "gold", icon: "heal" });
+      else if (mine) push("치료해 줬어요", { sub: `${n(e.to)} 님`, tone: "gold", icon: "heal" });
+    }
     else if (e.e === "hunt") show({ tone: "red", label: "사냥 시작", title: "늑대가 풀려났어요" });
     else if (e.e === "catch")
       show({ tone: "red", label: mine ? "잡혔어요" : "플레이어가 잡혔어요", title: mine ? "벽을 통과해 다니며 동료를 돕고 늑대를 방해해요" : `${n(e.i)} 님` }, 3000);
@@ -1242,6 +1283,11 @@ function GameView({ assets }: { assets: Assets }) {
           <small>연습용</small>
           {me?.r === "wolf" ? (
             <>
+              {SKILLS.map((k) => (
+                <button key={k} type="button" title={`늑대 스킬 바꾸기 — ${SKILL_INFO[k].name}`} onClick={() => send({ t: "admin", cmd: "give", k })}>
+                  {SKILL_INFO[k].icon}
+                </button>
+              ))}
               <button type="button" title="불 꺼짐 보기" onClick={() => send({ t: "admin", cmd: "give", k: "lights" })}>
                 💡
               </button>
@@ -1251,7 +1297,7 @@ function GameView({ assets }: { assets: Assets }) {
             </>
           ) : (
             <>
-              {ITEMS.map((k) => (
+              {ITEMS.filter((k) => k !== "med" || st.hits === 2).map((k) => (
                 <button key={k} type="button" title={ITEM_INFO[k].name} onClick={() => send({ t: "admin", cmd: "give", k })}>
                   {ITEM_INFO[k].icon}
                 </button>
@@ -1700,7 +1746,7 @@ function WatchLobby() {
                 <li>
                   <kbd>{keyLabel(DEFAULT_SETTINGS.keys.act)}</kbd>
                   <p>
-                    임무·<b>문</b>·숨기·덫 해체를 이 키 하나로 — 가까이 가면 뜨는 안내대로 누르기
+                    임무·<b>문</b>·숨기·상자를 이 키 하나로 — 가까이 가면 뜨는 안내대로 누르기
                   </p>
                 </li>
                 <li>
@@ -1724,7 +1770,13 @@ function WatchLobby() {
                 <li>
                   <kbd>{keyLabel(DEFAULT_SETTINGS.keys.item)}</kbd>
                   <p>
-                    아이템 — 벽 쪽 나무 상자를 열면 하나 나와요 (🧯🍌⏰🧿 등)
+                    아이템 — 벽 쪽 나무 상자를 열면 하나 나와요 (🧯🥤🥽🧿 등)
+                  </p>
+                </li>
+                <li>
+                  <span className={styles.wlKey}>늑대</span>
+                  <p>
+                    판마다 스킬이 달라요 — <b>덫 · 갈고리 · 양의 탈</b> 중 하나
                   </p>
                 </li>
                 <li>

@@ -79,7 +79,7 @@ const ACHIEVEMENTS: Ach[] = [
   { id: "last", cat: "살아남기", name: "마지막 한 마리", desc: "혼자 남은 채로 승리하기", goal: 1, reward: 300, icon: Flame },
   { id: "nohide", cat: "살아남기", name: "정면 승부", desc: "한 번도 안 숨고 살아남기", goal: 1, reward: 200, icon: Compass },
   { id: "stun5", cat: "늑대 골탕 먹이기", name: "문 앞에서 쿵", desc: "문으로 늑대 5번 멈춰 세우기", goal: 5, reward: 200, icon: DoorClosed },
-  { id: "slip3", cat: "늑대 골탕 먹이기", name: "미끄덩", desc: "바나나로 늑대 3번 넘어뜨리기", goal: 3, reward: 200, icon: Zap },
+  { id: "slip3", cat: "늑대 골탕 먹이기", name: "소화기 명사수", desc: "소화기로 늑대 3번 맞히기", goal: 3, reward: 200, icon: Zap },
   { id: "free5", cat: "늑대 골탕 먹이기", name: "덫 해체반", desc: "덫에 걸린 동료 5번 풀어 주기", goal: 5, reward: 300, icon: HandHelping },
   { id: "charm", cat: "늑대 골탕 먹이기", name: "천만다행", desc: "부적으로 잡히지 않고 넘기기", goal: 1, reward: 200, icon: HeartPulse },
   { id: "blind", cat: "숨은 업적", name: "시야 이슈", desc: "숨은 사물함 바로 앞을 늑대가 그냥 지나가기", goal: 1, reward: 200, icon: EyeOff, hidden: true },

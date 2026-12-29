@@ -18,6 +18,7 @@ export type Quest = { id: QuestId; n: number; st: "on" | "done" | "fail" };
 // 업적용 이번 판 기록(DB wolf_results.stats로 감)
 export type Stats = {
   hide: number; stun: number; slip: number; free: number; charm: number; trapped: number; dodge: number; ghostTasks: number;
+  // slip: 소화기로 늑대를 맞힌 횟수(예전엔 바나나로 넘어뜨린 횟수 — DB 이름은 그대로 둠)
   blind: boolean; // 숨은 곳 바로 앞을 늑대가 그냥 지나감
   last: boolean; // 혼자 남아서 이김
 };

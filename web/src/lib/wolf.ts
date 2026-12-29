@@ -39,14 +39,16 @@ export type Rules = {
   tickHz: number; gameSec: number; releaseSec: number; rageSec: number; taskSec: number; lockerUses: number; catchDist: number;
   sprintMul?: number; sprintSec?: number; sprintCooldown?: number;
   boardDist?: number; boardBreakSec?: number; boardStunSec?: number; doorCooldown?: number;
-  boxSec?: number; boxDist?: number; extRange?: number; extAngle?: number; extSec?: number; extSlowMul?: number; bananaSlipSec?: number;
+  boxSec?: number; boxDist?: number; extRange?: number; extAngle?: number; extSec?: number; extSlowMul?: number; medSec?: number; medDist?: number;
+  hookWindSec?: number; hookSpeed?: number; hookRange?: number; hookStopSec?: number; hookPullSec?: number; hookMissSec?: number; hookCooldown?: number;
+  maskOnSec?: number; maskOffSec?: number; maskCooldown?: number;
   winReward?: number; ghostReward?: number; taskReward?: number; taskRewardMax?: number; ghostTaskReward?: number; ghostTaskRewardMax?: number;
   questReward?: number;
   dangerRange?: number; dangerRangeRage?: number; wolfView?: number; catchDistY?: number; whiffStunSec?: number;
   trapDisarmSec?: number; trapDisarmDist?: number; ghostDoorCooldown?: number; timeSwingSec?: number;
   guardSec?: number; hurtRunSec?: number; hurtMul?: number; bleedSec?: number; hurtStunSec?: number;
   fakeSec?: number; fakeCooldown?: number; lightsTasks?: number; lightsSec?: number; lightsView?: number;
-  alarmDelay?: number; alarmRingSec?: number; xraySec?: number; charmStunSec?: number;
+  xraySec?: number; charmStunSec?: number;
   lockerMaxSec: number; taskCutSec: number; ghostTaskCutSec: number; ghostCutMaxSec: number; rageRevealEvery: number;
   sheepSpeed: number; wolfSpeed: number; trapMax?: number; trapCooldown?: number; trapPlaceSec?: number; trapEscapeSec?: number; trapRescueSec?: number; trapRescueDist?: number; trapRadius?: number; wolfRageSpeed: number; ghostSpeed: number; radius: number; taskDist: number; taskBoxDist?: number; lockerDist: number;
 };
@@ -54,21 +56,28 @@ export type Rules = {
 export type Row = [number, number, number, number, number, number, number?];
 export const F = { moving: 1, ghost: 2, locker: 4, wolf: 8, ping: 16, task: 32, stun: 64, ext: 128, hurt: 256, box: 512 } as const;
 // 상자에서 나오는 아이템 — 순서는 서버(game-server/src/game.ts의 ITEMS)와 같아야 함
-export const ITEMS = ["ext", "drink", "banana", "alarm", "key", "xray", "charm"] as const;
+export const ITEMS = ["ext", "drink", "xray", "med", "charm"] as const;
 export type ItemKind = (typeof ITEMS)[number];
 export const ITEM_INFO: Record<ItemKind, { icon: string; name: string; desc: string }> = {
-  ext: { icon: "🧯", name: "소화기", desc: "바라보는 쪽으로 뿌려요 — 맞은 늑대는 잠깐 멈추고, 앞이 안 보이고 느려져요" },
+  ext: { icon: "🧯", name: "소화기", desc: "바라보는 쪽으로 뿌려요 — 맞은 늑대는 잠깐 멈추고, 앞이 안 보이고 느려져요(갈고리는 끊기고 양의 탈은 벗겨져요)" },
   drink: { icon: "🥤", name: "에너지 음료", desc: "질주를 바로 다시 쓸 수 있어요" },
-  banana: { icon: "🍌", name: "바나나 껍질", desc: "발밑에 놓아요 — 밟은 늑대가 미끄러져요" },
-  alarm: { icon: "⏰", name: "알람시계", desc: "발밑에 놓아요 — 잠시 뒤 울려서 늑대를 불러요" },
-  key: { icon: "🔑", name: "사물함 열쇠", desc: "사물함에 한 번 더 숨을 수 있어요" },
   xray: { icon: "🥽", name: "투시 안경", desc: "잠깐 동안 늑대 위치가 보여요" },
+  med: { icon: "🩹", name: "구급상자", desc: "다친 나나 바로 옆 동료를 4초 동안 치료해요 — 움직이면 처음부터" },
   charm: { icon: "🧿", name: "부적", desc: "들고만 있으면 한 번 잡혀도 버텨요" },
 };
-// b: 문 상태(번호 순서대로 한 글자씩 — 0 열림 · 1 닫힘 · 2 부서짐) · ba: 바나나 껍질 [x, y, …] · al: 알람시계 [x, y, 울리는중, …] (×100)
+// 늑대 스킬 — 판마다 하나(질주 키). tip: 네루에게 보여 줄 대처법
+export const SKILLS = ["trap", "hook", "mask"] as const;
+export type SkillKind = (typeof SKILLS)[number];
+export const SKILL_INFO: Record<SkillKind, { icon: string; name: string; desc: string; tip: string }> = {
+  trap: { icon: "🪤", name: "덫", desc: "발밑에 덫을 깔아요. 밟은 플레이어는 못 움직이고, 걸린 채 맞으면 한 방에 잡혀요", tip: "발밑을 조심하고, 동료가 걸리면 풀어 주세요" },
+  hook: { icon: "🪝", name: "갈고리", desc: "바라보는 쪽으로 사슬을 던져 처음 닿은 플레이어를 끌어와요", tip: "바닥에 붉은 선이 보이면 옆으로 피하세요" },
+  mask: { icon: "🐑", name: "양의 탈", desc: "플레이어 한 명과 똑같은 모습으로 변장해요. 공격하려면 벗어야 해요", tip: "심장이 뛰는데 늑대가 안 보이면 옆 사람을 의심하세요" },
+};
+// b: 문 상태(번호 순서대로 한 글자씩 — 0 열림 · 1 닫힘 · 2 부서짐)
+// mk: 양의 탈 [흉내 내는 사람 번호, 벗는 중(0/1)] · md: 치료 3개씩 [하는 사람, 받는 사람, 진행 0~100]
 // tr: 덫 6개씩 [x×100, y×100, 상태(0 까는 중·1 작동·2 걸림), 풀어 주는 진행 0~100, 혼자 빠져나오기까지 초×10, 걸린 사람 번호(-1)]
 // bx: 아이템 상자 4개씩 [칸 x, 칸 y, 상태(0 닫힘 · 1 여는 중 · 2 열림), 진행 0~100]
-export type Snap = { bx?: number[]; at: number; ts?: number; ph: Phase; tl: number; pu: number; p: Row[]; b?: string; ba?: number[]; al?: number[]; tr?: number[]; lo?: boolean; gd?: number }; // gd: 한 대 버티기 남은 초(-1이면 2대 규칙) · // lo: 유령이 불을 꺼서 늑대 시야가 좁은 동안
+export type Snap = { bx?: number[]; at: number; ts?: number; ph: Phase; tl: number; pu: number; p: Row[]; b?: string; mk?: number[]; md?: number[]; tr?: number[]; lo?: boolean; gd?: number }; // gd: 한 대 버티기 남은 초(-1이면 2대 규칙) · // lo: 유령이 불을 꺼서 늑대 시야가 좁은 동안
 // 이모티콘(소통) — 숫자키 1~8 · 폰은 말풍선 버튼. 순서는 게임 서버 RULES.emoteCount와 맞춤
 export const EMOTES = [
   { icon: "👋", text: "안녕" },
@@ -87,10 +96,12 @@ export type GameEvent =
   | { e: "hide"; i: number; l: number } | { e: "out"; i: number; l: number; forced: boolean } | { e: "reveal" }
   | { e: "sprint"; i: number } | { e: "board"; k: number; s: 0 | 1 | 2 } | { e: "breaking"; i: number; k: number } | { e: "stun"; i: number }
   | { e: "got"; i: number; k: ItemKind } | { e: "item"; i: number; k: ItemKind; d: number } | { e: "exthit"; i: number }
-  | { e: "slip"; i: number; x: number; y: number } | { e: "swing"; i: number; d: number; hit: boolean } | { e: "alarm"; x: number; y: number } | { e: "charm"; i: number; w: number } | { e: "hurt"; i: number; w: number }
+  | { e: "swing"; i: number; d: number; hit: boolean } | { e: "charm"; i: number; w: number } | { e: "hurt"; i: number; w: number }
   | { e: "emote"; i: number; k: number }
   | { e: "trap"; i: number; x: number; y: number } | { e: "trapped"; i: number } | { e: "freed"; i: number; by: number } | { e: "disarm"; i: number; x: number; y: number }
   | { e: "box"; i: number; k: number; it: ItemKind }
+  | { e: "hook"; i: number; d: number; x: number; y: number } | { e: "hookhit"; v: number; x: number; y: number } | { e: "hookmiss"; d: number } | { e: "hookoff" }
+  | { e: "mask"; i: number; as: number } | { e: "unmask"; i: number; as: number } | { e: "heal"; i: number; to: number }
   | { e: "quest"; i: number } | { e: "fake"; i: number } | { e: "lights"; i: number }
   | { e: "search"; i: number; l: number; found: boolean };
 
@@ -125,6 +136,7 @@ type State = {
   hits: 1 | 2; // 몇 대 맞으면 잡히는지
   total: number | null; // 이번 판 전체 시간(초) — 사람 수에 따라 다름
   practice: boolean; // 지금 판이 연습 판인지
+  skill: SkillKind; // 이번 판 늑대 스킬
   lights: { n: number; ready: boolean; wait: number } | null; // 유령: 불 끄기까지 끝낸 임무 수·쓸 수 있는지·기다릴 초
   quest: QuestState | null; // 이번 판 내 퀘스트
   newAch: string[]; // 방금 끝난 판에서 새로 달성한 업적(다음 판이 시작되면 비움)
@@ -137,7 +149,7 @@ type State = {
 
 const initial: State = {
   status: "idle", error: null, you: null, myId: null, admin: false, watch: false, phase: "lobby", map: "school", wolf: null, players: [],
-  result: null, rules: null, done: [], lockersLeft: 0, sprintIn: 0, sprintAt: 0, item: null, lights: null, quest: null, newAch: [], doorIn: 0, xrayIn: 0, total: null, practice: false, hits: 1, watchKey: null, spec: null, followId: null,
+  result: null, rules: null, done: [], lockersLeft: 0, sprintIn: 0, sprintAt: 0, item: null, lights: null, quest: null, newAch: [], doorIn: 0, xrayIn: 0, total: null, practice: false, skill: "trap", hits: 1, watchKey: null, spec: null, followId: null,
 };
 
 let state: State = initial;
@@ -261,13 +273,13 @@ function onMessage(data: string) {
       if (m.you != null) send({ t: "look", look: savedLook() });
       break;
     case "roster":
-      set({ phase: m.ph as Phase, map: typeof m.map === "string" ? m.map : state.map, wolf: m.wolf as string | null, players: m.players as RosterPlayer[], result: (m.result as Result) ?? null, practice: m.practice === true, total: typeof m.total === "number" ? m.total : null, ...(m.hits !== undefined && m.hits !== state.hits ? { hits: m.hits as 1 | 2, rules: rulesFor(m.hits as number) } : {}) });
+      set({ phase: m.ph as Phase, map: typeof m.map === "string" ? m.map : state.map, wolf: m.wolf as string | null, players: m.players as RosterPlayer[], result: (m.result as Result) ?? null, practice: m.practice === true, skill: SKILLS.find((k) => k === m.skill) ?? "trap", total: typeof m.total === "number" ? m.total : null, ...(m.hits !== undefined && m.hits !== state.hits ? { hits: m.hits as 1 | 2, rules: rulesFor(m.hits as number) } : {}) });
       if (m.ph === "lobby") live.snaps = [];
       if (m.ph === "release" && state.newAch.length) set({ newAch: [] });
       break;
     case "s": {
       const snap: Snap = { at: performance.now(), ts: typeof m.ts === "number" ? m.ts : undefined, ph: m.ph as Phase, tl: m.tl as number, pu: m.pu as number, p: m.p as Row[], b: typeof m.b === "string" ? m.b : "",
-        ba: Array.isArray(m.ba) ? (m.ba as number[]) : [], al: Array.isArray(m.al) ? (m.al as number[]) : [], tr: Array.isArray(m.tr) ? (m.tr as number[]) : [], bx: Array.isArray(m.bx) ? (m.bx as number[]) : [], lo: m.lo === 1, gd: typeof m.gd === "number" ? m.gd : 0 };
+        mk: Array.isArray(m.mk) ? (m.mk as number[]) : undefined, md: Array.isArray(m.md) ? (m.md as number[]) : [], tr: Array.isArray(m.tr) ? (m.tr as number[]) : [], bx: Array.isArray(m.bx) ? (m.bx as number[]) : [], lo: m.lo === 1, gd: typeof m.gd === "number" ? m.gd : 0 };
       if (snap.ts !== undefined) noteArrival(snap.at, snap.ts);
       live.snaps.push(snap);
       if (live.snaps.length > 14) live.snaps.shift();

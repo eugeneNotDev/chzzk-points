@@ -263,27 +263,9 @@ run(g2, RULES.releaseSec + 5); assert(g2.phase === "play", "늑대 없어도 판
   assert(sh.sprintReadyAt > g.t, "질주 씀");
   g.giveItem(sh, "drink"); g.useItem("s");
   assert(sh.sprintReadyAt <= g.t, "에너지 음료로 질주 바로 다시");
-  // 사물함 열쇠: 남은 횟수 +1
-  g.giveItem(sh, "key"); g.useItem("s");
-  assert((g.privateState("s") as { lockers: number }).lockers === RULES.lockerUses + 1, "열쇠로 사물함 횟수 +1");
   // 투시 안경
   g.giveItem(sh, "xray"); g.useItem("s");
   assert((g.privateState("s") as { xrayIn: number }).xrayIn > 4, "투시 안경 시간");
-  // 바나나: 늑대가 밟으면 미끄러짐, 껍질 없어짐
-  sh.x = 30; sh.y = 12.5;
-  g.giveItem(sh, "banana"); g.useItem("s");
-  assert(g.bananas.length === 1, "바나나 놓음");
-  sh.x = 10;
-  w.x = 30; w.y = 12.5; run(g, 0.1);
-  assert(w.stunUntil > g.t && g.bananas.length === 0, "늑대가 바나나 밟으면 미끄러짐");
-  run(g, RULES.bananaSlipSec); park();
-  // 알람시계: 정해진 시간 뒤 울리고, 다 울리면 없어짐
-  g.giveItem(sh, "alarm"); g.useItem("s");
-  g.events.length = 0;
-  run(g, RULES.alarmDelay + 0.1);
-  assert(g.events.some((e) => (e as { e: string }).e === "alarm") || g.snapshot().al.length === 3, "알람이 울림");
-  run(g, RULES.alarmRingSec);
-  assert(g.alarms.length === 0, "다 울리면 없어짐");
   // 부적: 한 번 잡혀도 버티고 늑대가 튕김
   g.giveItem(sh, "charm");
   g.useItem("s");

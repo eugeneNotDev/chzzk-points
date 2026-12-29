@@ -5,7 +5,7 @@ import { MAPS } from "../src/maps";
 let bad = 0;
 const ok = (c: unknown, m: string) => { if (!c) bad++; console.log(c ? "ok -" : "FAIL -", m); };
 const mk = (map: MapData, hits = 2) => {
-  const g = new Game(map, "O"); for (const i of ["O", "a", "b", "c"]) { g.join(i, i); g.setJoined(i, true); } g.setHits(hits); g.start();
+  const g = new Game(map, "O"); for (const i of ["O", "a", "b", "c"]) { g.join(i, i); g.setJoined(i, true); } g.setHits(hits); g.nextSkill = "trap"; g.start();
   const run = (s: number) => { for (let i = 0; i < Math.round(s * 15); i++) g.tick(1 / 15); }; run(10.2);
   return { g, run, w: g.players.get("O")!, a: g.players.get("a")!, b: g.players.get("b")! };
 };

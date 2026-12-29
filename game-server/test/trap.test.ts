@@ -8,7 +8,7 @@ const run = (g: Game, sec: number) => { const n = Math.round(sec * RULES.tickHz)
 const g = oneHit(new Game(map as MapData, "OWNER"));
 g.join("OWNER", "유진"); g.join("a", "양1"); g.join("b", "양2");
 for (const id of ["OWNER","a","b"]) g.setJoined(id, true);
-g.start(); run(g, RULES.releaseSec + 0.2);
+g.nextSkill = "trap"; g.start(); run(g, RULES.releaseSec + 0.2);
 const w = g.players.get("OWNER")!, a = g.players.get("a")!, b = g.players.get("b")!;
 w.x = 6.5; w.y = 6.5; g.sprint("OWNER"); ok(g.traps.length === 1, "덫 깔림");
 g.sprint("OWNER"); ok(g.traps.length === 1, "쿨타임");
