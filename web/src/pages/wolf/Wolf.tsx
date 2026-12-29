@@ -633,7 +633,7 @@ function Guide({ open, onClose }: { open: boolean; onClose: () => void }) {
               숨는 곳은 한 판에 <b>{hideUses}번</b>, 한 번에 <b>{hideSec}초</b>까지. 넘으면 저절로 나와요.
             </li>
             <li>
-              마지막 1분엔 <b>{rules?.rageRevealEvery ?? 10}초마다</b> 플레이어 위치가 늑대에게 잠깐 보여요.
+              마지막 1분엔 <b>{rules?.rageRevealEvery ?? 10}초마다</b> 플레이어 위치가 늑대에게 잠깐 보여요. 숨는 곳에 들어가 있으면 <b>나올 때까지 계속</b> 보여요.
             </li>
             <li>
               {hits === 2
@@ -642,11 +642,11 @@ function Guide({ open, onClose }: { open: boolean; onClose: () => void }) {
               부상을 입으면 잠깐 빨라지지만 {rules?.bleedSec ?? 12}초 동안 지나간 자리에 핏자국이 남아요.
             </li>
             <li>
-              잡히면 유령이 돼요. 느리지만 임무를 도울 수 있고(임무 보상은 없어요), 한 번에 {rules?.ghostTaskCutSec ?? 1}초씩(한 판 최대 {rules?.ghostCutMaxSec ?? 40}초) 줄어요.
+              잡히면 유령이 돼요. <b>벽을 통과해서</b> 빠르게 다닐 수 있어요. 임무도 도울 수 있고(오래 걸리고, 임무 보상은 없어요), 한 번에 {rules?.ghostTaskCutSec ?? 1}초씩(한 판 최대 {rules?.ghostCutMaxSec ?? 40}초) 줄어요.
             </li>
             <li>
               유령은 {key("sprint", "가짜 신호")} <b>가짜 신호</b>로 늑대에게 엉뚱한 곳을 표시하고({rules?.fakeCooldown ?? 25}초마다, 마지막 1분엔 못 써요), 임무 {rules?.lightsTasks ?? 2}개를 끝낼 때마다{" "}
-              {key("item", "불 끄기")} <b>불 끄기</b>로 늑대 시야를 {rules?.lightsSec ?? 3}초 동안 좁힐 수 있어요. <b>문</b>도 {rules?.ghostDoorCooldown ?? 5}초마다 여닫을 수 있어요.
+              {key("item", "불 끄기")} <b>불 끄기</b>로 늑대 시야를 {rules?.lightsSec ?? 3}초 동안 좁힐 수 있어요. <b>문</b>도 {rules?.ghostDoorCooldown ?? 20}초마다 한 번 여닫을 수 있어요.
             </li>
             <li>맵은 판마다 학교·병원·감옥·저택 중 하나가 무작위로 나와요.</li>
           </ul>
@@ -1149,7 +1149,7 @@ function GameView({ assets }: { assets: Assets }) {
     } else if (e.e === "start") show({ tone: "plain", label: "판 시작", title: "늑대가 곧 풀려나요. 흩어지세요!" }, 3000);
     else if (e.e === "hunt") show({ tone: "red", label: "사냥 시작", title: "늑대가 풀려났어요" });
     else if (e.e === "catch")
-      show({ tone: "red", label: mine ? "잡혔어요" : "플레이어가 잡혔어요", title: mine ? "유령이 되어 임무를 돕고 늑대를 방해해요" : `${n(e.i)} 님` }, 3000);
+      show({ tone: "red", label: mine ? "잡혔어요" : "플레이어가 잡혔어요", title: mine ? "벽을 통과해 다니며 동료를 돕고 늑대를 방해해요" : `${n(e.i)} 님` }, 3000);
     else if (e.e === "hurt")
       show(
         mine
@@ -1729,7 +1729,7 @@ function WatchLobby() {
                 </li>
                 <li>
                   <span className={styles.wlKey}>잡히면</span>
-                  <p>유령이 되어 임무를 돕고 늑대를 방해해요</p>
+                  <p>유령이 되어 벽을 통과해 다니며 임무를 돕고 늑대를 방해해요</p>
                 </li>
               </ol>
             </div>

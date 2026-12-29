@@ -124,6 +124,7 @@ type State = {
   lights: { n: number; ready: boolean; wait: number } | null; // 유령: 불 끄기까지 끝낸 임무 수·쓸 수 있는지·기다릴 초
   quest: QuestState | null; // 이번 판 내 퀘스트
   newAch: string[]; // 방금 끝난 판에서 새로 달성한 업적(다음 판이 시작되면 비움)
+  doorIn: number; // 유령: 문을 다시 여닫기까지 남은 초(sprintAt 기준)
   xrayIn: number; // 투시 안경 남은 초(sprintAt 기준)
   watchKey: string | null; // 방송용 관전 주소 열쇠(주인에게만 옴)
   spec: string | null; // 구경 중이면 따라가는 플레이어(판에 없는 사람만)
@@ -132,7 +133,7 @@ type State = {
 
 const initial: State = {
   status: "idle", error: null, you: null, myId: null, admin: false, watch: false, phase: "lobby", map: "school", wolf: null, players: [],
-  result: null, rules: null, done: [], lockersLeft: 0, sprintIn: 0, sprintAt: 0, item: null, lights: null, quest: null, newAch: [], xrayIn: 0, total: null, practice: false, hits: 1, watchKey: null, spec: null, followId: null,
+  result: null, rules: null, done: [], lockersLeft: 0, sprintIn: 0, sprintAt: 0, item: null, lights: null, quest: null, newAch: [], doorIn: 0, xrayIn: 0, total: null, practice: false, hits: 1, watchKey: null, spec: null, followId: null,
 };
 
 let state: State = initial;
@@ -274,7 +275,7 @@ function onMessage(data: string) {
       set({ done: m.done as number[], lockersLeft: m.lockers as number, sprintIn: typeof m.sprintIn === "number" ? m.sprintIn : 0, sprintAt: performance.now(),
         lights: Array.isArray(m.li) ? { n: m.li[0], ready: m.li[1] === 1, wait: m.li[2] } : null,
         quest: (m.quest as QuestState | null) ?? null,
-        item: (m.item as ItemKind | null) ?? null, xrayIn: typeof m.xrayIn === "number" ? m.xrayIn : 0 });
+        item: (m.item as ItemKind | null) ?? null, doorIn: typeof m.gd === "number" ? m.gd : 0, xrayIn: typeof m.xrayIn === "number" ? m.xrayIn : 0 });
       break;
     case "ach":
       if (Array.isArray(m.ids)) set({ newAch: m.ids as string[] });

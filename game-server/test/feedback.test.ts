@@ -32,7 +32,7 @@ const put = (g: Game, x: number, y: number) => { const t = { x, y, at: 0, by: -1
 { // 유령 문
   const { g, a, w } = mk(3, hospital); a.ghost = true; const c = g.boardCenter(0); a.x = c.x; a.y = c.y; w.x = c.x; w.y = c.y; w.want = null;
   g.act("a0", true, "board"); ok(g.boards[0] === 1, "유령이 문 닫음"); ok(w.stunUntil <= g.t, "유령이 닫은 문엔 늑대가 안 멈춤"); ok(!g.hitFor(w, w.x, w.y, 0.25), "늑대는 문 밖으로 밀려남");
-  run(g, 1); g.act("a0", true, "board"); ok(g.boards[0] === 1, "5초 안엔 다시 못 씀"); run(g, RULES.ghostDoorCooldown); g.act("a0", true, "board"); ok(g.boards[0] === 0, "그 뒤엔 다시 엶"); }
+  run(g, 1); g.act("a0", true, "board"); ok(g.boards[0] === 1, "쿨타임 안엔 다시 못 씀"); run(g, RULES.ghostDoorCooldown); g.act("a0", true, "board"); ok(g.boards[0] === 0, "그 뒤엔 다시 엶"); }
 { // 헛손질
   const { g, a, w } = mk(); a.x = 25; a.y = 15; w.x = 8.5; w.y = 13.5; g.act("OWNER", true); ok(w.stunUntil - g.t > 1.4, "헛손질 1.5초 멈춤");
   g.input("OWNER", 1, 0); const x = w.x; run(g, 1.3); ok(w.x === x, "멈춘 동안 못 움직임"); run(g, 0.5); ok(w.x > x, "그 뒤엔 움직임"); }

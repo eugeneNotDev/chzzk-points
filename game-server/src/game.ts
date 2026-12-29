@@ -874,6 +874,8 @@ export class Game {
       }
       this.events.push({ e: "reveal" });
     }
+    // 마지막 1분엔 숨어도 소용없음 — 숨는 곳에 들어가 있는 동안 계속 늑대에게 보임(공개 사이사이에 숨어서 버티던 것)
+    if (rage) for (const s of this.players.values()) if (s.role === "sheep" && !s.ghost && s.locker >= 0) s.pingUntil = Math.max(s.pingUntil, this.t + 0.3);
 
     for (const p of this.players.values()) {
       if (!p.role) continue;
@@ -1356,6 +1358,7 @@ export class Game {
       sprintIn: Math.max(0, Math.round((Math.max(p.sprintReadyAt, p.ghost ? this.fakeReadyAt : 0) - this.t) * 10) / 10), // 질주(유령은 가짜 신호) 다시 쓰기까지 남은 초
       // 유령: 불 끄기 [모은 임무 수, 쓸 수 있는지(0/1), 다시 끌 수 있기까지 남은 초]
       li: p.ghost ? [p.lightN, p.lights ? 1 : 0, Math.max(0, Math.ceil(this.lightsReadyAt - this.t))] : undefined,
+      gd: p.ghost ? Math.max(0, Math.round((p.doorAt - this.t) * 10) / 10) : undefined, // 유령: 문을 다시 쓰기까지 남은 초
       quest: p.quest && { id: p.quest.id, n: Math.floor(p.quest.n), st: p.quest.st },
       item: p.item, // 들고 있는 아이템
       xrayIn: Math.max(0, Math.round((p.xrayUntil - this.t) * 10) / 10), // 투시 안경 남은 초

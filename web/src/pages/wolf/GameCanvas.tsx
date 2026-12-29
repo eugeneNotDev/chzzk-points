@@ -166,6 +166,7 @@ export function GameCanvas({ assets, onEvent }: Props) {
   const hintKey = useRef("");
   const hintKind = useRef<NonNullable<Hint>["kind"] | null>(null); // 지금 안내에 뜬 것 — 행동 키를 누르면 이걸 함
   const actWait = useRef(0); // 스킬 체크나 임무가 막 끝난 뒤 잠깐 — 연타하다가 옆의 문·숨는 곳까지 눌리지 않게
+  const ghostDoorSentAt = useRef(0);
   const ghostDoorAt = useRef(0); // 유령: 문을 다시 쓸 수 있는 시각
   const [taskName, setTaskName] = useState<string | null>(null);
   const [skillOn, setSkillOn] = useState<{ zone: number } | null>(null);
@@ -229,7 +230,10 @@ export function GameCanvas({ assets, onEvent }: Props) {
     const k = hintKind.current;
     const mp = myPos.current; // 화면 속 내 위치도 같이 — 서버가 아는 위치가 늦어도 바로 시작되게
     send({ t: "act", on: starting, ...(starting && mp ? { x: Math.round(mp.x * 1000) / 1000, y: Math.round(mp.y * 1000) / 1000 } : {}), ...(k === "board" || k === "task" ? { k } : {}) });
-    if (starting && k === "board" && row && row[4] & F.ghost) ghostDoorAt.current = performance.now() + (st.rules?.ghostDoorCooldown ?? 5) * 1000;
+    if (starting && k === "board" && row && row[4] & F.ghost) {
+      ghostDoorSentAt.current = performance.now();
+      ghostDoorAt.current = ghostDoorSentAt.current + (st.rules?.ghostDoorCooldown ?? 20) * 1000;
+    }
     if (starting && hintKey.current.startsWith("task")) playSfx("task-start", 0.8);
   }
 
@@ -514,6 +518,8 @@ export function GameCanvas({ assets, onEvent }: Props) {
           setSprintUi(ui);
         }
       }
+      // 유령 문 쿨타임은 서버 값으로 맞춤. 방금 누른 직후엔 서버 답이 올 때까지 기다림
+      if (st.sprintAt - ghostDoorSentAt.current > 700) ghostDoorAt.current = st.sprintAt + st.doorIn * 1000;
       if (st.xrayIn > 0) xrayUntil.current = Math.max(xrayUntil.current, st.sprintAt + st.xrayIn * 1000);
       {
         const row = live.snaps[live.snaps.length - 1]?.p.find((x) => x[0] === st.you);
@@ -1994,7 +2000,7 @@ export function GameCanvas({ assets, onEvent }: Props) {
       if (!pov || (!me && !inLocker)) setHintOnce(null);
       else if (inLocker) {
         const left = Math.max(0, Math.ceil((rules?.lockerMaxSec ?? 12) - (now - lockerAt) / 1000));
-        setHintOnce({ kind: "inLocker", text: lockerAt ? `사물함에 숨어 있어요 · ${left}초 뒤 밖으로 튕겨 나가요` : "사물함에 숨어 있어요" });
+        setHintOnce({ kind: "inLocker", text: rage ? "마지막 1분엔 숨어도 늑대에게 보여요!" : lockerAt ? `사물함에 숨어 있어요 · ${left}초 뒤 밖으로 튕겨 나가요` : "사물함에 숨어 있어요" });
       }
       else if (!iAmWolf && me && trappedSet.has(me.idx)) {
         const tp = trappedSet.get(me.idx)!;
@@ -2116,7 +2122,7 @@ export function GameCanvas({ assets, onEvent }: Props) {
             {hint.kind === "inLocker" && <small>{TOUCH ? "숨기를 누르면 나가요" : `${keyLabel(getSettings().keys.act)}를 누르면 나가요`}</small>}
             {hint.kind === "disarm" && <small>{wolfState().rules?.trapDisarmSec ?? 3}초 걸려요 · 움직이면 처음부터</small>}
             {hint.kind === "open" && <small>안에 플레이어가 있으면 잡혀요</small>}
-            {hint.kind === "board" && <small>{roleUi === "ghost" ? `유령은 ${wolfState().rules?.ghostDoorCooldown ?? 5}초마다 한 번` : hint.text === "문 닫기" ? "닫히면 아무도 못 지나가요 · 늑대는 부숴야 해요" : "닫힌 문은 나도 못 지나가요"}</small>}
+            {hint.kind === "board" && <small>{roleUi === "ghost" ? `유령은 ${wolfState().rules?.ghostDoorCooldown ?? 20}초마다 한 번` : hint.text === "문 닫기" ? "닫히면 아무도 못 지나가요 · 늑대는 부숴야 해요" : "닫힌 문은 나도 못 지나가요"}</small>}
             {hint.kind === "break" && <small>{wolfState().rules?.boardBreakSec ?? 2.5}초 동안 제자리에서 부숴요</small>}
             <strong>{hint.text}</strong>
           </div>
