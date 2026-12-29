@@ -276,7 +276,7 @@ export function GameCanvas({ assets, onEvent }: Props) {
     if (row[4] & F.wolf) {
       // 늑대는 같은 키로 "덫 놓기"(판 중에만, 못 움직일 땐 안 됨, 최대 개수까지)
       const trs = live.snaps[live.snaps.length - 1]?.tr ?? [];
-      if (st.phase !== "play" || row[4] & F.stun || trs.length / 6 >= (r.trapMax ?? 3)) return;
+      if (st.phase !== "play" || row[4] & F.stun || (trs.length / 6 >= (r.trapMax ?? 3) && trs.every((v, i) => i % 6 !== 2 || v === 2))) return; // 다 깔려 있으면 가장 오래된 게 사라짐(사람이 걸린 덫만 남았으면 못 깖)
       sprint.current = { until: now + (r.trapPlaceSec ?? 1) * 1000, readyAt: now + (r.trapCooldown ?? 15) * 1000, sentAt: now };
       send({ t: "sprint" });
       return;
@@ -998,6 +998,7 @@ export function GameCanvas({ assets, onEvent }: Props) {
       if (info.boards && (assets.doorH || assets.doorV)) {
         info.boards.forEach((b, k) => {
           const st0 = (snap.b ?? "")[k] ?? "0";
+          if (st0 === "3") return; // 이번 판엔 문이 없는 통로
           const an = doorAnim[k];
           if (an.st !== st0) {
             an.at = an.st === "2" || st0 === "2" ? 0 : now;
@@ -2279,7 +2280,7 @@ export function GameCanvas({ assets, onEvent }: Props) {
               ? sprintUi.active
                 ? "덫 까는 중…"
                 : (sprintUi.traps ?? 0) <= 0
-                  ? "덫 다 깔았어요"
+                  ? `덫 놓기${sprintUi.left > 0 ? ` ${sprintUi.left}초` : ""} · 가장 오래된 덫이 사라져요`
                   : sprintUi.left > 0
                     ? `덫 놓기 ${sprintUi.left}초 · 남은 ${sprintUi.traps}개`
                     : `덫 놓기 · 남은 ${sprintUi.traps}개`

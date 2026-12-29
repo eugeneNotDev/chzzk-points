@@ -5,7 +5,7 @@ import school from "../src/maps/school.json";
 let bad = 0;
 const ok = (c: unknown, m: string) => { if (!c) bad++; console.log(c ? "ok -" : "FAIL -", m); };
 const mk = () => {
-  const g = new Game(school as unknown as MapData, "O"); for (const i of ["O", "a", "b", "c"]) { g.join(i, i); g.setJoined(i, true); }
+  const g = new Game(school as unknown as MapData, "O"); g.doorMax = 99; for (const i of ["O", "a", "b", "c"]) { g.join(i, i); g.setJoined(i, true); }
   g.guardSec = -99; g.start(); const run = (s: number) => { for (let i = 0; i < Math.round(s * 15); i++) g.tick(1 / 15); }; run(10.2);
   return { g, run, a: g.players.get("a")!, b: g.players.get("b")!, c: g.players.get("c")!, ping: (p: { idx: number }) => !!(g.snapshot().p.find((r) => r[0] === p.idx)![4] & 16) };
 };

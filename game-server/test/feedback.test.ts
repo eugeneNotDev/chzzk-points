@@ -7,7 +7,7 @@ let bad = 0;
 const ok = (c: unknown, m: string) => { if (!c) bad++; console.log(c ? "ok -" : "FAIL -", m); };
 const run = (g: Game, s: number) => { for (let i = 0; i < Math.round(s * RULES.tickHz); i++) g.tick(1 / RULES.tickHz); };
 const mk = (n = 3, m: unknown = map, hits = 1) => {
-  const g = new Game(m as MapData, "OWNER");
+  const g = new Game(m as MapData, "OWNER"); g.doorMax = 99;
   g.join("OWNER", "O"); g.setJoined("OWNER", true);
   for (let i = 0; i < n; i++) { g.join("a" + i, "a" + i); g.setJoined("a" + i, true); }
   g.guardSec = -99; g.setHits(hits); g.start(); run(g, 10.2);

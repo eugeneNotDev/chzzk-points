@@ -579,7 +579,7 @@ function Guide({ open, onClose }: { open: boolean; onClose: () => void }) {
               <li>
                 {key("sprint", "질주")}
                 <span>
-                  {rules?.sprintSec ?? 2}초 동안 빨라져요 · {rules?.sprintCooldown ?? 12}초마다 · 늑대는 같은 키로 <b>덫 놓기</b>(최대 {rules?.trapMax ?? 3}개, {rules?.trapCooldown ?? 15}초마다)
+                  {rules?.sprintSec ?? 2}초 동안 빨라져요 · {rules?.sprintCooldown ?? 12}초마다 · 늑대는 같은 키로 <b>덫 놓기</b>(최대 {rules?.trapMax ?? 3}개, {rules?.trapCooldown ?? 15}초마다 · 더 깔면 가장 오래된 게 사라져요)
                 </span>
               </li>
               <li>
@@ -588,7 +588,7 @@ function Guide({ open, onClose }: { open: boolean; onClose: () => void }) {
               <li>
                 <kbd>덫</kbd>
                 <span>
-                  옆에서 {rules?.trapDisarmSec ?? 3}초 동안 해체할 수 있어요. 걸린 동료는 {rules?.trapRescueSec ?? 1.5}초 만에 구해요(혼자서는 {rules?.trapEscapeSec ?? 10}초)
+                  옆에서 {rules?.trapDisarmSec ?? 3}초 동안 해체할 수 있어요. 걸린 동료는 {rules?.trapRescueSec ?? 1.5}초 만에 구해요(혼자서는 {rules?.trapEscapeSec ?? 10}초). <b>걸린 채로 맞으면 한 방에 잡혀요</b>
                 </span>
               </li>
             </ul>

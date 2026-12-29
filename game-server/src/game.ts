@@ -189,7 +189,8 @@ export class Game {
   hits: 1 | 2 = 1; // 몇 대 맞으면 잡히는지(관리자가 대기실에서 고름, 다음 판에도 유지)
   R: { gameSec: number; taskSec: number; wolfSpeed: number; taskReward: number; taskRewardMax: number } = RULES;
   autoJoined = false; // 연습 때문에 주인을 자동으로 참가시켰는지 — 끝나면 되돌림
-  boards: number[] = []; // 문 상태: 0 열림, 1 닫힘(유령 빼고 다 막힘), 2 부서짐(계속 열림)
+  boards: number[] = []; // 문 상태: 0 열림, 1 닫힘(유령 빼고 다 막힘), 2 부서짐(계속 열림), 3 이번 판엔 문이 없음(뚫린 통로)
+  doorMax: number = RULES.doorMax;
   private doorReadyAt: number[] = []; // 문마다 다시 여닫을 수 있는 시각
   private boardAt = new Map<number, number>(); // 칸(y*w+x) → 문 번호
   events: unknown[] = []; // 이번 틱에 일어난 일(잡힘, 임무 완료 등) — 상태와 같이 보내고 비움
@@ -640,10 +641,13 @@ export class Game {
   // 늑대 스킬 "덫 놓기" — 질주 키. 발밑에 덫(모두에게 보임). 까는 1초 동안 제자리
   private placeTrap(w: Player) {
     if (this.phase !== "play" || this.t < w.sprintReadyAt || this.t < w.stunUntil || w.breakBoard >= 0) return;
-    if (this.traps.length >= RULES.trapMax) return;
+    // 다 깔려 있으면 가장 오래된 덫 자리를 옮기는 셈 — 사람이 걸려 있는 덫은 안 건드림
+    const oldest = this.traps.findIndex((t) => t.by < 0);
+    if (this.traps.length >= RULES.trapMax && oldest < 0) return;
     // 문 칸·벽 칸 위엔 못 깖
     const tx = Math.floor(w.x), ty = Math.floor(w.y);
     if (this.solid(tx, ty) || this.boardAt.has(ty * this.map.w + tx)) return;
+    if (this.traps.length >= RULES.trapMax) this.traps.splice(oldest, 1);
     w.sprintReadyAt = this.t + RULES.trapCooldown;
     w.stunUntil = this.t + RULES.trapPlaceSec;
     w.want = null;
@@ -791,6 +795,9 @@ export class Game {
     let qi = 0;
     for (const p of this.players.values()) if (p.role === "sheep") p.quest = { id: ids[qi++ % ids.length].id, n: 0, st: "on" };
     this.boards = (this.map.boards ?? []).map(() => 0);
+    // 문은 판마다 무작위로 doorMax개만
+    const order = this.boards.map((_, k) => ({ k, r: Math.random() })).sort((a, b) => a.r - b.r);
+    for (const { k } of order.slice(this.doorMax)) this.boards[k] = 3;
     this.doorReadyAt = this.boards.map(() => 0);
     this.bananas = [];
     this.alarms = [];
@@ -1051,7 +1058,8 @@ export class Game {
 
   private catchSheep(wolf: Player, s: Player) {
     // 부적이 있으면(부상으로 버틸 수 없을 때만) 대신 깨지고 늑대가 튕겨서 잠깐 못 움직임
-    if (s.item === "charm" && (s.hurt || !this.guarding())) {
+    const trapped = s.trapUntil > 0; // 덫에 걸린 채로 맞으면 부상 없이 바로 잡힘
+    if (s.item === "charm" && (s.hurt || trapped || !this.guarding())) {
       s.stats.charm++;
       s.item = null;
       wolf.stunUntil = this.t + RULES.charmStunSec;
@@ -1065,7 +1073,7 @@ export class Game {
       if (k >= 0) this.traps.splice(k, 1);
       s.trapUntil = 0;
     }
-    if (!s.hurt && this.guarding()) {
+    if (!s.hurt && !trapped && this.guarding()) {
       s.hurt = true;
       this.stopTask(s);
       s.hurtRunUntil = this.t + RULES.hurtRunSec;

@@ -16,8 +16,8 @@ export const RULES = {
   timeSwingSec: 60,
   endShowSec: 12, // 결과 화면 시간 → 끝나면 대기실로
   sheepSpeed: 3.1, // 칸/초
-  wolfSpeed: 3.5,
-  wolfRageSpeed: 4.1, // 마지막 1분 늑대 속도(평소보다 조금 빠름)
+  wolfSpeed: 3.65,
+  wolfRageSpeed: 4.2, // 마지막 1분 늑대 속도(평소보다 조금 빠름)
   wolfView: 5.2, // 늑대 시야(칸) — 화면에서 씀. 플레이어는 5
   rageSec: 60, // 남은 시간이 이 아래면 늑대가 빨라짐(네루 심장 소리는 더 멀리서부터)
   practiceDummies: 3, // 늑대 연습 판에 세워 두는 연습용 양 수
@@ -25,6 +25,7 @@ export const RULES = {
   sprintSec: 2, // 질주 시간
   sprintCooldown: 12, // 질주를 다시 쓰기까지(초, 쓴 순간부터) — 늑대와 기본 속도 차이가 커서 20→12로 줄임
   boardDist: 1.15, // 문 가운데에서 이 거리 안이면 닫기·열기·부수기 가능(칸) — 문 바로 앞에서만
+  doorMax: 12, // 한 판에 쓰는 문 개수 — 맵엔 23~26개 있는데 판마다 무작위로 이만큼만 달고 나머지는 뚫린 통로
   boardBreakSec: 2, // 늑대가 닫힌 문을 부수는 시간(그동안 못 움직임). 부서진 문은 계속 열려 있음
   boardStunSec: 2, // 문을 닫을 때 늑대가 문 자리에 있으면 부딪혀서 못 움직이는 시간
   ghostDoorCooldown: 20, // 유령이 문을 여닫은 뒤 그 유령이 다시 쓰기까지(초). 유령이 닫은 문에는 늑대가 부딪혀도 안 멈춤(밀려나기만)
@@ -78,7 +79,7 @@ export const RULES = {
   taskCutSec: 4, // 살아있는 네루가 임무 하나 끝내면 줄어드는 시간(최대) — 사람이 많으면 아래 식으로 줄어듦
   taskCutBudget: 26, // 1인당 차감 = 이 값 ÷ 판 시작 때 네루 수(4초~1초). 몇 명이든 판 전체 차감이 비슷하게(약 2분)
   taskCutMin: 1,
-  trapMax: 3, // 늑대 스킬 "덫 놓기"(질주 키) — 한 번에 깔려 있을 수 있는 덫 수
+  trapMax: 3, // 늑대 스킬 "덫 놓기"(질주 키) — 한 번에 깔려 있을 수 있는 덫 수. 더 깔면 가장 오래된 게 사라짐
   trapCooldown: 15, // 다음 덫까지
   trapPlaceSec: 1, // 까는 동안 늑대는 제자리
   trapRadius: 0.75, // 덫 가운데에서 이 거리 안을 지나가면 걸림(칸). 한 틱에 지나온 길 전체로 봄(빨리 달려도 안 뚫림)
@@ -105,4 +106,4 @@ export const RULES = {
 } as const;
 
 // 2대 규칙일 때 바뀌는 숫자(나머지는 RULES 그대로). 보상 합계는 600P(지급 함수 한도)를 넘지 않게
-export const RULES2 = { gameSec: 360, taskSec: 20, wolfSpeed: 3.7, taskReward: 10 } as const;
+export const RULES2 = { gameSec: 360, taskSec: 20, wolfSpeed: 3.85, taskReward: 10 } as const;
