@@ -423,8 +423,8 @@ console.log("모든 판정 테스트 통과");
   a.g.act("OWNER", true);
   assert(a.s.ghost, "바로 위 1.2칸은 잡힘");
   const b = mk();
-  b.s.x = b.w.x + 1.2; b.s.y = b.w.y; b.s.trail = [];
+  b.s.x = b.w.x + 1.35; b.s.y = b.w.y; b.s.trail = [];
   b.g.act("OWNER", true);
-  assert(!b.s.ghost, "옆 1.2칸은 안 잡힘");
+  assert(!b.s.ghost, "옆 1.35칸은 안 잡힘");
   console.log("ok 늑대 잡기 거리 위아래·옆");
 }

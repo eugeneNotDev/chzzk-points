@@ -142,6 +142,7 @@ export function GameCanvas({ assets, onEvent }: Props) {
   const [itemUi, setItemUi] = useState<ItemKind | null>(null);
   const [lightsUi, setLightsUi] = useState<{ n: number; ready: boolean; wait: number } | null>(null); // 유령: 불 끄기
   const xrayUntil = useRef(0); // 투시 안경이 끝나는 시각(performance.now)
+  const myPos = useRef<{ x: number; y: number } | null>(null); // 화면 속 내 위치(공격할 때 같이 보냄)
   const myDir = useRef(3); // 내가 바라보는 방향(소화기 뿌리는 쪽)
   const inputVec = useRef({ x: 0, y: 0 }); // 지금 서버에 알린 방향(내 예측 이동에도 씀)
   // 스킬 체크: 시작 시각, 성공 구간 시작 각도
@@ -197,8 +198,9 @@ export function GameCanvas({ assets, onEvent }: Props) {
     if (row[4] & F.wolf) {
       // 닿는 플레이어가 있으면 잡기가 먼저. 없을 때만 숨는 곳 열어보기(열어보기는 헛손질이 아님)
       const r = st.rules;
-      const reach = snap.p.some((q) => !(q[4] & (F.wolf | F.ghost | F.locker)) && Math.hypot((q[1] - row[1]) / 100 / (r?.catchDist ?? 1.05), (q[2] - row[2]) / 100 / (r?.catchDistY ?? 1.3)) <= 1.15);
-      return send(!reach && hintKind.current === "open" ? { t: "locker" } : { t: "act", on: true });
+      const wx = myPos.current?.x ?? row[1] / 100, wy = myPos.current?.y ?? row[2] / 100;
+      const reach = snap.p.some((q) => !(q[4] & (F.wolf | F.ghost | F.locker)) && Math.hypot((q[1] / 100 - wx) / (r?.catchDist ?? 1.2), (q[2] / 100 - wy) / (r?.catchDistY ?? 1.3)) <= 1.15);
+      return send(!reach && hintKind.current === "open" ? { t: "locker" } : { t: "act", on: true, x: Math.round(wx * 1000) / 1000, y: Math.round(wy * 1000) / 1000 });
     }
     if (row[4] & F.task) return; // 임무 중엔 스킬 체크에만 씀 — 연타하다 임무가 꺼지지 않게(그만두려면 움직이기)
     const k = hintKind.current;
@@ -810,6 +812,7 @@ export function GameCanvas({ assets, onEvent }: Props) {
           send({ t: "pos", x: Math.round(pred.x * 1000) / 1000, y: Math.round(pred.y * 1000) / 1000 });
         }
         wasFrozen = frozen;
+        myPos.current = { x: pred.x, y: pred.y };
         me = {
           idx: meRow[0],
           x: pred.x,

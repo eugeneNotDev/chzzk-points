@@ -38,7 +38,7 @@ const put = (g: Game, x: number, y: number) => { const t = { x, y, at: 0, by: -1
   g.input("OWNER", 1, 0); const x = w.x; run(g, 1.3); ok(w.x === x, "멈춘 동안 못 움직임"); run(g, 0.5); ok(w.x > x, "그 뒤엔 움직임"); }
 { // 공격 거리
   const { g, a, w } = mk(); const at = (dx: number, dy: number) => { a.ghost = false; w.x = 8.5; w.y = 13.5; a.x = 8.5 + dx; a.y = 13.5 + dy; a.trail = []; w.stunUntil = w.catchReadyAt = 0; g.act("OWNER", true); return a.ghost; };
-  ok(at(1, 0) && !at(1.2, 0) && at(0, 1.2) && !at(0, 1.5), "잡는 거리 가로 1.05 · 세로 1.3"); }
+  ok(at(1.15, 0) && !at(1.35, 0) && at(0, 1.2) && !at(0, 1.5), "잡는 거리 가로 1.2 · 세로 1.3"); }
 { // 인원별 시간
   const T = (n: number, h = 1) => mk(n, map, h).g.totalSec; ok(T(8) === 300 && T(3) === 240 && T(6) === 270 && T(10) === 330 && T(15) === 360, "1대: 3명 4분 · 8명 5분 · 15명 6분"); ok(T(8, 2) === RULES2.gameSec, "2대: 8명 6분");
   const g = mk(3).g; ok((g.roster() as any).total === 240, "화면에 전체 시간 전달"); }
@@ -46,5 +46,5 @@ const put = (g: Game, x: number, y: number) => { const t = { x, y, at: 0, by: -1
   const { g, a } = mk(); const R = Math.random; Math.random = () => 0.01; a.item = "charm"; const t = (map as MapData).tasks[0]; a.x = t.x + 0.5; a.y = t.y + 0.5; g.act("a0", true, "task"); run(g, RULES.taskSec + 0.3); Math.random = R; ok(a.taskCount === 1 && a.item === "ext", "들고 있던 게 새 아이템으로 " + a.item); }
 { // 마지막 1분 위치 공개
   const { g, a, b } = mk(); b.ghost = true; g.timeLeft = 62; b.sprintReadyAt = 0; g.sprint("a1"); const ping = (p: any) => ((g.snapshot() as any).p.find((r: number[]) => r[0] === p.idx)[4] & 16) !== 0; ok(ping(b), "1분 전엔 가짜 신호 됨");
-  run(g, 2.2); ok(ping(a) && !ping(b), "마지막 1분 공개엔 산 사람만"); b.sprintReadyAt = 0; (g as any).fakeReadyAt = 0; g.sprint("a1"); ok(!ping(b), "마지막 1분엔 가짜 신호 못 씀"); run(g, 12); ok(!ping(a), "그사이엔 안 보임"); run(g, 3.3); ok(ping(a), "15초마다"); }
+  run(g, 2.2); ok(ping(a) && !ping(b), "마지막 1분 공개엔 산 사람만"); b.sprintReadyAt = 0; (g as any).fakeReadyAt = 0; g.sprint("a1"); ok(!ping(b), "마지막 1분엔 가짜 신호 못 씀"); run(g, 7); ok(!ping(a), "그사이엔 안 보임"); run(g, 3.3); ok(ping(a), "10초마다"); }
 if (bad) process.exit(1);

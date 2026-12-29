@@ -436,12 +436,19 @@ export class Game {
 
   // 임무 시작(on) / 그만두기(off). 시작은 가까운 임무가 있을 때만
   // kind: 화면 안내에 뜬 것(통합 키 하나로 여러 일을 하니까, 안내와 실제가 어긋나지 않게 화면이 고른 걸 같이 보냄). 없으면 아래 순서대로
-  act(id: string, on: boolean, kind?: string) {
+  // x, y: 늑대가 공격을 누른 순간 화면 속 자기 위치 — 위치는 초당 20번만 오고 다음 틱에 반영돼서, 쫓아가며 때리면
+  // 서버가 아는 위치가 화면보다 뒤처져 헛손질이 됐음. 평소 이동과 똑같이 검사(속도·벽)하고 먼저 반영한 뒤 판정
+  act(id: string, on: boolean, kind?: string, x?: number, y?: number) {
     const p = this.players.get(id);
     if (!p) return;
     if (!on) return this.stopTask(p);
     // 늑대: E = 휘두르기. 닿는 거리에 네루가 있으면 잡고, 없으면 닫힌 문 부수기, 그것도 아니면 헛손질
     if (p.role === "wolf") {
+      if (this.wolfReady(p)) {
+        if (p.want) this.acceptPos(p, p.want.x, p.want.y);
+        p.want = null;
+        if (Number.isFinite(x) && Number.isFinite(y)) this.acceptPos(p, x!, y!);
+      }
       if (this.wolfStrike(p)) return;
       if (this.boardAct(p)) return;
       this.wolfSwing(p, false);
@@ -1177,7 +1184,7 @@ export class Game {
           role: p.role!,
           survived: p.role === "wolf" || !p.ghost,
           tasks: p.taskCount,
-          reward: paid && p.role === "sheep" ? (p.ghost ? RULES.ghostReward : RULES.winReward) + this.R.taskReward * Math.min(this.R.taskRewardMax, p.taskCount) : 0,
+          reward: paid && p.role === "sheep" ? (p.ghost ? RULES.ghostReward : RULES.winReward) + this.R.taskReward * Math.min(this.R.taskRewardMax, p.taskCount - p.stats.ghostTasks) : 0,
           quest: p.quest?.st === "done" ? p.quest.id : null,
           bonus: paid && p.quest?.st === "done" ? RULES.questReward : 0,
           stats: p.stats,

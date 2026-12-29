@@ -4,7 +4,7 @@ export const RULES = {
   maxPlayers: 24, // 한 판 최대 인원(늑대 포함)
   winReward: 300, // 네루(플레이어) 승리 시 끝까지 살아남은 사람 기본 보상(P)
   ghostReward: 150, // 네루 승리 시 잡혀서 유령이 된 사람 기본 보상(P) — 절반
-  taskReward: 30, // 네루 승리 시 끝낸 임무 하나당 더 받는 보상(P, 유령일 때 끝낸 것도). 지면 없음
+  taskReward: 10, // 네루 승리 시 살아 있을 때 끝낸 임무 하나당 더 받는 보상(P). 유령일 때 끝낸 건 안 침, 지면 없음
   taskRewardMax: 8, // 임무 보상은 한 판에 이 개수까지
   questReward: 100, // 판마다 받는 퀘스트를 깨고 이기면 받는 보너스(P)
   dangerRange: 14, // 늑대가 이 거리(칸) 안이면 심장 소리가 들림 — 화면 GameCanvas.tsx DANGER_RANGE와 같게
@@ -55,7 +55,7 @@ export const RULES = {
   lightsShared: 15, // 한 번 꺼지면 다시 끌 수 있기까지(유령 전체)
   ghostSpeed: 3.6,
   radius: 0.3, // 캐릭터 충돌 반지름(칸)
-  catchDist: 1.05, // 늑대가 E를 눌렀을 때 이 거리 안의 플레이어를 잡음(가로, 칸) — 앞으로 튀어 나가는 모션만큼 넉넉히
+  catchDist: 1.2, // 늑대가 공격을 눌렀을 때 이 거리 안의 플레이어를 잡음(가로, 칸) — 앞으로 튀어 나가는 모션만큼 넉넉히. 1.05는 딱 붙어야만 맞아서 조금 늘림
   catchDistY: 1.3, // 위아래 방향 잡기 거리 — 캐릭터 그림이 세로로 길어서 붙어 보이는데 안 잡히던 것 보정
   catchLagTicks: 3, // 잡기 판정 때 상대의 최근 위치를 이만큼(틱) 같이 봄 — 화면에 늦게 보이는 만큼 보정(15틱/초 기준 0.2초)
   dodgeDist: 2.5, // 업적: 이 거리 안에서 늑대가 헛손질하면 "피함"으로 셈
@@ -93,7 +93,7 @@ export const RULES = {
   ghostTaskCutSec: 1, // 유령이 끝내면 줄어드는 시간
   ghostTaskSlow: 2, // 유령은 임무가 이 배수만큼 오래 걸림
   ghostCutMaxSec: 40, // 한 판에 유령 임무로 줄일 수 있는 시간 합계(한 명만 숨고 유령들이 다 끝내버리는 걸 막음)
-  rageRevealEvery: 15, // 마지막 1분엔 이 초마다 살아있는 플레이어 위치가 늑대에게 잠깐 보임
+  rageRevealEvery: 10, // 마지막 1분엔 이 초마다 살아있는 플레이어 위치가 늑대에게 잠깐 보임
   rageRevealSec: 2,
   skillFailPingSec: 3, // 스킬 체크 실패 시 늑대에게 위치가 보이는 시간
   skillFailLoss: 0.15, // 실패하면(놓쳐도) 임무 진행도가 이만큼 깎임(전체 대비 비율)
@@ -105,4 +105,4 @@ export const RULES = {
 } as const;
 
 // 2대 규칙일 때 바뀌는 숫자(나머지는 RULES 그대로). 보상 합계는 600P(지급 함수 한도)를 넘지 않게
-export const RULES2 = { gameSec: 360, taskSec: 20, wolfSpeed: 3.7, taskReward: 40, taskRewardMax: 7 } as const;
+export const RULES2 = { gameSec: 360, taskSec: 20, wolfSpeed: 3.7, taskReward: 10 } as const;
