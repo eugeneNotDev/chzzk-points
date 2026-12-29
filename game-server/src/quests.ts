@@ -19,7 +19,13 @@ export type Quest = { id: QuestId; n: number; st: "on" | "done" | "fail" };
 export type Stats = {
   hide: number; stun: number; slip: number; free: number; charm: number; trapped: number; dodge: number; ghostTasks: number;
   // slip: 소화기로 늑대를 맞힌 횟수(예전엔 바나나로 넘어뜨린 횟수 — DB 이름은 그대로 둠)
+  hookDodge: number; // 조준선 안에 있다가 갈고리를 피함
+  hooked: number; // 갈고리에 끌려감
+  unmask: number; // 소화기로 양의 탈을 벗김
+  heal: number; // 동료 치료
+  box: number; // 상자 열기
+  copied: number; // 늑대가 나로 변장함
   blind: boolean; // 숨은 곳 바로 앞을 늑대가 그냥 지나감
   last: boolean; // 혼자 남아서 이김
 };
-export const emptyStats = (): Stats => ({ hide: 0, stun: 0, slip: 0, free: 0, charm: 0, trapped: 0, dodge: 0, ghostTasks: 0, blind: false, last: false });
+export const emptyStats = (): Stats => ({ hide: 0, stun: 0, slip: 0, free: 0, charm: 0, trapped: 0, dodge: 0, ghostTasks: 0, hookDodge: 0, hooked: 0, unmask: 0, heal: 0, box: 0, copied: 0, blind: false, last: false });

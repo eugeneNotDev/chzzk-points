@@ -299,194 +299,20 @@
   border-color: rgba(255, 214, 140, 0.7);
   background: rgba(40, 32, 16, 0.8);
 }
-
-/* 옷장 창 */
-.closet {
-  display: grid;
-  grid-template-columns: 260px minmax(0, 1fr);
-  gap: var(--s-5);
-  align-items: stretch;
-}
-.closetPreview {
-  display: flex;
-  flex-direction: column;
-  gap: var(--s-3);
-}
-.closetStage {
-  position: relative;
-  display: grid;
-  flex: 1;
-  place-items: end center;
-  min-height: 300px;
-  padding-bottom: 28px;
-  overflow: hidden;
-  border-radius: var(--r-lg);
-  background:
-    radial-gradient(ellipse 110px 26px at 50% calc(100% - 30px), rgba(255, 220, 150, 0.45), transparent 70%),
-    radial-gradient(ellipse 200px 220px at 50% 40%, rgba(120, 150, 255, 0.14), transparent 70%),
-    linear-gradient(180deg, #141826, #0a0c14);
-}
-.closetStage .sprite {
-  filter: drop-shadow(0 8px 12px rgba(0, 0, 0, 0.55));
-}
-.closetTurn {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--s-2);
-}
-.closetSide {
-  display: flex;
-  flex-direction: column;
-  gap: var(--s-3);
-  min-width: 0;
-}
-.closetTabs {
-  display: flex;
-  gap: 2px;
-  padding: 4px;
-  overflow-x: auto;
-  scrollbar-width: none;
-  border-radius: var(--r-md);
-  background: var(--c-surface-2);
-}
-.closetTab {
-  display: flex;
-  flex: 1;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  padding: 8px 6px;
-  border: 0;
-  border-radius: var(--r-sm);
-  background: transparent;
-  color: var(--c-text-2);
-  font: 700 14px var(--font-sans);
-  white-space: nowrap;
-  cursor: pointer;
-}
-.closetTab small {
-  color: var(--c-text-4);
-  font-size: 12px;
-}
-.closetTabOn {
-  background: var(--c-surface-3);
-  color: var(--c-text);
-}
-.closetGrid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
-  gap: 8px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.closetItem {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-  width: 100%;
-  padding: 8px 4px 8px;
-  border: 1.5px solid var(--c-border);
-  border-radius: var(--r-md);
-  background: linear-gradient(180deg, var(--c-surface-2), var(--c-surface));
-  cursor: pointer;
-  transition:
-    border-color var(--dur-fast),
-    transform var(--dur-fast) var(--ease-out);
-}
-.closetItem:hover {
-  border-color: var(--c-border-strong);
-  transform: translateY(-2px);
-}
-.closetItemOn {
-  border-color: var(--c-accent);
-  background: linear-gradient(180deg, color-mix(in srgb, var(--c-accent) 14%, var(--c-surface-2)), var(--c-surface));
-  box-shadow: 0 0 0 3px var(--c-accent-soft);
-}
-.closetCheck {
-  position: absolute;
-  z-index: 1;
-  right: 4px;
-  bottom: 4px;
-  padding: 1px 7px;
+.closetFree {
+  padding: 1px 8px;
   border-radius: 99px;
-  background: var(--c-accent);
-  color: var(--c-accent-ink);
-  font-size: 10px;
+  background: #ffc24d;
+  color: #3a2106;
+  font-size: 12px;
   font-weight: 800;
-  white-space: nowrap;
 }
-.closetScroll {
-  max-height: min(52vh, 520px);
-  margin-right: -8px;
-  padding: 3px 8px 3px 3px;
-  overflow-y: auto;
-}
+
 .thumb {
   display: inline-block;
   flex: none;
   background-repeat: no-repeat;
   image-rendering: pixelated;
-}
-.closetNone {
-  justify-content: center;
-  min-height: 86px;
-  color: var(--c-text-3);
-  font-size: 13px;
-  font-weight: 700;
-}
-.itemName {
-  position: absolute;
-  top: 4px;
-  left: 4px;
-  max-width: calc(100% - 8px);
-  overflow: hidden;
-  padding: 1px 6px;
-  border-radius: 99px;
-  background: rgba(8, 10, 18, 0.75);
-  color: #e8eaf0; /* 배경이 늘 어두워서 라이트 모드에서도 밝은 글자 */
-  font-size: 10px;
-  font-weight: 700;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-/* 같은 모양의 색들을 작은 네모로 요약 */
-.itemColors {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 2px;
-  min-height: 7px;
-}
-.itemColors i {
-  width: 7px;
-  height: 7px;
-  border-radius: 2px;
-  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.4);
-}
-.colorRow {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 6px 8px;
-  border-radius: var(--r-md);
-  background: var(--c-surface-2);
-}
-.colorRow > span {
-  color: var(--c-text-3);
-  font-size: 12px;
-  font-weight: 700;
-  white-space: nowrap;
-}
-.colorRow ul {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
 }
 .colorChip {
   width: 30px;
@@ -505,16 +331,6 @@
   box-shadow:
     inset 0 -6px 0 rgba(0, 0, 0, 0.18),
     0 0 0 2px var(--c-accent);
-}
-
-/* 칸 그림 — 머리·눈·액세서리는 얼굴 쪽만 보이게 아래를 잘라냄 */
-.closetPic {
-  display: block;
-  height: 100px;
-  overflow: hidden;
-}
-.closetGridHead .closetPic {
-  height: 64px;
 }
 
 /* 캐릭터 그림(서 있기 6칸 돌림) */
@@ -2495,12 +2311,6 @@
   .myLook {
     justify-content: center;
   }
-  .closet {
-    grid-template-columns: 1fr;
-  }
-  .closetStage {
-    min-height: 220px;
-  }
   .heroSkel {
     grid-template-columns: 1fr;
     padding: 24px 20px;
@@ -2717,30 +2527,6 @@
   color: var(--c-text-2);
   font-size: 12px;
   line-height: 1.5;
-}
-/* 아직 판매 전인 스페셜 외형 */
-.closetLocked {
-  cursor: not-allowed;
-}
-.closetLocked .closetPic {
-  filter: grayscale(0.7) brightness(0.7);
-}
-.closetLocked:hover {
-  transform: none;
-  border-color: var(--c-border);
-}
-.lockTag {
-  position: absolute;
-  z-index: 1;
-  right: 4px;
-  bottom: 4px;
-  padding: 1px 7px;
-  border-radius: 99px;
-  background: rgba(8, 10, 18, 0.8);
-  color: #ffd27a;
-  font-size: 10px;
-  font-weight: 800;
-  white-space: nowrap;
 }
 /* 옷장 색상 탭 */
 .colorPanel {

@@ -54,13 +54,13 @@ export function drawBox(g: CanvasRenderingContext2D, img: CanvasImageSource, b: 
   const jx = shaking ? (Math.floor(u * 45) % 2 ? 1 : -1) : 0, jy = shaking && u < 0.05 ? -1 : 0;
   const f = s >= 0 ? (s === Infinity ? 6 : Math.min(6, 1 + Math.floor(s * 15))) : shaking ? 1 : 0;
   g.drawImage(img, f * 32, 0, 32, 64, X + jx, Y + jy, 32, 64);
-  const gx = X + 16, gy = Y + 45;
+  const gx = X + 16, gy = Y + 34; // 뚜껑 틈
   for (const d of b.dust) {
     const q = (now - d.at) / 1000 / d.life;
     if (q < 0 || q >= 1) continue;
     const n = d.big && q < 0.5 ? 2 : 1;
     g.fillStyle = css(DUST, 0.75 * (1 - q));
-    g.fillRect(Math.round(gx + d.side * (13 + d.sp * q)), Math.round(Y + 60 - d.up * q * (1 - q) * 2), n, n);
+    g.fillRect(Math.round(gx + d.side * (13 + d.sp * q)), Math.round(Y + 48 - d.up * q * (1 - q) * 2), n, n);
   }
   if (s < 0 && prog >= 0 && (f === 1 || prog > 0.35)) {
     const a = leakOf(u, prog) * (f === 1 ? 1 : 0.55);
@@ -107,7 +107,7 @@ function glow(g: CanvasRenderingContext2D, gx: number, gy: number, r: number, k:
 export function drawBoxFx(g: CanvasRenderingContext2D, b: BoxFx, now: number, prog: number, alpha: number, to: { x: number; y: number } | null) {
   const s = since(b, now);
   if (s === Infinity || s > END || alpha <= 0) return;
-  const gx = b.x * TILE + 16, gy = (b.y - 1) * TILE + 45;
+  const gx = b.x * TILE + 16, gy = (b.y - 1) * TILE + 34;
   if (s < 0) {
     if (prog < 0) return;
     const leak = leakOf((now - b.knockAt) / 1000, prog);
@@ -126,7 +126,7 @@ export function drawBoxFx(g: CanvasRenderingContext2D, b: BoxFx, now: number, pr
   const out = Math.max(0, 1 - Math.max(0, s - HOLD - FLY) / (END - HOLD - FLY));
   glow(g, gx, gy - 8, 78, ease(s / 0.18) * (1 - 0.62 * ease((s - 0.25) / 1.1)) * out * alpha);
   // 빛기둥 — 가로줄마다 폭이 조금씩 넓어지고 세로결이 흐름
-  const top = gy - 20;
+  const top = gy - 12;
   const I = ease(s / 0.12) * (1 - 0.7 * ease((s - 0.2) / 1)) * out * alpha;
   const hh = 95 * ease(s / 0.35);
   g.globalCompositeOperation = "lighter";
@@ -154,11 +154,11 @@ export function drawBoxFx(g: CanvasRenderingContext2D, b: BoxFx, now: number, pr
     g.fillRect(Math.round(gx + m.x + 3 * Math.sin(u * 6 + m.ph)), Math.round(top + 6 - m.sp * u), 1, 1);
   }
   const fl = Math.min(1, Math.max(0, (s - HOLD) / FLY)), q = fl * fl;
-  const tx = to ? to.x : gx, ty = to ? to.y : gy - 34;
+  const tx = to ? to.x : gx, ty = to ? to.y : gy - 24;
   if (b.icon && fl < 1) {
     const im = pixelIcon(b.icon);
     const ix = gx + (tx - gx) * q;
-    const iy0 = gy - 2 - 47 * ease(s / 0.42) - 6 * Math.sin(Math.min(1, s / 0.6) * Math.PI) - (s > 0.6 ? 1.5 * Math.sin(s * 3.2) : 0);
+    const iy0 = gy - 2 - 37 * ease(s / 0.42) - 6 * Math.sin(Math.min(1, s / 0.6) * Math.PI) - (s > 0.6 ? 1.5 * Math.sin(s * 3.2) : 0);
     const iy = iy0 + (ty - iy0) * q - 14 * Math.sin(fl * Math.PI);
     const w = fl > 0.45 ? Math.max(6, Math.round(ICON * (1 - (fl - 0.45) * 1.2))) : ICON;
     g.globalAlpha = alpha;

@@ -210,7 +210,7 @@ export class Game {
   nextSkill: SkillKind | null = null; // 정해 두면 다음 판은 이걸로(시험용)
   private lastSkill: SkillKind | null = null; // 직전 판 스킬 — 연달아 안 나오게
   // 날아가는 갈고리. at: 이 단계가 시작된 시각, len: 끝까지 간 거리, vx·vy: 걸린 사람이 있던 자리
-  hook: { w: Player; dir: number; sx: number; sy: number; st: "wind" | "fly" | "pull"; at: number; d: number; v: Player | null; vx: number; vy: number } | null = null;
+  hook: { w: Player; dir: number; sx: number; sy: number; st: "wind" | "fly" | "pull"; at: number; d: number; v: Player | null; vx: number; vy: number; aim: Player[] } | null = null; // aim: 던질 때 조준선 안에 있던 사람들(피하면 업적)
   mask: { as: number; off: number } | null = null; // 양의 탈: 흉내 내는 사람 번호, 다 벗는 시각(0 쓰고 있음)
   private fakeReadyAt = 0; // 유령 전체 가짜 신호 쿨타임
   private lightsReadyAt = 0; // 유령 전체 불 끄기 쿨타임
@@ -766,8 +766,23 @@ export class Game {
     w.sprintReadyAt = this.t + RULES.hookCooldown;
     w.want = null;
     w.stunUntil = this.t + RULES.hookWindSec + 0.1; // 날아가는 동안엔 틱마다 늘림
-    this.hook = { w, dir: w.dir, sx: w.x, sy: w.y, st: "wind", at: this.t, d: 0, v: null, vx: 0, vy: 0 };
+    this.hook = { w, dir: w.dir, sx: w.x, sy: w.y, st: "wind", at: this.t, d: 0, v: null, vx: 0, vy: 0, aim: [] };
+    this.hook.aim = [...this.players.values()].filter((s) => this.inHookLine(s) && this.lineClear(w.x, w.y, s.x, s.y));
     this.events.push({ e: "hook", i: w.idx, d: w.dir, x: Math.round(w.x * 100), y: Math.round(w.y * 100) });
+  }
+
+  // 지금 갈고리 조준선 안에 서 있는지(벽은 안 봄)
+  private inHookLine(s: Player) {
+    const h = this.hook;
+    if (!h || s.role !== "sheep" || s.ghost || s.locker >= 0) return false;
+    const dx = DIRX[h.dir], dy = DIRY[h.dir];
+    const along = (s.x - h.sx) * dx + (s.y - h.sy) * dy, side = Math.abs((s.x - h.sx) * dy) + Math.abs((s.y - h.sy) * dx);
+    return along >= 0.2 && along <= RULES.hookRange && side <= RULES.hookWidth;
+  }
+
+  // 갈고리가 지나간 뒤 — 조준선 안에 있다가 옆으로 비킨 사람
+  private noteHookDodge() {
+    for (const s of this.hook?.aim ?? []) if (this.players.has(s.id) && !s.ghost && s.locker < 0 && s !== this.hook!.v && !this.inHookLine(s)) s.stats.hookDodge++;
   }
 
   // 소화기를 맞거나 문에 부딪히면 던지다 만 갈고리는 없어짐(끌려오던 사람은 풀려남)
@@ -814,6 +829,8 @@ export class Game {
         h.vy = v.y;
         h.st = "pull";
         h.at = this.t;
+        this.noteHookDodge();
+        v.stats.hooked++;
         this.stopTask(v);
         v.want = null;
         v.sprintUntil = v.hurtRunUntil = 0;
@@ -844,6 +861,7 @@ export class Game {
 
   private missHook() {
     const h = this.hook!;
+    this.noteHookDodge();
     h.w.stunUntil = this.t + RULES.hookMissSec;
     this.events.push({ e: "hookmiss", d: Math.round(h.d * 100) });
     this.hook = null;
@@ -854,7 +872,9 @@ export class Game {
     if (this.phase !== "play" || this.timeLeft <= RULES.rageSec || this.t < w.sprintReadyAt || !this.wolfReady(w)) return;
     const pool = [...this.players.values()].filter((s) => s.role === "sheep" && !s.ghost);
     if (!pool.length) return;
-    this.mask = { as: pool[Math.floor(Math.random() * pool.length)].idx, off: 0 };
+    const as = pool[Math.floor(Math.random() * pool.length)];
+    as.stats.copied++;
+    this.mask = { as: as.idx, off: 0 };
     w.stunUntil = this.t + RULES.maskOnSec;
     w.want = null;
     this.events.push({ e: "mask", i: w.idx, as: this.mask.as });
@@ -1142,6 +1162,7 @@ export class Game {
           p.medProg = 0;
         } else if ((p.medProg += dt) >= RULES.medSec) {
           tg.hurt = false;
+          if (tg !== p) p.stats.heal++;
           p.item = null;
           p.med = -1;
           p.medProg = 0;
@@ -1186,6 +1207,7 @@ export class Game {
         if (!b || b.open || p.ghost || p.locker >= 0 || p.trapUntil > 0 || p.taskIdx >= 0 || this.phase !== "play" || p.dx !== 0 || p.dy !== 0 || Math.hypot(b.x + 0.5 - p.x, b.y + 0.5 - p.y) > RULES.boxDist + 0.1) p.box = -1;
         else if ((b.prog += dt / RULES.boxSec) >= 1) {
           b.open = true;
+          p.stats.box++;
           const ev = { e: "box", i: p.idx, k: p.box, it: null as ItemKind | null };
           this.events.push(ev); // "got"보다 먼저 — 화면에서 아이템이 날아온 뒤에 받는 소리를 내려고
           this.giveItem(p);
@@ -1560,6 +1582,7 @@ export class Game {
             this.cancelHook();
             w.stunUntil = 0;
           }
+          if (this.mask && !this.mask.off) p.stats.unmask++;
           this.unmask(w);
           if (this.t >= w.stunUntil) {
             w.stunUntil = this.t + RULES.extStunSec;

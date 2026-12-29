@@ -7,11 +7,8 @@
 import { DurableObject } from "cloudflare:workers";
 import { Game, type MapData, type Result } from "./game";
 import { RULES, RULES2 } from "./rules";
-import { DYE_COUNT, LOOK_LIMITS } from "./looks";
+import { DYE_COUNT, LOOK_LIMITS, wearable } from "./looks";
 import { MAPS } from "./maps";
-
-// 스페셜 외형 무료 개방 끝나는 시각(2026-12-23 00:00 한국 시간)
-const SKIN_FREE_UNTIL = Date.parse("2026-12-22T15:00:00Z");
 
 export interface Env {
   ROOM: DurableObjectNamespace<Room>;
@@ -42,7 +39,7 @@ export default {
   },
 };
 
-type Conn = { ws: WebSocket; id: string | null; name: string; watch: boolean; admin: boolean };
+type Conn = { ws: WebSocket; id: string | null; name: string; watch: boolean; admin: boolean; owned?: { at: number; set: Set<string> }; lookSeq: number };
 
 export class Room extends DurableObject<Env> {
   game: Game;
@@ -69,7 +66,7 @@ export class Room extends DurableObject<Env> {
 
   // 새로 들어온 연결 하나를 맡음 — 서울 서버(server/main.ts)도 이걸 부름
   attach(server: WebSocket) {
-    const conn: Conn = { ws: server, id: null, name: "", watch: false, admin: false };
+    const conn: Conn = { ws: server, id: null, name: "", watch: false, admin: false, lookSeq: 0 };
     this.conns.add(conn);
     // 10초 안에 로그인 확인이 안 되면 끊음
     const authTimeout = setTimeout(() => {
@@ -243,10 +240,11 @@ export class Room extends DurableObject<Env> {
           const v = Number(look?.[k]);
           return Number.isInteger(v) && v >= 0 && v < DYE_COUNT ? v : 0;
         };
-        // 스페셜 외형은 아직 판매 전 — 관리자만 입을 수 있음(판매를 열면 산 사람인지 확인하는 걸로 바꿈)
-        // 12/22 방송 특별 개방: 이날 자정(한국 시간)까지는 누구나 입을 수 있음
-        const skin = conn.admin || Date.now() < SKIN_FREE_UNTIL ? pick("skin", -1) : -1;
-        this.game.setLook(id, { body: pick("body"), eyes: pick("eyes"), outfit: pick("outfit"), hair: pick("hair"), acc: pick("acc", -1), skin, oc: dye("oc"), hc: dye("hc"), ac: dye("ac") });
+        const want = { body: pick("body"), eyes: pick("eyes"), outfit: pick("outfit"), hair: pick("hair"), acc: pick("acc", -1), skin: pick("skin", -1), oc: dye("oc"), hc: dye("hc"), ac: dye("ac") };
+        const seq = ++conn.lookSeq;
+        const ok = await this.allowedLook(conn, id, want, seq);
+        if (seq !== conn.lookSeq || conn.id !== id) return; // 확인하는 사이 다시 갈아입었거나 나감
+        this.game.setLook(id, ok);
         this.rosterDirty = true;
         break;
       }
@@ -265,6 +263,33 @@ export class Room extends DurableObject<Env> {
         this.rosterDirty = true;
         break;
       }
+    }
+  }
+
+  // 옷장에 없는 옷이면 기본 옷으로. 관리자는 전부 입을 수 있음
+  // 방금 상자에서 뽑은 옷일 수 있어서, 목록에 없으면 다시 받아 봄(2초에 한 번까지 — 그 안이면 기다렸다가)
+  private async allowedLook<T extends Parameters<typeof wearable>[0]>(conn: Conn, id: string, want: T, seq: number): Promise<T> {
+    if (conn.admin || !this.env.REWARD_SECRET) return want;
+    const same = (a: T) => a.hair === want.hair && a.outfit === want.outfit && a.acc === want.acc && a.skin === want.skin;
+    const had = conn.owned && wearable(want, conn.owned.set);
+    if (had && same(had)) return had;
+    if (same(wearable(want, new Set()))) return want; // 기본 옷뿐이면 물어볼 것도 없음
+    const wait = conn.owned ? conn.owned.at + 2000 - Date.now() : 0;
+    if (wait > 0) await new Promise((r) => setTimeout(r, wait));
+    if (seq !== conn.lookSeq) return want; // 기다리는 사이 또 갈아입음 — 부른 쪽에서 버림
+    try {
+      const res = await fetch(this.env.REWARD_URL.replace(/wolf-reward$/, "wolf-closet"), {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-wolf-secret": this.env.REWARD_SECRET },
+        body: JSON.stringify({ action: "owned", id }),
+        signal: AbortSignal.timeout(5000),
+      });
+      if (!res.ok) throw new Error(String(res.status));
+      conn.owned = { at: Date.now(), set: new Set(((await res.json()) as { owned: string[] }).owned) };
+      return wearable(want, conn.owned.set);
+    } catch (e) {
+      console.error("옷장 확인 실패", e);
+      return had ?? want; // 팬보드가 잠깐 안 될 때 다 같이 옷이 벗겨지지 않게
     }
   }
 
