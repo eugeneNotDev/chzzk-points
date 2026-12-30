@@ -66,13 +66,12 @@ function HallOfFame() {
 // 1~3위 시상대 — 가운데가 1위(제일 높음), 왼쪽 2위, 오른쪽 3위.
 // 칸이 둘로 나뉨: 윗칸(닉네임) = 장착 칭호 색·테두리(없으면 금·은·동), 아랫칸(N위 단상) = 언제나 순위 색.
 // 왕관·메달·1위 점수도 순위 색.
-// perks: 단상에 같이 적을 1·2·3위 보상(팬카페 스타일에서만)
-export function Podium({ rows, onAdminClick, perks }: { rows: RankingRow[]; onAdminClick?: (channelId: string) => void; perks?: string[] }) {
+export function Podium({ rows, onAdminClick }: { rows: RankingRow[]; onAdminClick?: (channelId: string) => void }) {
   const order = [1, 0, 2].filter((i) => rows[i]);
   return (
     <section className={styles.podium} aria-label="1~3위">
       {order.map((i) => (
-        <PodiumStep key={rows[i].channel_id + i} r={rows[i]} i={i} onAdminClick={onAdminClick} perk={perks?.[i]} />
+        <PodiumStep key={rows[i].channel_id + i} r={rows[i]} i={i} onAdminClick={onAdminClick} />
       ))}
     </section>
   );
@@ -80,7 +79,7 @@ export function Podium({ rows, onAdminClick, perks }: { rows: RankingRow[]; onAd
 
 const STAR_PATH = "M12 0l2.6 9.4L24 12l-9.4 2.6L12 24l-2.6-9.4L0 12l9.4-2.6z";
 
-export function PodiumStep({ r, i, onAdminClick, perk }: { r: RankingRow; i: number; onAdminClick?: (channelId: string) => void; perk?: string }) {
+export function PodiumStep({ r, i, onAdminClick }: { r: RankingRow; i: number; onAdminClick?: (channelId: string) => void }) {
   const { channelId } = useAuth();
   const plate = useTitlePlate(r.shop_title_name ? r.shop_title_color : null);
   const hidden = r.is_public === false && !r.admin_view && !r.self_private;
@@ -126,7 +125,6 @@ export function PodiumStep({ r, i, onAdminClick, perk }: { r: RankingRow; i: num
           <small>위</small>
         </span>
         <Laurel flip className={styles.laurel} />
-        {perk && <span className="cf-perk">포인트 {perk}</span>}
       </span>
     </div>
   );

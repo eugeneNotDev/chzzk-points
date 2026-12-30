@@ -79,7 +79,7 @@ export function CafeShell({ path, title, nav, actions, children }: { path: strin
       <footer className="cf-foot">
         <div>
           {socials.map((s) => (
-            <a key={s.label} href={s.url} target="_blank" rel="noopener" aria-label={s.label} style={{ backgroundPosition: `${s.at * 50}% 0` }} />
+            <a key={s.label} href={s.url} target="_blank" rel="noopener" aria-label={s.label} style={{ backgroundPosition: `${(s.at * 100) / 3}% 0` }} />
           ))}
         </div>
       </footer>

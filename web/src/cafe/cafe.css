@@ -359,7 +359,7 @@ body {
     width: 72px;
     height: 72px;
     border-radius: 50%;
-    background: url(./img/social.webp) 0 0 / 300% 100%;
+    background: url(./img/social.webp) 0 0 / 400% 100%;
   }
   .cf-foot a:hover {
     filter: brightness(1.35);
@@ -986,20 +986,6 @@ body {
     background-image: url(./img/no1.webp);
     rotate: -6deg;
   }
-  .cf-perk {
-    position: absolute;
-    right: 22px;
-    bottom: 62px;
-    font-size: 15px;
-    font-weight: 700;
-    color: #cfceca;
-  }
-  .Ranking-module__p1 .cf-perk {
-    right: 36px;
-    bottom: 122px;
-    font-size: 18px;
-    color: #ff7a83;
-  }
   .RankingList-module__list {
     display: grid;
     align-content: start;
@@ -1104,14 +1090,6 @@ body {
     }
     .cf-ranking .Ranking-module__podium .Ranking-module__p1 .Ranking-module__stepBase::after {
       left: 58px;
-    }
-    .cf-ranking .cf-perk {
-      bottom: 74px;
-    }
-    .cf-ranking .Ranking-module__p1 .cf-perk {
-      right: 48px;
-      bottom: 168px;
-      font-size: 22px;
     }
   }
   .cf-mybar {
@@ -2537,9 +2515,6 @@ body {
     }
     .Ranking-module__podium .Ranking-module__p1 .Ranking-module__stepBase::after {
       left: 16px;
-    }
-    .cf-perk {
-      display: none;
     }
     .Life-module__year {
       padding: 26px 20px 28px;

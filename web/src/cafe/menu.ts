@@ -44,7 +44,8 @@ export const CAFE_MENU: { title: string; items: { path: string; label: string; d
 
 // 맨 아래 소셜 링크 — 주소를 채우면 아이콘이 나타남(at: 그림 묶음에서 몇 번째 아이콘인지)
 export const SOCIAL: { label: string; url: string; at: number }[] = [
-  { label: "유튜브", url: "", at: 0 },
+  { label: "유튜브", url: "https://www.youtube.com/@eugene4lpha", at: 0 },
   { label: "치지직", url: "https://chzzk.naver.com/37a1acfaa35d56311bf428dc96142e9f", at: 1 },
-  { label: "X", url: "", at: 2 },
+  { label: "X", url: "https://x.com/eugene4lpha", at: 2 },
+  { label: "팬카페", url: "https://cafe.naver.com/eugene4lpha", at: 3 },
 ];

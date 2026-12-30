@@ -114,7 +114,7 @@ export default function CafeRanking() {
       {q.data?.length === 0 && <p className="cf-empty">이번 달엔 아직 포인트를 번 사람이 없어요.</p>}
       {rows.length > 0 && (
         <>
-          <Podium rows={rows} onAdminClick={adminModal.open} perks={["+10%", "+7%", "+5%"]} />
+          <Podium rows={rows} onAdminClick={adminModal.open} />
           <MyBar rows={rows} />
           <div className="cf-ranks">
             <RankingList rows={rest.slice(0, half)} start={3} onAdminClick={adminModal.open} />
