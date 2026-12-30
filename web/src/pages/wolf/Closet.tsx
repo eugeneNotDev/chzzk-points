@@ -226,7 +226,7 @@ export function Closet({ assets, open, look, onClose, onPick }: { assets: Assets
                               aria-label={`${PART_NAME[it.part]} ${it.name}${mine ? (on ? " (입는 중)" : "") : ` (없음, 털실 ${TIERS[t].cost}개)`}`}
                               onClick={() => choose(it)}
                             >
-                              <span className={it.part === "hair" || it.part === "acc" ? s.picHead : s.pic}>
+                              <span className={it.part === "hair" ? s.picHead : it.part === "skin" ? s.picTall : s.pic}>
                                 <Thumb assets={assets} look={wearItem(assets, look, it)} focus={it.part} scale={2} />
                               </span>
                               <span className={s.name}>{it.name}</span>

@@ -9,12 +9,14 @@ import styles from "./Wolf.module.css";
 export function Thumb({ assets, look, scale, focus }: { assets: Assets; look: Look; scale: number; focus: AnyPart }) {
   useCharLoads();
   const cols = assets.chars.cols;
+  // 보여 줄 높이(도트) — 액세서리·스페셜은 토끼 귀나 두건처럼 위로 솟은 게 있어서 더 위부터
+  const top = focus === "acc" ? 0 : focus === "skin" ? 8 : 14, tall = focus === "skin" ? 54 : 50;
   const skinOn = focus === "skin" ? look.skin >= 0 : false;
   const layers: AnyPart[] = skinOn ? ["skin"] : PARTS.filter((p) => !(p === "acc" && look.acc < 0)).reverse(); // 위에 올 것부터(CSS 배경 순서)
   const count = (p: AnyPart) => (p === "skin" ? (assets.chars.parts.skin?.length ?? 1) : assets.chars.parts[p].length);
   const pos = (p: AnyPart) => {
     const i = look[p];
-    return `${-(i % cols) * 32 * scale}px ${-(Math.floor(i / cols) * 64 + 14) * scale}px`;
+    return `${-(i % cols) * 32 * scale}px ${-(Math.floor(i / cols) * 64 + top) * scale}px`;
   };
   const size = (p: AnyPart) => `${cols * 32 * scale}px ${Math.ceil(count(p) / cols) * 64 * scale}px`;
   const url = (p: AnyPart) => thumbSheetUrl(p, p === "outfit" ? look.oc : p === "hair" ? look.hc : p === "acc" ? look.ac : 0);
@@ -25,7 +27,7 @@ export function Thumb({ assets, look, scale, focus }: { assets: Assets; look: Lo
       aria-hidden="true"
       style={{
         width: 32 * scale,
-        height: 50 * scale,
+        height: tall * scale,
         backgroundImage: layers.map((p) => `url(${url(p)})`).join(","),
         backgroundPosition: layers.map(pos).join(","),
         backgroundSize: layers.map(size).join(","),
@@ -48,13 +50,15 @@ export function Sprite({ look, scale, dir = 3, walk = false, still = false }: { 
       style={
         {
           width: 32 * scale,
-          height: 50 * scale,
+          // 위 14도트는 보통 비어 있어서 자리를 안 차지하게 — 토끼 귀·천사 고리 같은 건 그 위로 솟아 보임
+          height: 64 * scale,
+          marginTop: -14 * scale,
           backgroundImage: merged ? `url(${merged})` : layers.map((p) => `url(${partUrl(p, look[p])})`).join(","),
           backgroundSize: `${SHEET_W * scale}px ${SHEET_H * scale}px`,
           "--from": `${-dir * 6 * 32 * scale}px`,
           "--to": `${-(dir * 6 + 6) * 32 * scale}px`,
           backgroundPositionX: `${-dir * 6 * 32 * scale}px`,
-          backgroundPositionY: `${-(walk ? 64 + 14 : 14) * scale}px`,
+          backgroundPositionY: `${walk ? -64 * scale : 0}px`,
           animationDuration: walk ? "0.6s" : undefined,
         } as CSSProperties
       }

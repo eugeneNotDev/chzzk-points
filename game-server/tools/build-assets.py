@@ -390,17 +390,23 @@ def legacy_strip(sheet):
 
 
 def build_chars():
+    sys.path.insert(0, HERE)
+    import made_outfits as made  # 직접 그린 액세서리·복장
     index = {}
     counts = {}
     for part in ("body", "eyes", "outfit", "hair", "acc"):
         out_dir = os.path.join(OUT_ASSETS, "chars", part)
         os.makedirs(out_dir, exist_ok=True)
         items = part_items(part)
-        rows = (len(items) + THUMB_COLS - 1) // THUMB_COLS
+        extra = made.accessories() if part == "acc" else []
+        rows = (len(items) + len(extra) + THUMB_COLS - 1) // THUMB_COLS
         thumbs = Image.new("RGBA", (THUMB_COLS * 32, rows * 64))
         for i, (path, style, variant, name) in enumerate(items):
             s = strip(path)
             s.save(os.path.join(out_dir, f"{i}.png"))
+            thumbs.paste(s.crop((18 * 32, 0, 19 * 32, 64)), ((i % THUMB_COLS) * 32, (i // THUMB_COLS) * 64))
+        for i, (_, _, s) in enumerate(extra, len(items)):
+            made.each_hurt(s, lambda k, cell: red_flash(cell) if k == 1 else cell).save(os.path.join(out_dir, f"{i}.png"))
             thumbs.paste(s.crop((18 * 32, 0, 19 * 32, 64)), ((i % THUMB_COLS) * 32, (i // THUMB_COLS) * 64))
         thumbs.save(os.path.join(OUT_ASSETS, "chars", f"{part}-thumbs.png"))
         colors = {}
@@ -409,10 +415,14 @@ def build_chars():
             for i, c in zip(group, style_colors([strip(items[i][0]) for i in group])):
                 colors[i] = c
         index[part] = [{"s": st, "v": v, "c": colors[i], **({"n": n} if n else {})} for i, (_, st, v, n) in enumerate(items)]
-        counts[part] = len(items)
+        last = items[-1][1]
+        index[part] += [{"s": last + 1 + i, "v": 1, "c": c, "n": n} for i, (n, c, _) in enumerate(extra)]
+        counts[part] = len(items) + len(extra)
     out_dir = os.path.join(OUT_ASSETS, "chars", "skin")
     os.makedirs(out_dir, exist_ok=True)
     skins = [(n, lambda f=f: skin_strip(f)) for f, n in SKINS] + MADE
+    hurt = lambda k, cell: (white_outline, red_flash, lambda c: c)[k](cell)  # 흰 테두리 → 붉게 → 원래 모습
+    skins += [(n, lambda f=f: made.each_hurt(f(), hurt)) for n, f in made.skins()]
     rows = (len(skins) + THUMB_COLS - 1) // THUMB_COLS
     thumbs = Image.new("RGBA", (THUMB_COLS * 32, rows * 64))
     for i, (_, make) in enumerate(skins):
