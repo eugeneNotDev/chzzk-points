@@ -6,9 +6,9 @@ import { useQuery } from "@tanstack/react-query";
 import { apiFetch, getToken, useAuth } from "./auth";
 import { API } from "./config";
 
-// 본 사이트 공개 스위치. 2026-12-22에 하루, 2026-12-25 크리스마스 이벤트로 다시 공개.
-// 베타 전용으로 되돌리려면 import.meta.env.MODE !== "live"로(nav.ts의 beta: true, push 함수의 WOLF_PUBLIC도 같이)
-export const WOLF_ENABLED: boolean = true;
+// 본 사이트 공개 스위치 — 지금은 베타 전용(2026-12-30에 다시 닫음).
+// 공개하려면 true로(nav.ts의 beta: true 빼기, push 함수의 WOLF_PUBLIC도 같이)
+export const WOLF_ENABLED: boolean = import.meta.env.MODE !== "live";
 
 // 그림(맵·캐릭터) 주소 — Cloudflare. 게임 서버를 서울로 옮긴 뒤로는 그림만 여기서 받음
 // (로컬 테스트 땐 VITE_WOLF_HTTP로 바꿔 끼움 — 커밋하는 설정엔 안 넣음)
