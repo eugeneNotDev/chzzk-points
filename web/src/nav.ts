@@ -3,6 +3,7 @@
 // path는 기존 사이트 주소(xxx.html)와 똑같이 둬서 교체 후에도 즐겨찾기·링크가 그대로 동작함.
 // 화면은 routes.ts에 등록.
 import { LIFE_ENABLED } from "./lib/life";
+import { CAFE } from "./cafe/on";
 import {
   CalendarDays,
   ChartColumn,
@@ -39,6 +40,8 @@ export type NavItem = {
   life?: boolean;
   // 베타 사이트에서만 보이는 메뉴(실제 사이트 빌드에선 빠짐 — 늑대와 양떼 등 시험 중인 기능)
   beta?: boolean;
+  // 팬카페 개편에서 없애는 메뉴 — 개편 스타일이 켜진 빌드(지금은 베타)에선 메뉴·주소에서 빠짐
+  retired?: boolean;
   // 끝나는 시각 — 지나면 메뉴에서 저절로 사라짐(기간 이벤트). 주소는 남아 있어서 그 화면이 알아서 막아야 함
   until?: number;
 };
@@ -90,8 +93,8 @@ const GROUPS: NavGroup[] = [
   {
     title: "커뮤니티",
     items: [
-      { path: "board-free.html", label: "자유게시판", icon: MessageSquare },
-      { path: "board-review.html", label: "방송 후기", icon: Star },
+      { path: "board-free.html", label: "자유게시판", icon: MessageSquare, retired: true },
+      { path: "board-review.html", label: "방송 후기", icon: Star, retired: true },
       { path: "songs.html", label: "방종곡 신청", icon: Music },
       { path: "draw.html", label: "그림 후원", icon: Palette },
     ],
@@ -106,7 +109,7 @@ const GROUPS: NavGroup[] = [
 ];
 
 // 실제 사이트 빌드에선 우진 키우기를 메뉴·주소에서 뺌
-export const NAV_GROUPS: NavGroup[] = GROUPS.map((g) => ({ ...g, items: g.items.filter((i) => (LIFE_ENABLED || !i.life) && (BETA || !i.beta)) })).filter((g) => g.items.length > 0);
+export const NAV_GROUPS: NavGroup[] = GROUPS.map((g) => ({ ...g, items: g.items.filter((i) => (LIFE_ENABLED || !i.life) && (BETA || !i.beta) && !(CAFE && i.retired)) })).filter((g) => g.items.length > 0);
 // 옛 주소(룰렛·가위바위보·홀짝이 따로 있던 때) → 오늘의 미니게임으로 넘김(main.tsx). copy-routes도 이 줄을 읽어서 주소를 만들어 둠.
 export const LEGACY_PATHS = [{ path: "roulette.html" }, { path: "rps.html" }, { path: "oddeven.html" }].map((p) => p.path);
 export const ALL_NAV_ITEMS = NAV_GROUPS.flatMap((g) => g.items);

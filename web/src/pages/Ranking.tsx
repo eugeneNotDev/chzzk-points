@@ -23,8 +23,8 @@ import { SkeletonList, useBloom } from "../components/Skeleton";
 
 type Hof = { month: string; channel_name: string | null; points: number; is_public: boolean };
 
-function HallOfFame() {
-  const q = useQuery({
+export function useHallOfFame() {
+  return useQuery({
     queryKey: ["hall-of-fame"],
     staleTime: 10 * 60_000,
     queryFn: async () => {
@@ -33,6 +33,10 @@ function HallOfFame() {
       return (data ?? []) as Hof[];
     },
   });
+}
+
+function HallOfFame() {
+  const q = useHallOfFame();
   return (
     <Card title="명예의 전당" extra={<span className={`muted ${styles.fs13}`}>매달 1위 기록</span>} className={styles.hofWrap}>
       {q.isError && <LoadError what="명예의 전당" onRetry={() => q.refetch()} />}
@@ -62,12 +66,13 @@ function HallOfFame() {
 // 1~3위 시상대 — 가운데가 1위(제일 높음), 왼쪽 2위, 오른쪽 3위.
 // 칸이 둘로 나뉨: 윗칸(닉네임) = 장착 칭호 색·테두리(없으면 금·은·동), 아랫칸(N위 단상) = 언제나 순위 색.
 // 왕관·메달·1위 점수도 순위 색.
-function Podium({ rows, onAdminClick }: { rows: RankingRow[]; onAdminClick?: (channelId: string) => void }) {
+// perks: 단상에 같이 적을 1·2·3위 보상(팬카페 스타일에서만)
+export function Podium({ rows, onAdminClick, perks }: { rows: RankingRow[]; onAdminClick?: (channelId: string) => void; perks?: string[] }) {
   const order = [1, 0, 2].filter((i) => rows[i]);
   return (
     <section className={styles.podium} aria-label="1~3위">
       {order.map((i) => (
-        <PodiumStep key={rows[i].channel_id + i} r={rows[i]} i={i} onAdminClick={onAdminClick} />
+        <PodiumStep key={rows[i].channel_id + i} r={rows[i]} i={i} onAdminClick={onAdminClick} perk={perks?.[i]} />
       ))}
     </section>
   );
@@ -75,7 +80,7 @@ function Podium({ rows, onAdminClick }: { rows: RankingRow[]; onAdminClick?: (ch
 
 const STAR_PATH = "M12 0l2.6 9.4L24 12l-9.4 2.6L12 24l-2.6-9.4L0 12l9.4-2.6z";
 
-export function PodiumStep({ r, i, onAdminClick }: { r: RankingRow; i: number; onAdminClick?: (channelId: string) => void }) {
+export function PodiumStep({ r, i, onAdminClick, perk }: { r: RankingRow; i: number; onAdminClick?: (channelId: string) => void; perk?: string }) {
   const { channelId } = useAuth();
   const plate = useTitlePlate(r.shop_title_name ? r.shop_title_color : null);
   const hidden = r.is_public === false && !r.admin_view && !r.self_private;
@@ -121,6 +126,7 @@ export function PodiumStep({ r, i, onAdminClick }: { r: RankingRow; i: number; o
           <small>위</small>
         </span>
         <Laurel flip className={styles.laurel} />
+        {perk && <span className="cf-perk">포인트 {perk}</span>}
       </span>
     </div>
   );
@@ -180,10 +186,10 @@ function HowScore() {
   );
 }
 
-const RANK_LIMIT = 50; // 랭킹에 보여주는 인원
+export const RANK_LIMIT = 50; // 랭킹에 보여주는 인원
 
 // 내 순위 — 몇 위인지, 바로 윗사람까지 몇 포인트 남았는지(이번 달 점수 기준)
-function MyRank({ rows }: { rows: RankingRow[] }) {
+export function useMyRank(rows: RankingRow[]) {
   const { isLoggedIn, channelId } = useAuth();
   const me = useMe();
   if (!isLoggedIn) return null;
@@ -193,6 +199,13 @@ function MyRank({ rows }: { rows: RankingRow[] }) {
   // 목록이 50명으로 다 찼을 때만 마지막 순위가 기준이 됨. 덜 찼으면 0점부터 누구나 올라감
   const cut = rows.length >= RANK_LIMIT;
   const gap = idx > 0 ? rows[idx - 1].total_points - rows[idx].total_points : idx < 0 && cut ? rows[rows.length - 1].total_points - (balance ?? 0) : 0;
+  return { idx, balance, minus, cut, gap, me: me.data };
+}
+
+function MyRank({ rows }: { rows: RankingRow[] }) {
+  const m = useMyRank(rows);
+  if (!m) return null;
+  const { idx, balance, minus, cut, gap, me } = m;
   return (
     <Card title="내 순위" className={styles.myCard} tone="feature">
       <div className={styles.myRow}>
@@ -228,7 +241,7 @@ function MyRank({ rows }: { rows: RankingRow[] }) {
         <span>
           <Wallet size={14} aria-hidden="true" /> 보유 포인트
         </span>
-        <b className="num">{me.data ? fmt(me.data.balance) : "–"}P</b>
+        <b className="num">{me ? fmt(me.balance) : "–"}P</b>
       </div>
     </Card>
   );

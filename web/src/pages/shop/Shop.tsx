@@ -21,6 +21,7 @@ import { ReorderGrid } from "./ReorderGrid";
 import styles from "./Shop.module.css";
 import { alertDialog, confirmDialog } from "../../lib/dialog";
 import { AnimatedNumber } from "../../components/AnimatedNumber";
+import { CAFE } from "../../cafe/on";
 
 export function ShopPage({ kind }: { kind: "general" | "title" }) {
   const { isLoggedIn, isAdmin } = useAuth();
@@ -189,10 +190,17 @@ export function ShopPage({ kind }: { kind: "general" | "title" }) {
   const previewBtn = previewProps ? itemButtonState(previewProps) : null;
 
   return (
-    <div className="page">
-      <PageHead title={title} desc={desc} stats={<Stat label="보유 포인트" value={me.data ? <AnimatedNumber value={me.data.balance} /> : <SkelInline w={90} h={22} />} unit="P" tone="accent" />} />
+    <div className="page" data-kind={kind}>
+      {CAFE ? (
+        <h2 className="cf-h2">
+          <span className="cf-bk">{isTitle ? "칭호" : "방송에서 쓰기"}</span>
+          <small>{desc}</small>
+        </h2>
+      ) : (
+        <PageHead title={title} desc={desc} stats={<Stat label="보유 포인트" value={me.data ? <AnimatedNumber value={me.data.balance} /> : <SkelInline w={90} h={22} />} unit="P" tone="accent" />} />
+      )}
 
-      <div className={styles.topRow}>
+      <div className={styles.topRow} hidden={CAFE}>
         <div className="segment" role="tablist" aria-label="상점 종류">
           <Link to="/shop.html" role="tab" aria-selected={!isTitle} className={!isTitle ? "on" : ""} style={segLink}>
             일반 상품
@@ -311,6 +319,18 @@ export function ShopPage({ kind }: { kind: "general" | "title" }) {
 
 const segLink: React.CSSProperties = { display: "inline-flex", alignItems: "center", height: 34, padding: "0 14px", borderRadius: 9, fontSize: 14 };
 
+// 팬카페 스타일 — 상품과 칭호를 한 화면에. 어느 메뉴로 들어왔는지에 따라 먼저 보이는 쪽만 다름
+export function CafeShop({ first }: { first: "general" | "title" }) {
+  const { isLoggedIn } = useAuth();
+  if (!isLoggedIn) return <ShopPage kind={first} />;
+  return (
+    <div className="cf-shop">
+      <ShopPage kind={first} />
+      <ShopPage kind={first === "general" ? "title" : "general"} />
+    </div>
+  );
+}
+
 export default function Shop() {
   // 기존 사이트의 칭호 상점 주소(shop.html#title-shop-section)로 들어오면 칭호 상점으로
   const nav = useNavigate();
@@ -318,5 +338,5 @@ export default function Shop() {
   useEffect(() => {
     if (toTitles) nav("/titles.html", { replace: true });
   }, [toTitles, nav]);
-  return <ShopPage kind="general" />;
+  return CAFE ? <CafeShop first="general" /> : <ShopPage kind="general" />;
 }

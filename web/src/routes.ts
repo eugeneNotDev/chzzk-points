@@ -7,13 +7,14 @@ import { WOLF_ENABLED } from "./lib/wolf";
 import { TABOO_ENABLED } from "./lib/taboo";
 import { MEET_ENABLED } from "./lib/meet";
 import { LUCK_ENABLED } from "./lib/luck";
+import { CAFE } from "./cafe/on";
 
 type Loader = () => Promise<{ default: ComponentType }>;
 const LOADERS: Record<string, Loader> = {
   "notice.html": () => import("./pages/notice/Notice"),
   "schedule.html": () => import("./pages/schedule/Schedule"),
   "attendance.html": () => import("./pages/attendance/Attendance"),
-  "ranking.html": () => import("./pages/Ranking"),
+  "ranking.html": () => (CAFE ? import("./cafe/Ranking") : import("./pages/Ranking")),
   "freebox.html": () => import("./pages/Freebox"),
   "mypage.html": () => import("./pages/mypage/MyPage"),
   "shop.html": () => import("./pages/shop/Shop"),

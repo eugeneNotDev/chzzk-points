@@ -4,6 +4,7 @@
 //      · 특수 칭호: 관리자 지급·지난달 순위(me의 specialTitles.grantedAt)
 //      · 일반 칭호: 관리자가 지급한 것만(me의 titleGrants — 상점에서 직접 산 건 본인이 아니까 뺌)
 // 읽음은 서버에 저장하지 않고 이 브라우저가 "마지막으로 알림을 열어본 시각"으로 판단(그 뒤에 생긴 게 새 알림).
+import { CAFE } from "../cafe/on";
 import { useSyncExternalStore } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { apiFetch, useAuth } from "./auth";
@@ -65,7 +66,7 @@ export function useNotifications() {
   const titles = useTitles();
   const board = useQuery({
     queryKey: ["notifications", "board", channelId],
-    enabled: isLoggedIn,
+    enabled: isLoggedIn && !CAFE, // 게시판이 빠진 개편에선 댓글 알림도 없음
     staleTime: 60_000,
     refetchInterval: 90_000,
     refetchIntervalInBackground: false,

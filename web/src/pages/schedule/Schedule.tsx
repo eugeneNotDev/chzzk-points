@@ -9,6 +9,7 @@ import { useAuth } from "../../lib/auth";
 import { kstToday, WEEK_KO } from "../../lib/format";
 import { supabase } from "../../lib/supabase";
 import { ScheduleEditor } from "./ScheduleEditor";
+import { CAFE } from "../../cafe/on";
 import styles from "./Schedule.module.css";
 
 export type SchedRow = { day: string; kind: "live" | "off"; start_time: string | null; title: string; memo: string };
@@ -79,7 +80,18 @@ export default function Schedule() {
               <ChevronLeft size={20} />
             </button>
             <h2 className={styles.month}>
-              {view.y}년 {view.m + 1}월
+              {CAFE ? (
+                <>
+                  <b className="num">{view.m + 1}</b>
+                  <span>
+                    월<small className="num">{view.y}</small>
+                  </span>
+                </>
+              ) : (
+                <>
+                  {view.y}년 {view.m + 1}월
+                </>
+              )}
             </h2>
             <button type="button" className="btn btn-ghost icon-btn" aria-label="다음 달" onClick={() => move(1)}>
               <ChevronRight size={20} />
@@ -130,6 +142,7 @@ export default function Schedule() {
                     {live && <span className={`${styles.time} num`}>{tbd ? "미정" : row!.start_time}</span>}
                   </span>
                   {live && <span className={styles.cellTitle}>{row!.title}</span>}
+                  {CAFE && live && row!.memo && <span className="cf-memo">{row!.memo}</span>}
                   {off && (
                     <span className={styles.offMark}>
                       <Moon size={12} aria-hidden="true" />

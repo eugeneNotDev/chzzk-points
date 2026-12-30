@@ -16,6 +16,7 @@ import styles from "./MyPage.module.css";
 import { AnimatedNumber } from "../../components/AnimatedNumber";
 import { MyActivity, PointsLog } from "./MyLogs";
 import { TitlesModal } from "./MyTitles";
+import { CAFE } from "../../cafe/on";
 
 export default function MyPage() {
   const auth = useAuth();
@@ -104,7 +105,8 @@ export default function MyPage() {
         <div className={styles.col}>
           <PublicCard profile={profile} />
           <AppInstallCard />
-          <MyActivity />
+          {/* 게시판이 빠진 개편에선 내 글·댓글도 안 보여줌 */}
+          {!CAFE && <MyActivity />}
         </div>
         <div className={styles.col}>
           <PointsLog />

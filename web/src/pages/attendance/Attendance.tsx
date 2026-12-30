@@ -3,6 +3,7 @@
 //  - 방송 코드: 방송에서 알려준 코드를 정해진 시간 안에 입력하면 포인트. 카드 뽑기 코드면 카드 고르는 팝업이 뜸(CardPickModal).
 import { SkelInline } from "../../components/Skeleton";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, ChevronLeft, ChevronRight, Ticket } from "lucide-react";
 import { Card } from "../../components/Card";
@@ -354,9 +355,20 @@ function CodeCard() {
     };
   }, [isLoggedIn]);
 
-  async function submit(e: React.FormEvent) {
-    e.preventDefault();
-    const c = code.trim();
+  // 홈의 방송 코드 티켓에서 적고 넘어온 코드 — 한 번만 바로 입력하고 주소 기록에선 지움(뒤로 왔을 때 또 입력되지 않게)
+  const passed = (useLocation().state as { code?: string } | null)?.code;
+  const nav = useNavigate();
+  useEffect(() => {
+    if (!passed) return;
+    nav(".", { replace: true, state: null });
+    setCode(passed);
+    if (isLoggedIn) void submit(undefined, passed);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [passed]);
+
+  async function submit(e?: React.FormEvent, from = code) {
+    e?.preventDefault();
+    const c = from.trim();
     if (!c) return setResult({ ok: false, text: "코드를 입력해 주세요." });
     setBusy(true);
     setResult(null);

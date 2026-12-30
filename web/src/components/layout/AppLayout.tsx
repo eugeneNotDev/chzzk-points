@@ -1,5 +1,5 @@
 import { SkelInline } from "../Skeleton";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigationType } from "react-router-dom";
 import { LogIn, LogOut, Menu, Moon, Sun, X } from "lucide-react";
 import { ALL_NAV_ITEMS, MOBILE_TABS, NAV_GROUPS, navEnded, type NavItem } from "../../nav";
@@ -19,6 +19,8 @@ import { NotificationBell } from "./NotificationBell";
 import { useScrollHeader } from "./useScrollHeader";
 import { ScrollTopButton } from "./ScrollTopButton";
 import { ErrorBoundary } from "../ErrorBoundary";
+import { CAFE } from "../../cafe/on";
+import { CafeShell } from "../../cafe/CafeShell";
 import styles from "./AppLayout.module.css";
 
 // 화면(기록 항목)별 마지막 스크롤 위치 — 뒤로/앞으로 가기 때 그 자리로 돌려놓으려고 저장.
@@ -182,6 +184,39 @@ function MoreSheet({ onClose }: { onClose: () => void }) {
   );
 }
 
+// 팬카페 스타일(베타) — 메뉴에 붙는 "진행 중"·새 공지 표시를 모아서 바깥 틀(CafeShell)에 넘김
+function CafePage({ item, children }: { item?: NavItem; children: ReactNode }) {
+  const { isAdmin } = useAuth();
+  const newNotice = useHasNewNotice();
+  const quiz = useQuizPeek().data;
+  const predictLive = !!usePredictionLive().data;
+  const wolfLive = !!useWolfLive().data;
+  const find = (path: string) => ALL_NAV_ITEMS.find((i) => i.path === path);
+  return (
+    <CafeShell
+      path={item?.path ?? "404"}
+      title={item?.label ?? ""}
+      nav={{
+        hidden: (path) => {
+          const i = find(path);
+          return !i || navEnded(i) || (!!i.adminOnly && !isAdmin) || (!!i.quiz && !quiz?.active && !quiz?.recent && !isAdmin);
+        },
+        live: (path) => (path === "quiz.html" && !!quiz?.active) || (path === "predict.html" && predictLive) || (path === "wolf.html" && wolfLive),
+        dot: (path) => path === "notice.html" && newNotice,
+      }}
+      actions={
+        <>
+          <PointsChip />
+          <NotificationBell />
+          <TopUser />
+        </>
+      }
+    >
+      {children}
+    </CafeShell>
+  );
+}
+
 export function AppLayout() {
   const location = useLocation();
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -279,6 +314,37 @@ export function AppLayout() {
     return () => window.removeEventListener("keydown", onKey);
   }, [sheetOpen]);
 
+  const tabbar = (
+    <nav className={styles.tabbar} aria-label="하단 메뉴">
+      {MOBILE_TABS.map((p) => {
+        const it = ALL_NAV_ITEMS.find((i) => i.path === p)!;
+        return (
+          <NavLink key={p} to={`/${p}`} end className={({ isActive }) => `${styles.tab} ${isActive ? styles.tabActive : ""}`}>
+            <it.icon size={22} aria-hidden="true" />
+            <span>{it.label === "포인트 상점" ? "상점" : it.label === "출석체크" ? "출석" : it.label}</span>
+          </NavLink>
+        );
+      })}
+      <button type="button" className={styles.tab} onClick={() => setSheetOpen(true)} aria-haspopup="dialog">
+        <Menu size={22} aria-hidden="true" />
+        <span>더보기</span>
+      </button>
+    </nav>
+  );
+
+  if (CAFE)
+    return (
+      <>
+        <CafePage item={item}>
+          <ErrorBoundary resetKey={location.pathname + location.search}>
+            <Outlet />
+          </ErrorBoundary>
+        </CafePage>
+        {tabbar}
+        <ScrollTopButton />
+        {sheetOpen && <MoreSheet onClose={() => setSheetOpen(false)} />}
+      </>
+    );
   return (
     <div className={styles.shell}>
       <aside className={styles.sidebar}>
@@ -311,21 +377,7 @@ export function AppLayout() {
         </main>
       </div>
 
-      <nav className={styles.tabbar} aria-label="하단 메뉴">
-        {MOBILE_TABS.map((p) => {
-          const it = ALL_NAV_ITEMS.find((i) => i.path === p)!;
-          return (
-            <NavLink key={p} to={`/${p}`} end className={({ isActive }) => `${styles.tab} ${isActive ? styles.tabActive : ""}`}>
-              <it.icon size={22} aria-hidden="true" />
-              <span>{it.label === "포인트 상점" ? "상점" : it.label === "출석체크" ? "출석" : it.label}</span>
-            </NavLink>
-          );
-        })}
-        <button type="button" className={styles.tab} onClick={() => setSheetOpen(true)} aria-haspopup="dialog">
-          <Menu size={22} aria-hidden="true" />
-          <span>더보기</span>
-        </button>
-      </nav>
+      {tabbar}
 
       <ScrollTopButton />
       {sheetOpen && <MoreSheet onClose={() => setSheetOpen(false)} />}

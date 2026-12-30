@@ -1,7 +1,7 @@
 // 글꼴(Pretendard)은 사이트에 같이 묶어서 배포 — 외부 CDN이 막히거나 느려도 글꼴이 바뀌지 않게. 글자 범위별로 쪼개져 있어서 필요한 조각만 받음.
 import "pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css";
 import "@fontsource-variable/outfit";
-import { StrictMode, Suspense } from "react";
+import { lazy, StrictMode, Suspense } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -17,6 +17,8 @@ import { setupChunkReload } from "./components/ErrorBoundary";
 import { DialogHost } from "./components/DialogHost";
 import { setupAutoUpdate } from "./lib/autoUpdate";
 import { setupPullToRefresh } from "./lib/pullToRefresh";
+import { CAFE } from "./cafe/on";
+import "./cafe/boot";
 import "./styles/global.css";
 
 setupAppMode();
@@ -44,14 +46,16 @@ function PageLoading() {
   );
 }
 
+const HomePage = CAFE ? lazy(() => import("./cafe/Home")) : Home;
+
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
       <BrowserRouter basename={import.meta.env.BASE_URL.replace(/\/$/, "")}>
         <Routes>
           <Route element={<AppLayout />}>
-            <Route index element={<Home />} />
-            <Route path="index.html" element={<Home />} />
+            <Route index element={<Suspense fallback={<PageLoading />}><HomePage /></Suspense>} />
+            <Route path="index.html" element={<Suspense fallback={<PageLoading />}><HomePage /></Suspense>} />
             {ALL_NAV_ITEMS.filter((i) => PAGES[i.path]).map((item) => {
               const Page = PAGES[item.path];
               return (
