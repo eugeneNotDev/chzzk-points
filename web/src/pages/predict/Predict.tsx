@@ -170,7 +170,7 @@ export default function Predict() {
               </span>
             )}
             {awaiting && <span className={styles.countdown}>마감! 정산을 기다리는 중이에요.</span>}
-            {p.status === "cancelled" && <p className={styles.banner}>{p.myBet ? "취소된 투표예요. 베팅하신 포인트는 전액 환불됐어요." : "취소된 투표예요."}</p>}
+            {p.status === "cancelled" && <p className={styles.banner}>{p.myBet ? <span>취소된 투표예요.<br />베팅하신 포인트는 전액 환불됐어요.</span> : "취소된 투표예요."}</p>}
             {p.status === "resolved" &&
               (p.myBet ? (
                 p.myBet.optionId === p.winningOptionId ? (
@@ -267,7 +267,7 @@ export default function Predict() {
             </li>
             <li>
               <b>나눠 받기</b>
-              <span>맞히면 진 쪽에 걸린 포인트를 건 비율대로 나눠 받아요. 배율은 실시간으로 바뀌어요.</span>
+              <span>맞히면 진 쪽에 걸린 포인트를 건 비율대로 나눠 받아요.<br />배율은 실시간으로 바뀌어요.</span>
             </li>
           </ol>
         </Card>

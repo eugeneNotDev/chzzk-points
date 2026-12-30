@@ -78,7 +78,7 @@ export function Modal({
           {(title || subtitle) && (
             <div className="modal-head">
               {title && <h3 id={labelledBy}>{title}</h3>}
-              {subtitle && <p>{subtitle}</p>}
+              {subtitle && <p>{sentences(subtitle)}</p>}
             </div>
           )}
           <div className="modal-body" ref={bodyRef} tabIndex={-1}>
@@ -91,13 +91,20 @@ export function Modal({
   );
 }
 
+// 문장이 여러 개인 설명은 문장마다 줄을 바꿔서 보여 줌
+function sentences(v: ReactNode): ReactNode {
+  if (typeof v !== "string") return v;
+  const list = v.replace(/([가-힣)][.!?]) /g, "$1\n").split("\n");
+  return list.length < 2 ? v : list.flatMap((t, i) => (i ? [<br key={i} />, t] : [t]));
+}
+
 // 페이지 머리 — 제목·설명 + 오른쪽(폰에선 아래)에 핵심 숫자(stats)와 버튼(actions)
 export function PageHead({ title, desc, actions, stats }: { title: string; desc?: ReactNode; actions?: ReactNode; stats?: ReactNode }) {
   return (
     <div className="page-head">
       <div className="page-head-text">
         <h2 className="page-title">{title}</h2>
-        {desc && <p className="page-desc">{desc}</p>}
+        {desc && <p className="page-desc">{sentences(desc)}</p>}
       </div>
       {stats && <div className="page-stats">{stats}</div>}
       {actions}

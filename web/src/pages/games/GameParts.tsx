@@ -22,7 +22,7 @@ export function GameLock({ state, query }: { state: GameStateBase | undefined; q
       <div className={styles.lock}>
         <Lock size={22} aria-hidden="true" />
         <strong>미니게임 참여가 제한됐어요</strong>
-        <p className="muted">{until} 미니게임에 참여할 수 없어요. 무료 뽑기와 투표는 그대로 할 수 있어요.</p>
+        <p className="muted">{until} 미니게임에 참여할 수 없어요.<br />무료 뽑기와 투표는 그대로 할 수 있어요.</p>
       </div>
     );
   }
@@ -33,7 +33,7 @@ export function GameLock({ state, query }: { state: GameStateBase | undefined; q
       <Lock size={22} aria-hidden="true" />
       <strong>{state.requiredTierName || "브론즈"} 등급부터 참여할 수 있어요</strong>
       <p className="muted">
-        최고 보유 포인트 기준이에요. 지금 {fmt(have)}P · {fmt(Math.max(0, need - have))}P 더 모으면 열려요.
+        최고 보유 포인트 기준이에요.<br />지금 {fmt(have)}P · {fmt(Math.max(0, need - have))}P 더 모으면 열려요.
       </p>
       <div className={styles.lockBar}>
         <span style={{ width: `${Math.min(100, need > 0 ? (have / need) * 100 : 100)}%` }} />

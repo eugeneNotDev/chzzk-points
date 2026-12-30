@@ -311,10 +311,10 @@ function Odds({ open, onClose }: { open: boolean; onClose: () => void }) {
     >
       <ul className={s.rules}>
         <li>
-          일반만 {PITY - 1}번 이어서 나오면 다음 번엔 희귀 이상이 꼭 나와요. 이때는 희귀 80% · 특별 20%예요.
+          일반만 {PITY - 1}번 이어서 나오면 다음 번엔 희귀 이상이 꼭 나와요.<br />이때는 희귀 80% · 특별 20%예요.
         </li>
-        <li>이미 가진 옷도 나올 수 있어요. 그땐 털실을 {TIERS.map((t) => `${t.name} ${t.yarn}개`).join(" · ")} 받아요.</li>
-        <li>털실로 원하는 옷과 바꿀 수 있어요. {TIERS.map((t) => `${t.name} ${t.cost}개`).join(" · ")}가 필요해요.</li>
+        <li>이미 가진 옷도 나올 수 있어요.<br />그땐 털실을 {TIERS.map((t) => `${t.name} ${t.yarn}개`).join(" · ")} 받아요.</li>
+        <li>털실로 원하는 옷과 바꿀 수 있어요.<br />{TIERS.map((t) => `${t.name} ${t.cost}개`).join(" · ")}가 필요해요.</li>
         <li>한 번에 {fmt(BOX_PRICE)}P이고, 연 상자는 되돌릴 수 없어요.</li>
       </ul>
       {[2, 1, 0].map((t) => {

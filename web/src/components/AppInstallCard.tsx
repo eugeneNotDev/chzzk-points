@@ -26,7 +26,7 @@ export function AppInstallCard() {
   else if (inApp)
     body = (
       <p className="muted">
-        지금은 다른 앱 안의 브라우저라 설치가 안 돼요. 오른쪽 위 메뉴에서 <b>다른 브라우저로 열기</b>(크롬·사파리)를 누른 뒤 다시 들어와 주세요.
+        지금은 다른 앱 안의 브라우저라 설치가 안 돼요.<br />오른쪽 위 메뉴에서 <b>다른 브라우저로 열기</b>(크롬·사파리)를 누른 뒤 다시 들어와 주세요.
       </p>
     );
   else if (prompt.available)
@@ -55,7 +55,7 @@ export function AppInstallCard() {
   else
     body = (
       <p className="muted">
-        브라우저 메뉴(⋮)에서 <b>앱 설치</b> 또는 <b>홈 화면에 추가</b>를 눌러 주세요. 이미 설치했다면 홈 화면 아이콘으로 열면 돼요.
+        브라우저 메뉴(⋮)에서 <b>앱 설치</b> 또는 <b>홈 화면에 추가</b>를 눌러 주세요.<br />이미 설치했다면 홈 화면 아이콘으로 열면 돼요.
       </p>
     );
 
@@ -73,7 +73,7 @@ export function AppInstallCard() {
               아이폰은 위 방법대로 <b>홈 화면에 추가한 앱</b>에서 알림을 켤 수 있어요.
             </p>
           ) : !pushSupported() ? (
-            <p className="muted">이 브라우저는 알림을 지원하지 않아요. 크롬(안드로이드)이나 홈 화면에 추가한 앱(아이폰)에서 켜 주세요.</p>
+            <p className="muted">이 브라우저는 알림을 지원하지 않아요.<br />크롬(안드로이드)이나 홈 화면에 추가한 앱(아이폰)에서 켜 주세요.</p>
           ) : (
             <PushToggle isAdmin={isAdmin} />
           )}

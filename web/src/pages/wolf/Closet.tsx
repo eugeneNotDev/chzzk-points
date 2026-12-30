@@ -288,7 +288,7 @@ function Info({ it, colors, cur, dyed, locked, yarn, admin, busy, error, hint, o
             <Yarn px={1.5} />
             털실 {cost}개로 바꾸기
           </button>
-          <span className={s.sub}>{error ?? (lack > 0 ? `털실이 ${lack}개 모자라요. 상자에서도 나와요` : `바꾸면 털실이 ${yarn - cost}개 남아요`)}</span>
+          <span className={s.sub}>{error ?? (lack > 0 ? <>털실이 {lack}개 모자라요.<br />상자에서도 나와요</> : `바꾸면 털실이 ${yarn - cost}개 남아요`)}</span>
           {admin && (
             <button type="button" className={s.off} onClick={onForce}>
               관리자라 그냥 입기
@@ -313,7 +313,7 @@ const COLOR_PARTS: { p: "hair" | "outfit" | "acc"; label: string; key: "hc" | "o
 function ClosetColors({ assets, look, onPick }: { assets: Assets; look: Look; onPick: (l: Look) => void }) {
   return (
     <div className={`${s.scroll} ${styles.colorPanel}`}>
-      {look.skin >= 0 && <p className={styles.skinNote}>스페셜 외형을 입고 있어요. 색을 고르면 스페셜 외형은 벗어요.</p>}
+      {look.skin >= 0 && <p className={styles.skinNote}>스페셜 외형을 입고 있어요.<br />색을 고르면 스페셜 외형은 벗어요.</p>}
       {COLOR_PARTS.map(({ p, label, key }) => {
         const items = assets.chars.parts[p];
         const cur = look[p];

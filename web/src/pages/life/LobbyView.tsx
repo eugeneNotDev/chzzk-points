@@ -138,7 +138,7 @@ export function LobbyView({ lobby, onStart, onResume, onReport, onDex }: {
             <li>
               <Target size={15} aria-hidden="true" />
               <span>
-                <b>올해의 초점</b>을 언제든 바꿀 수 있어요. 다음 해부터 반영돼요.
+                <b>올해의 초점</b>을 언제든 바꿀 수 있어요.<br />다음 해부터 반영돼요.
               </span>
             </li>
             <li>
@@ -150,7 +150,7 @@ export function LobbyView({ lobby, onStart, onResume, onReport, onDex }: {
             <li>
               <Wallet size={15} aria-hidden="true" />
               <span>
-                15세부터 우진의 돈으로 <b>돈쓰기</b>를 할 수 있어요. 포인트로도 사줄 수 있어요(1만원 = 1P).
+                15세부터 우진의 돈으로 <b>돈쓰기</b>를 할 수 있어요.<br />포인트로도 사줄 수 있어요(1만원 = 1P).
               </span>
             </li>
             <li>

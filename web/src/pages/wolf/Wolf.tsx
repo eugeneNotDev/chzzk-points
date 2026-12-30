@@ -155,7 +155,7 @@ function Lobby({ assets }: { assets: Assets | null }) {
         <div className={styles.heroMain}>
           <span className={styles.heroTag}>시청자 참여 게임</span>
           <h2 className={styles.heroTitle}>늑대와 양떼</h2>
-          <p className={styles.heroDesc}>늑대가 숨어들었어요. 임무를 끝내 남은 시간을 줄이고, 끝까지 살아남으세요.</p>
+          <p className={styles.heroDesc}>늑대가 숨어들었어요.<br />임무를 끝내 남은 시간을 줄이고, 끝까지 살아남으세요.</p>
           <div className={styles.heroStatus}>
             <span className={`${styles.liveDot} ${running ? styles.liveRed : ""}`} />
             {running ? "판 진행 중" : st.phase === "end" ? "판이 끝났어요" : "참가자 모집 중"}
@@ -182,7 +182,7 @@ function Lobby({ assets }: { assets: Assets | null }) {
               <button type="button" className={`btn btn-lg ${styles.leaveBtn}`} onClick={() => send({ t: "join", on: !me?.j })}>
                 {me?.j ? "다음 판 신청 취소" : "다음 판 신청"}
               </button>
-              <span className={styles.heroNote}>{me?.j ? "신청했어요. 다음 판이 시작되면 자동으로 들어가요." : "지금 판이 끝나면 다음 판에 들어갈 수 있어요."}</span>
+              <span className={styles.heroNote}>{me?.j ? <>신청했어요.<br />다음 판이 시작되면 자동으로 들어가요.</> : "지금 판이 끝나면 다음 판에 들어갈 수 있어요."}</span>
             </div>
           ) : (
             <div className={styles.heroCta}>
@@ -197,7 +197,7 @@ function Lobby({ assets }: { assets: Assets | null }) {
                 {me?.j ? "참가 취소" : "참가하기"}
               </button>
               <span className={styles.heroNote}>
-                {me?.j ? "참가 완료! 유진이 시작하면 바로 게임 화면으로 바뀌어요." : "참가해 두면 판이 시작될 때 자동으로 들어가요."}
+                {me?.j ? <>참가 완료!<br />유진이 시작하면 바로 게임 화면으로 바뀌어요.</> : "참가해 두면 판이 시작될 때 자동으로 들어가요."}
               </span>
             </div>
           )}
@@ -227,7 +227,7 @@ function Lobby({ assets }: { assets: Assets | null }) {
           </span>
         </div>
         {lineup.length === 0 ? (
-          <p className={styles.empty}>아직 참가한 사람이 없어요. 먼저 참가해 보세요!</p>
+          <p className={styles.empty}>아직 참가한 사람이 없어요.<br />먼저 참가해 보세요!</p>
         ) : (
           <ul className={styles.lineup}>
             {lineup.map((p) => {
@@ -526,7 +526,7 @@ function Guide({ open, onClose }: { open: boolean; onClose: () => void }) {
           <article className={`${styles.gGoal} ${styles.gWolf}`}>
             <span className={styles.gRole}>늑대 · 유진</span>
             <h4>모두 잡기</h4>
-            <p>가까이 가서 잡고, 숨는 곳도 열어볼 수 있어요. 판마다 스킬 하나를 써요. 시간 안에 모두 잡으면 늑대 승리.</p>
+            <p>가까이 가서 잡고, 숨는 곳도 열어볼 수 있어요.<br />판마다 스킬 하나를 써요.<br />시간 안에 모두 잡으면 늑대 승리.</p>
             <div className={styles.gReward}>
               <span>
                 마지막 1분엔 <b>더 빨라져요</b>
@@ -552,7 +552,7 @@ function Guide({ open, onClose }: { open: boolean; onClose: () => void }) {
             </li>
             <li>
               <b>결과·보상</b>
-              <span>이기면 포인트가 바로 들어와요. 내 퀘스트까지 깼으면 +{rules?.questReward ?? 100}P 더</span>
+              <span>이기면 포인트가 바로 들어와요.<br />내 퀘스트까지 깼으면 +{rules?.questReward ?? 100}P 더</span>
             </li>
           </ol>
         </section>
@@ -592,7 +592,7 @@ function Guide({ open, onClose }: { open: boolean; onClose: () => void }) {
               <li>
                 <kbd>덫</kbd>
                 <span>
-                  옆에서 {rules?.trapDisarmSec ?? 3}초 동안 해체할 수 있어요. 걸린 동료는 {rules?.trapRescueSec ?? 1.5}초 만에 구해요(혼자서는 {rules?.trapEscapeSec ?? 10}초). <b>걸린 채로 맞으면 한 방에 잡혀요</b>
+                  옆에서 {rules?.trapDisarmSec ?? 3}초 동안 해체할 수 있어요.<br />걸린 동료는 {rules?.trapRescueSec ?? 1.5}초 만에 구해요(혼자서는 {rules?.trapEscapeSec ?? 10}초). <b>걸린 채로 맞으면 한 방에 잡혀요</b>
                 </span>
               </li>
             </ul>
@@ -661,20 +661,20 @@ function Guide({ open, onClose }: { open: boolean; onClose: () => void }) {
               숨는 곳은 한 판에 <b>{hideUses}번</b>, 한 번에 <b>{hideSec}초</b>까지. 넘으면 저절로 나와요.
             </li>
             <li>
-              마지막 1분엔 <b>{rules?.rageRevealEvery ?? 10}초마다</b> 플레이어 위치가 늑대에게 잠깐 보여요. 숨는 곳에 들어가 있으면 <b>나올 때까지 계속</b> 보여요.
+              마지막 1분엔 <b>{rules?.rageRevealEvery ?? 10}초마다</b> 플레이어 위치가 늑대에게 잠깐 보여요.<br />숨는 곳에 들어가 있으면 <b>나올 때까지 계속</b> 보여요.
             </li>
             <li>
               {hits === 2
-                ? "두 대 맞으면 잡혀요. 마지막 1분에는 한 대만 맞아도 잡혀요."
-                : `한 대 맞으면 잡혀요. 늑대가 풀려난 뒤 ${rules?.guardSec ?? 30}초 동안은 한 대까지 버텨요.`}{" "}
+                ? <>두 대 맞으면 잡혀요.<br />마지막 1분에는 한 대만 맞아도 잡혀요.</>
+                : <>한 대 맞으면 잡혀요.<br />늑대가 풀려난 뒤 {rules?.guardSec ?? 30}초 동안은 한 대까지 버텨요.</>}{" "}
               부상을 입으면 잠깐 빨라지지만 {rules?.bleedSec ?? 12}초 동안 지나간 자리에 핏자국이 남아요.
             </li>
             <li>
-              잡히면 유령이 돼요. <b>벽을 통과해서</b> 빠르게 다닐 수 있어요. 임무도 도울 수 있고(오래 걸리고, 보상은 적어요), 한 번에 {rules?.ghostTaskCutSec ?? 1}초씩(한 판 최대 {rules?.ghostCutMaxSec ?? 40}초) 줄어요.
+              잡히면 유령이 돼요.<br /><b>벽을 통과해서</b> 빠르게 다닐 수 있어요.<br />임무도 도울 수 있고(오래 걸리고, 보상은 적어요), 한 번에 {rules?.ghostTaskCutSec ?? 1}초씩(한 판 최대 {rules?.ghostCutMaxSec ?? 40}초) 줄어요.
             </li>
             <li>
               유령은 {key("sprint", "가짜 신호")} <b>가짜 신호</b>로 늑대에게 엉뚱한 곳을 표시하고({rules?.fakeCooldown ?? 25}초마다, 마지막 1분엔 못 써요), 임무 {rules?.lightsTasks ?? 2}개를 끝낼 때마다{" "}
-              {key("item", "불 끄기")} <b>불 끄기</b>로 늑대 시야를 {rules?.lightsSec ?? 3}초 동안 좁힐 수 있어요. <b>문</b>도 {rules?.ghostDoorCooldown ?? 20}초마다 한 번 여닫을 수 있어요.
+              {key("item", "불 끄기")} <b>불 끄기</b>로 늑대 시야를 {rules?.lightsSec ?? 3}초 동안 좁힐 수 있어요.<br /><b>문</b>도 {rules?.ghostDoorCooldown ?? 20}초마다 한 번 여닫을 수 있어요.
             </li>
             <li>맵은 판마다 학교·병원·감옥·저택 중 하나가 무작위로 나와요.</li>
           </ul>
@@ -828,7 +828,7 @@ function RotateGate() {
     <div className={styles.rotate} role="dialog" aria-label="가로로 돌려주세요">
       <RotateCw className={styles.rotateIcon} size={44} aria-hidden />
       <strong>가로로 돌려서 하세요</strong>
-      <p>{canLock ? "가로 화면이 더 넓게 보이고 조작도 편해요." : "폰의 화면 회전 잠금을 끄고 가로로 돌려주세요. 가로 화면이 더 넓게 보여요."}</p>
+      <p>{canLock ? "가로 화면이 더 넓게 보이고 조작도 편해요." : <>폰의 화면 회전 잠금을 끄고 가로로 돌려주세요.<br />가로 화면이 더 넓게 보여요.</>}</p>
       {canLock && (
         <button type="button" className="btn btn-primary" onClick={goLandscape}>
           가로 화면으로 하기
@@ -1193,7 +1193,7 @@ function SettingsDialog({ open, onClose }: { open: boolean; onClose: () => void 
         {canVibrate && (
           <div className={styles.setRow}>
             <span>진동</span>
-            <p className={styles.setNote}>켜면 지금 한 번 울려요. 안 느껴지면 폰의 무음·방해 금지·절전을 확인해 주세요.</p>
+            <p className={styles.setNote}>켜면 지금 한 번 울려요.<br />안 느껴지면 폰의 무음·방해 금지·절전을 확인해 주세요.</p>
             <label className="switch">
               <input
                 type="checkbox"
@@ -1209,7 +1209,7 @@ function SettingsDialog({ open, onClose }: { open: boolean; onClose: () => void 
             </label>
           </div>
         )}
-        <p className={styles.setNote}>심장 박동은 늑대가 가까이 오면 들려요. 효과음 크기에 한 번 더 곱해져요. 이때 배경음악은 저절로 작아져요.</p>
+        <p className={styles.setNote}>심장 박동은 늑대가 가까이 오면 들려요.<br />효과음 크기에 한 번 더 곱해져요.<br />이때 배경음악은 저절로 작아져요.</p>
       </section>
       <section className={styles.setSection}>
         <h4>단축키</h4>
@@ -1227,7 +1227,7 @@ function SettingsDialog({ open, onClose }: { open: boolean; onClose: () => void 
             </li>
           ))}
         </ul>
-        <p className={styles.setNote}>방향키(↑↓←→)는 언제나 이동으로 같이 돼요. 이미 쓰던 키를 고르면 두 동작의 키가 서로 바뀌어요.</p>
+        <p className={styles.setNote}>방향키(↑↓←→)는 언제나 이동으로 같이 돼요.<br />이미 쓰던 키를 고르면 두 동작의 키가 서로 바뀌어요.</p>
       </section>
     </Modal>
   );

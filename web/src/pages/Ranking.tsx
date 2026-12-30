@@ -58,7 +58,7 @@ function HallOfFame() {
           })}
         </div>
       )}
-      <p className={styles.note}>매달 1일 0시에 지난달 포인트를 가장 많이 늘린 1위가 기록돼요(2026년 11월까지는 월말 보유 포인트 기준). 랭킹 비공개 상태면 이름이 가려져요.</p>
+      <p className={styles.note}>매달 1일 0시에 지난달 포인트를 가장 많이 늘린 1위가 기록돼요(2026년 11월까지는 월말 보유 포인트 기준).<br />랭킹 비공개 상태면 이름이 가려져요.</p>
     </Card>
   );
 }
@@ -180,7 +180,7 @@ function HowScore() {
         </li>
       </ul>
       <p className={styles.howNote}>
-        <Info size={13} aria-hidden="true" /> 매달 1일 0시에 모두 0점부터 다시 시작해요. 0점 미만이면 순위에 안 나와요
+        <Info size={13} aria-hidden="true" /> <span>매달 1일 0시에 모두 0점부터 다시 시작해요.<br />0점 미만이면 순위에 안 나와요</span>
       </p>
     </Card>
   );

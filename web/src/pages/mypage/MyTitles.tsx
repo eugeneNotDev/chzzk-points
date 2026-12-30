@@ -86,7 +86,7 @@ function TitleList({ profile }: { profile: Me | undefined }) {
   return (
     <>
       <p className={`muted ${styles.tabDesc}`}>
-        상점에서 구매했거나 선물받은 칭호예요. 랭킹에서 닉네임 옆에 붙고, 내 줄이 칭호 색으로 꾸며져요.
+        상점에서 구매했거나 선물받은 칭호예요.<br />랭킹에서 닉네임 옆에 붙고, 내 줄이 칭호 색으로 꾸며져요.
         <br />
         칭호를 누르면 장착한 모습을 미리 볼 수 있어요.
         <br />

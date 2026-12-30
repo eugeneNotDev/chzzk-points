@@ -216,7 +216,7 @@ export function ShopPage({ kind }: { kind: "general" | "title" }) {
           {reorder ? (
             <>
               <span className={`muted ${styles.fs13}`}>
-                카드를 끌어서 원하는 자리에 놓아주세요. (폰은 손잡이를 잡고 끌어요)
+                카드를 끌어서 원하는 자리에 놓아주세요.<br />(폰은 손잡이를 잡고 끌어요)
               </span>
               <span className={styles.flex1} />
               <button type="button" className="btn btn-sm" disabled={saving} onClick={() => setReorder(null)}>

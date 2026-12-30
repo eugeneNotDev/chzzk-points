@@ -217,11 +217,11 @@ export default function Draw() {
                 </button>
               </div>
               <p className={styles.codeHelp}>
-                치지직에서 후원할 때 메시지에 <b>{sent.code}</b>를 넣어 <b className="num">{fmt(minAmount)}</b>치즈 이상 후원해 주세요. 코드는 한 번만 쓸 수 있고{" "}
-                {leftText(sent.expiresAt)}이에요. 시간 안에 후원하지 않거나 새 코드를 받으면 이 코드와 그림은 지워져요.
+                치지직에서 후원할 때 메시지에 <b>{sent.code}</b>를 넣어 <b className="num">{fmt(minAmount)}</b>치즈 이상 후원해 주세요.<br />코드는 한 번만 쓸 수 있고{" "}
+                {leftText(sent.expiresAt)}이에요.<br />시간 안에 후원하지 않거나 새 코드를 받으면 이 코드와 그림은 지워져요.
                 {current?.shortAmount != null && current.status === "pending" && (
                   <span className={styles.short}>
-                    {fmt(current.shortAmount)}치즈 후원은 확인됐는데 {fmt(minAmount)}치즈보다 적어서 그림이 안 떴어요. 다시 후원하면 같은 코드로 떠요.
+                    {fmt(current.shortAmount)}치즈 후원은 확인됐는데 {fmt(minAmount)}치즈보다 적어서 그림이 안 떴어요.<br />다시 후원하면 같은 코드로 떠요.
                   </span>
                 )}
               </p>
@@ -246,8 +246,8 @@ export default function Draw() {
                   </p>
                 )}
                 <ol className={styles.notes}>
-                  <li>코드는 한 사람당 하나예요. 새로 보내면 아직 후원 안 한 이전 코드는 사라져요.</li>
-                  <li>그림판 전체가 방송 화면 전체예요. 후원이 확인되면 배경 없이 그림만, 그린 자리 그대로 방송 화면 위에 그려져요.</li>
+                  <li>코드는 한 사람당 하나예요.<br />새로 보내면 아직 후원 안 한 이전 코드는 사라져요.</li>
+                  <li>그림판 전체가 방송 화면 전체예요.<br />후원이 확인되면 배경 없이 그림만, 그린 자리 그대로 방송 화면 위에 그려져요.</li>
                   <li>다른 사람을 불쾌하게 하는 그림은 관리자가 바로 내리고 그림 후원을 막을 수 있어요.</li>
                 </ol>
                 <button type="button" className="btn btn-primary btn-lg" disabled={blank || sending || offAir} onClick={send}>

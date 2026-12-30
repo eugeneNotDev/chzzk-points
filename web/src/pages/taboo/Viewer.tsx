@@ -104,7 +104,7 @@ function Suggest({ state, refresh }: { state: ViewerState; refresh: () => void }
           </ul>
         )}
         <button type="submit" className={styles.cta} disabled={!word.trim() || busy}>몰래 제보하기</button>
-        <p className={styles.note}>제보한 단어는 유진에게 안 보여요. 방송에서 투표 후보로 나올 수 있어요.</p>
+        <p className={styles.note}>제보한 단어는 유진에게 안 보여요.<br />방송에서 투표 후보로 나올 수 있어요.</p>
       </div>
     </form>
   );

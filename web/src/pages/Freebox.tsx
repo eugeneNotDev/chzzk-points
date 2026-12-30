@@ -313,7 +313,7 @@ function PageHead() {
   return (
     <div className={styles.head}>
       <h2 className={styles.title}>무료 뽑기</h2>
-      <p className={styles.desc}>하루 한 번, 선물 상자를 공짜로 열 수 있어요. 등급 제한 없어요.</p>
+      <p className={styles.desc}>하루 한 번, 선물 상자를 공짜로 열 수 있어요.<br />등급 제한 없어요.</p>
     </div>
   );
 }

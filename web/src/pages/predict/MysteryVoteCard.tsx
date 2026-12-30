@@ -151,7 +151,7 @@ function BetBox({ s }: { s: MysterySet }) {
       </div>
       {s.myBet && (
         <p className={styles.betMine}>
-          이 이야기에 <b className="num">{fmt(s.myBet.amount)}P</b> 걸었어요. 맞힌 개수에 따라 돌려받아요.
+          이 이야기에 <b className="num">{fmt(s.myBet.amount)}P</b> 걸었어요.<br />맞힌 개수에 따라 돌려받아요.
         </p>
       )}
       {s.betOpen && left >= 100 && (

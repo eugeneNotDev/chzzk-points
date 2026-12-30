@@ -25,6 +25,9 @@ function gridRange(y: number, m: number) {
   return [f(new Date(y, m, 1 - first)), f(new Date(y, m, 1 - first + weeks * 7 - 1))] as const;
 }
 
+// "끝나지않는NowLoading"처럼 붙여 쓴 말은 단어 중간 대신 한글과 영어 사이에서 줄이 바뀌게(보이지 않는 빈칸)
+const koEnBreak = (t: string | null) => t?.replace(/([가-힣])(?=[A-Za-z])/g, "$1\u200b");
+
 export default function Schedule() {
   const { isAdmin } = useAuth();
   const qc = useQueryClient();
@@ -141,8 +144,8 @@ export default function Schedule() {
                     <span className={`${styles.num} num`}>{c.d}</span>
                     {live && <span className={`${styles.time} num`}>{tbd ? "미정" : row!.start_time}</span>}
                   </span>
-                  {live && <span className={styles.cellTitle}>{row!.title}</span>}
-                  {CAFE && live && row!.memo && <span className="cf-memo">{row!.memo}</span>}
+                  {live && <span className={styles.cellTitle}>{CAFE ? koEnBreak(row!.title) : row!.title}</span>}
+                  {CAFE && live && row!.memo && <span className="cf-memo">{koEnBreak(row!.memo)}</span>}
                   {off && (
                     <span className={styles.offMark}>
                       <Moon size={12} aria-hidden="true" />

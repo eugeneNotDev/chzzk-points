@@ -95,7 +95,7 @@ export default function MyPage() {
         </div>
         {profile && profile.balance < 0 && (
           <p className={styles.negNote}>
-            포인트가 마이너스예요. 0P 이상이 될 때까지 상점·미니게임·투표 같은 포인트 사용은 할 수 없어요. 출석체크·무료 뽑기·방송 코드로 다시 모을 수 있어요.
+            포인트가 마이너스예요.<br />0P 이상이 될 때까지 상점·미니게임·투표 같은 포인트 사용은 할 수 없어요.<br />출석체크·무료 뽑기·방송 코드로 다시 모을 수 있어요.
           </p>
         )}
       </Card>

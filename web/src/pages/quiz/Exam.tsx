@@ -345,7 +345,7 @@ export function ExamPanel({ quiz }: { quiz: ExamView }) {
                 </p>
               </>
             )}
-            {!isOpen && !submitted && <p className={styles.banner}>제출이 마감됐어요. 이번 회차엔 제출하지 않았어요.</p>}
+            {!isOpen && !submitted && <p className={styles.banner}><span>제출이 마감됐어요.<br />이번 회차엔 제출하지 않았어요.</span></p>}
           </div>
         </Card>
         <Card title="이번 시험" tone="quiet">
@@ -409,7 +409,7 @@ function ExamResult({ quiz }: { quiz: ExamView }) {
               )}
             </div>
           ) : (
-            <p className={styles.banner}>이번 회차엔 제출하지 않았어요. 정답과 순위는 아래에서 볼 수 있어요.</p>
+            <p className={styles.banner}><span>이번 회차엔 제출하지 않았어요.<br />정답과 순위는 아래에서 볼 수 있어요.</span></p>
           )}
         </Card>
 

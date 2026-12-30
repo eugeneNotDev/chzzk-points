@@ -144,7 +144,7 @@ export function MyActivity() {
           </Link>
         ))}
       <p className={`muted ${styles.fs12} ${styles.p_10_12_6}`}>
-        익명으로 쓴 글도 여기선 나에게만 보여요. 누르면 그 글로 이동해요.
+        익명으로 쓴 글도 여기선 나에게만 보여요.<br />누르면 그 글로 이동해요.
       </p>
     </Card>
   );

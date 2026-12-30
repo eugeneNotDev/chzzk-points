@@ -158,7 +158,7 @@ export function OxPanel({ quiz }: { quiz: OxView }) {
                 <p className={`muted ${styles.taCenter} ${styles.fs13} ${styles.m0}`}>
                   {!quiz.me.canAnswer
                     ? quiz.me.joined
-                      ? "탈락했어요. 끝까지 관전할 수 있어요."
+                      ? <>탈락했어요.<br />끝까지 관전할 수 있어요.</>
                       : "첫 문제를 놓쳐서 이번 판은 관전만 할 수 있어요."
                     : "마감 전까지는 바꿀 수 있어요."}
                 </p>
