@@ -9,7 +9,15 @@ import { MEET_ENABLED } from "./lib/meet";
 import { LUCK_ENABLED } from "./lib/luck";
 import { CAFE } from "./cafe/on";
 
-type Loader = () => Promise<{ default: ComponentType }>;
+type Page = { default: ComponentType };
+type Loader = () => Promise<Page>;
+// 이미 받아둔 화면은 기다림 없이 바로 그림 — 그냥 lazy는 받아뒀어도 처음 한 번은 "불러오는 중"을 0.3초쯤 보여줌(베타만)
+export function instantLazy(load: Loader) {
+  let got: Page | undefined;
+  const get = () => load().then((m) => (got = m));
+  const now = { then: (ok: (m: Page) => void) => ok(got!) } as unknown as Promise<Page>;
+  return { get, Page: lazy(() => (got ? now : get())) };
+}
 const LOADERS: Record<string, Loader> = {
   "notice.html": () => import("./pages/notice/Notice"),
   "schedule.html": () => import("./pages/schedule/Schedule"),
@@ -41,7 +49,12 @@ const LOADERS: Record<string, Loader> = {
 };
 
 export const PAGES: Record<string, LazyExoticComponent<ComponentType>> = Object.fromEntries(
-  Object.entries(LOADERS).map(([k, load]) => [k, lazy(load)]),
+  Object.entries(LOADERS).map(([k, load]) => {
+    if (!CAFE) return [k, lazy(load)];
+    const p = instantLazy(load);
+    LOADERS[k] = p.get;
+    return [k, p.Page];
+  }),
 );
 
 export const loadPage = (path: string): Promise<unknown> | undefined => LOADERS[path]?.();

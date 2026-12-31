@@ -1,7 +1,7 @@
 // 글꼴(Pretendard)은 사이트에 같이 묶어서 배포 — 외부 CDN이 막히거나 느려도 글꼴이 바뀌지 않게. 글자 범위별로 쪼개져 있어서 필요한 조각만 받음.
 import "pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css";
 import "@fontsource-variable/outfit";
-import { lazy, StrictMode, Suspense } from "react";
+import { StrictMode, Suspense } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -10,7 +10,7 @@ import { ALL_NAV_ITEMS, LEGACY_PATHS } from "./nav";
 import Home from "./pages/Home";
 import NotFound from "./pages/NotFound";
 import { SkelGroup } from "./components/Skeleton";
-import { PAGES } from "./routes";
+import { instantLazy, PAGES } from "./routes";
 import { setupAppMode } from "./lib/pwa";
 import { ApiError, handleOAuthCallback } from "./lib/auth";
 import { setupChunkReload } from "./components/ErrorBoundary";
@@ -48,7 +48,7 @@ function PageLoading() {
 }
 
 const AppRoutes = CAFE ? SmoothRoutes : Routes;
-const HomePage = CAFE ? lazy(() => import("./cafe/Home")) : Home;
+const HomePage = CAFE ? instantLazy(() => import("./cafe/Home")).Page : Home;
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

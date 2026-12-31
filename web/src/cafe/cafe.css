@@ -506,12 +506,14 @@ body {
     display: flex;
     flex-direction: column;
     justify-content: center;
-    gap: 6px;
+    gap: 0;
     min-width: 0;
     padding: 0 10px 0 32px;
   }
   .cf-tk-main > b {
-    font: 400 36px/1.1 var(--font-logo);
+    margin-bottom: -2px;
+    padding-top: 0.17em; /* 제목 글꼴이 위로 치우친 만큼 내려서 위아래 여백을 맞춤 */
+    font: 400 36px/0.98 var(--font-logo);
   }
   .cf-tk-main > span {
     font-size: 14.5px;
@@ -577,6 +579,7 @@ body {
     mix-blend-mode: multiply;
   }
   .cf-tk-code > span {
+    margin-bottom: 4px;
     font-weight: 700;
   }
   .cf-tk-code input {
@@ -1082,9 +1085,20 @@ body {
     }
     .cf-ranking .cf-season {
       min-height: calc(var(--cf-w) * 0.248);
+      padding-top: calc(var(--cf-w) * 0.036);
     }
     .cf-ranking .cf-season p {
       margin: 12px 0 10px;
+      padding: 0 16px 0 0;
+      background: rgba(13, 13, 14, 0.88); /* 뒤 그림의 흰 테두리와 겹쳐도 읽히게 */
+      line-height: 1.5;
+    }
+    .cf-ranking .cf-season .cf-dday {
+      align-self: stretch;
+      display: grid;
+      place-items: center;
+      padding: 12px 12px 9px;
+      text-shadow: none;
     }
     /* 1위가 가운데 앞에, 2·3위는 양옆에서 살짝 기울어 1위 뒤로 들어감 */
     .cf-ranking .Ranking-module__podium {

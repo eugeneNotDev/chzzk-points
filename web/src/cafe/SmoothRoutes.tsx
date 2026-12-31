@@ -1,9 +1,10 @@
 // 화면 넘어갈 때 부드럽게(베타) — 지금 화면은 살짝 떠오르며 사라지고, 새 화면이 아래에서 올라옴(브라우저 View Transitions).
 // 위쪽 메뉴와 폰 하단 바는 제자리에 있음. 모양은 cafe.css의 "화면 전환".
 // 지원 안 하는 브라우저·"동작 줄이기" 설정이면 예전처럼 바로 바뀜.
-import { useLayoutEffect, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { Routes, useLocation } from "react-router-dom";
+import { useQueryClient } from "@tanstack/react-query";
 import { loadPage } from "../routes";
 
 type VT = { finished: Promise<void>; ready: Promise<void> };
@@ -12,9 +13,26 @@ const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
 let turn = 0;
 
+// 다른 화면에서 쓰는 그림도 첫 화면이 뜬 뒤 미리 받아둠 — 새로고침 뒤 처음 넘어갈 때 배경이 늦게 뜨지 않게
+const IMAGES = Object.values(import.meta.glob<string>("./img/{head,hero,mid,foot,paper,tk-*,no?,pod-*,stamp}.webp", { eager: true, query: "?url", import: "default" }));
+function preloadImages() {
+  for (const src of IMAGES) {
+    const img = new Image();
+    img.src = src;
+    img.decode().catch(() => undefined);
+    kept.push(img);
+  }
+}
+const kept: HTMLImageElement[] = [];
+
 export function SmoothRoutes({ children }: { children: ReactNode }) {
   const now = useLocation();
   const [shown, setShown] = useState(now);
+  const client = useQueryClient();
+  useEffect(() => {
+    const t = setTimeout(preloadImages, 1200);
+    return () => clearTimeout(t);
+  }, []);
   useLayoutEffect(() => {
     if (now === shown) return;
     const doc = document as VTDoc;
@@ -37,7 +55,11 @@ export function SmoothRoutes({ children }: { children: ReactNode }) {
           root.remove("cf-out");
           root.add("cf-in");
           flushSync(() => setShown(now));
-          await wait(40); // 화면 코드가 붙을 틈 — 불러오는 중 표시가 찍히지 않게
+          // 처음 여는 화면이면 내용을 받을 때까지 잠깐(길어도 0.45초) 이전 화면을 붙들고 있다가 한 번에 넘어감
+          const until = performance.now() + 450;
+          await wait(30);
+          while (performance.now() < until && client.getQueryCache().findAll({ fetchStatus: "fetching" }).some((q) => q.state.data === undefined)) await wait(25);
+          await wait(20);
         });
         t.ready.catch(() => undefined);
         // 끝나자마자 떼면 브라우저가 이전 화면을 한 번 번쩍 보여줘서, 다 걷힌 뒤에 뗌
