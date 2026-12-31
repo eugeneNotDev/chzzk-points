@@ -2885,6 +2885,30 @@ body {
       font-size: 14px;
     }
   }
+  /* 태블릿·좁은 창: 한 줄에 세 장인 작은 상품 티켓 글자가 절취선에 닿지 않게 */
+  @media (min-width: 700px) and (max-width: 1023px) {
+    [data-kind="general"] .Shop-module__grid > :nth-child(n + 3) {
+      .Shop-module__cardBody {
+        padding: 16px 12px 16px 20px;
+      }
+      .Shop-module__name {
+        font-size: clamp(22px, 3.1vw, 30px);
+      }
+      .Shop-module__desc {
+        font-size: 13px;
+      }
+      .Shop-module__cost {
+        font-size: clamp(28px, 4vw, 40px);
+      }
+      .tag {
+        font-size: 11.5px;
+        letter-spacing: -0.03em;
+      }
+      .tag + .tag {
+        margin-left: 5px;
+      }
+    }
+  }
   @media (max-width: 699px) {
     .Games-module__result {
       flex-wrap: wrap;
@@ -3703,5 +3727,214 @@ html.cf-load .cf-wait b {
   }
   .w-pod :is(.w-p2, .w-p3) > b:last-child {
     display: none;
+  }
+}
+
+/* ── 폰 하단 바·메뉴 창 ── */
+#root .cf-mb {
+  display: none;
+}
+@media (max-width: 759px) {
+  #root .cf-mb {
+    display: block;
+  }
+  html.kb-open #root .cf-mb {
+    display: none;
+  }
+}
+#root .cf-mb {
+  .cf-tabs {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 30;
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    height: calc(var(--mobile-bar-h) + env(safe-area-inset-bottom));
+    padding-bottom: env(safe-area-inset-bottom);
+    background: linear-gradient(rgba(27, 27, 28, 0.86), rgba(13, 13, 14, 0.96)), url(./img/mesh.png) 0 0/80px;
+    border-top: 1px solid #3a3a3d;
+    box-shadow: 0 -14px 26px -8px rgba(0, 0, 0, 0.7);
+    transform: translateZ(0);
+  }
+  &.open .cf-tabs {
+    z-index: 102;
+  }
+  .cf-tabs > * {
+    position: relative;
+    display: grid;
+    place-content: center;
+    justify-items: center;
+    gap: 5px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: #c9c8c4;
+    cursor: pointer;
+  }
+  i {
+    display: inline-block;
+    width: 7px;
+    height: 7px;
+    margin-left: 5px;
+    border-radius: 50%;
+    background: #ff3b48;
+    vertical-align: 4px;
+  }
+  em {
+    margin-left: 7px;
+    padding: 2px 6px;
+    background: #c22b36;
+    color: #fff;
+    font: 700 11.5px var(--font-sans);
+    vertical-align: 2px;
+  }
+  .cf-ms-back {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    background: rgba(0, 0, 0, 0.66);
+    animation: cf-ms-fade 0.18s;
+  }
+  .cf-ms {
+    position: fixed;
+    inset: auto 0 calc(var(--mobile-bar-h) + env(safe-area-inset-bottom));
+    z-index: 101;
+    max-height: calc(100dvh - var(--mobile-bar-h) - 70px);
+    overflow-y: auto;
+    background: linear-gradient(rgba(29, 29, 30, 0.82), rgba(15, 15, 16, 0.94)), url(./img/mesh.png) 0 0/80px;
+    border-top: 3px solid #a51f2a;
+    animation: cf-ms-up 0.26s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .cf-ms-me {
+    display: flex;
+    align-items: center;
+    background: rgba(0, 0, 0, 0.34);
+  }
+  .cf-ms-me a {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 13px 0 13px 20px;
+  }
+  .cf-ms-me b {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 16.5px;
+  }
+  .cf-ms-me span.num {
+    margin-left: auto;
+    font-size: 25px;
+    line-height: 1;
+    padding-top: 3px;
+  }
+  .cf-ms-me button {
+    width: 58px;
+    height: 56px;
+    display: grid;
+    place-items: center;
+    border: 0;
+    background: none;
+    color: #b4b3b0;
+  }
+  .cf-ms-login {
+    width: calc(100% - 40px);
+    height: 50px;
+    margin: 16px 20px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    border: 0;
+    background: var(--accent-3d-bg);
+    box-shadow: var(--accent-3d-shadow);
+    color: #fff;
+    font-size: 16px;
+    font-weight: 700;
+  }
+  .cf-tabs span {
+    font-size: 12.5px;
+    font-weight: 700;
+    line-height: 1;
+  }
+  .cf-tabs .on {
+    margin-top: -9px;
+    background: linear-gradient(#b32632, #981923);
+    box-shadow: inset 0 1px 0 rgba(255, 170, 176, 0.4), 0 -6px 16px -6px #000;
+    color: #fff;
+  }
+  .cf-ms nav {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .cf-ms section {
+    padding: 22px 8px 16px 20px;
+    border-top: 1px solid #353538;
+  }
+  .cf-ms section:nth-child(even) {
+    border-left: 1px solid #353538;
+  }
+  .cf-ms h2 {
+    margin: 0 0 9px;
+    font: 400 24px/1.1 var(--font-logo);
+    color: #f1f0ed;
+  }
+  .cf-ms nav a {
+    display: block;
+    padding: 9px 0;
+    font-size: 16.5px;
+    font-weight: 600;
+    line-height: 1.3;
+    color: #dcdbd7;
+  }
+  .cf-ms nav a.active {
+    color: #ff737d;
+  }
+}
+@keyframes cf-ms-up {
+  from {
+    transform: translateY(40px);
+    opacity: 0;
+  }
+}
+@keyframes cf-ms-fade {
+  from {
+    opacity: 0;
+  }
+}
+/* 760px부터는 하단 바 대신 PC 메뉴 */
+@media (min-width: 760px) and (max-width: 1023px) {
+  :root:root {
+    --mobile-bar-h: 0px;
+  }
+  #root#root {
+    .cf {
+      padding-bottom: 0;
+    }
+    .cf-nav {
+      display: flex;
+      margin-left: 18px;
+    }
+    .cf-nav button {
+      padding: 0 15px;
+      font-size: 19px;
+    }
+    .cf-mega {
+      display: grid;
+    }
+    .cf-mega > div {
+      padding: 24px 16px 26px;
+    }
+    .cf-bar {
+      padding: 0 16px;
+    }
+    .cf-actions .AppLayout-module__desktopOnly {
+      display: flex;
+    }
+    .cf-actions .AppLayout-module__topUserName {
+      display: none;
+    }
   }
 }

@@ -20,7 +20,8 @@ import { useScrollHeader } from "./useScrollHeader";
 import { ScrollTopButton } from "./ScrollTopButton";
 import { ErrorBoundary } from "../ErrorBoundary";
 import { CAFE } from "../../cafe/on";
-import { CafeShell } from "../../cafe/CafeShell";
+import { CafeShell, type NavState } from "../../cafe/CafeShell";
+import { MobileMenu } from "../../cafe/MobileMenu";
 import styles from "./AppLayout.module.css";
 
 // 화면(기록 항목)별 마지막 스크롤 위치 — 뒤로/앞으로 가기 때 그 자리로 돌려놓으려고 저장.
@@ -192,28 +193,32 @@ function CafePage({ item, children }: { item?: NavItem; children: ReactNode }) {
   const predictLive = !!usePredictionLive().data;
   const wolfLive = !!useWolfLive().data;
   const find = (path: string) => ALL_NAV_ITEMS.find((i) => i.path === path);
+  const nav: NavState = {
+    hidden: (path) => {
+      const i = find(path);
+      return !i || navEnded(i) || (!!i.adminOnly && !isAdmin) || (!!i.quiz && !quiz?.active && !quiz?.recent && !isAdmin);
+    },
+    live: (path) => (path === "quiz.html" && !!quiz?.active) || (path === "predict.html" && predictLive) || (path === "wolf.html" && wolfLive),
+    dot: (path) => path === "notice.html" && newNotice,
+  };
   return (
-    <CafeShell
-      path={item?.path ?? "404"}
-      title={item?.label ?? ""}
-      nav={{
-        hidden: (path) => {
-          const i = find(path);
-          return !i || navEnded(i) || (!!i.adminOnly && !isAdmin) || (!!i.quiz && !quiz?.active && !quiz?.recent && !isAdmin);
-        },
-        live: (path) => (path === "quiz.html" && !!quiz?.active) || (path === "predict.html" && predictLive) || (path === "wolf.html" && wolfLive),
-        dot: (path) => path === "notice.html" && newNotice,
-      }}
-      actions={
-        <>
-          <PointsChip />
-          <NotificationBell />
-          <TopUser />
-        </>
-      }
-    >
-      {children}
-    </CafeShell>
+    <>
+      <CafeShell
+        path={item?.path ?? "404"}
+        title={item?.label ?? ""}
+        nav={nav}
+        actions={
+          <>
+            <PointsChip />
+            <NotificationBell />
+            <TopUser />
+          </>
+        }
+      >
+        {children}
+      </CafeShell>
+      <MobileMenu path={item?.path ?? "404"} nav={nav} />
+    </>
   );
 }
 
@@ -340,9 +345,7 @@ export function AppLayout() {
             <Outlet />
           </ErrorBoundary>
         </CafePage>
-        {tabbar}
         <ScrollTopButton />
-        {sheetOpen && <MoreSheet onClose={() => setSheetOpen(false)} />}
       </>
     );
   return (
