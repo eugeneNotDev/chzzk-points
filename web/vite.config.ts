@@ -50,8 +50,8 @@ export default defineConfig(({ mode }) => {
       !cafe && {
         name: "cafe-off",
         enforce: "pre" as const,
-        resolveId: (id: string) => (/\/cafe\/(boot|CafeShell|Home|Ranking|Wheel)$/.test(id) ? "\0cafe-off" : null),
-        load: (id: string) => (id === "\0cafe-off" ? "export const CafeShell = null; export const Wheel = null; export default null;" : null),
+        resolveId: (id: string) => (/\/cafe\/(boot|CafeShell|Home|Ranking|Wheel|SmoothRoutes)$/.test(id) ? "\0cafe-off" : null),
+        load: (id: string) => (id === "\0cafe-off" ? "export const CafeShell = null; export const Wheel = null; export const SmoothRoutes = null; export default null;" : null),
       },
       appVersion(),
       // 실제 사이트 빌드(live)에선 베타 표시를 뺌 — 제목 "(베타)"와 검색엔진 차단(noindex)은 베타 주소에서만

@@ -129,6 +129,15 @@ body {
   .cf-bk::after {
     transform: scaleX(-1);
   }
+  /* 두 글꼴 다 글자가 줄 가운데보다 위에 그려져서 대괄호를 그만큼 올려 맞춤 */
+  .cf-bk::before,
+  .cf-bk::after {
+    translate: 0 -0.11em;
+  }
+  .cf-bk.num::before,
+  .cf-bk.num::after {
+    translate: 0 -0.06em;
+  }
   .cf-chip {
     padding: 4px 10px;
     background: #ecebe8;
@@ -3255,5 +3264,62 @@ body {
   to {
     opacity: 0;
     transform: rotate(var(--a)) translateY(calc(var(--d) * -1)) rotate(320deg);
+  }
+}
+
+/* ── 화면 전환(SmoothRoutes.tsx) — 배경은 서서히 바뀌고, 내용만 떠오르며 사라지고 올라옴 ── */
+html.cf-go .cf-bar {
+  view-transition-name: cf-bar;
+}
+html.cf-go nav[class*="AppLayout-module__tabbar"] {
+  view-transition-name: cf-tabbar;
+}
+html.cf-out .cf-main {
+  view-transition-name: cf-old;
+}
+html.cf-in .cf-main {
+  view-transition-name: cf-new;
+  min-height: 100vh; /* 내용이 뜨기 전에 맨 아래 그림이 잠깐 올라와 보이지 않게 */
+}
+html.cf-out .cf-title {
+  view-transition-name: cf-old-title;
+}
+html.cf-in .cf-title {
+  view-transition-name: cf-new-title;
+}
+html.cf-go::view-transition {
+  pointer-events: none;
+}
+html.cf-go::view-transition-new(root) {
+  animation: cf-page-fade 0.42s ease both;
+}
+html.cf-go::view-transition-old(cf-old),
+html.cf-go::view-transition-old(cf-old-title) {
+  opacity: 0; /* 움직임이 끝난 뒤 한 순간이라도 이전 화면이 다시 보이지 않게 */
+  animation: cf-page-out 0.15s ease-out both;
+}
+html.cf-go::view-transition-new(cf-new),
+html.cf-go::view-transition-new(cf-new-title) {
+  animation: cf-page-in 0.46s 0.13s cubic-bezier(0.16, 0.84, 0.3, 1) both;
+}
+@keyframes cf-page-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes cf-page-out {
+  from {
+    opacity: 1;
+    transform: none;
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-14px);
+  }
+}
+@keyframes cf-page-in {
+  from {
+    opacity: 0;
+    transform: translateY(34px);
   }
 }

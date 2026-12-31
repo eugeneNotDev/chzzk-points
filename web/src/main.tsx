@@ -18,6 +18,7 @@ import { DialogHost } from "./components/DialogHost";
 import { setupAutoUpdate } from "./lib/autoUpdate";
 import { setupPullToRefresh } from "./lib/pullToRefresh";
 import { CAFE } from "./cafe/on";
+import { SmoothRoutes } from "./cafe/SmoothRoutes";
 import "./cafe/boot";
 import "./styles/global.css";
 
@@ -46,13 +47,14 @@ function PageLoading() {
   );
 }
 
+const AppRoutes = CAFE ? SmoothRoutes : Routes;
 const HomePage = CAFE ? lazy(() => import("./cafe/Home")) : Home;
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
       <BrowserRouter basename={import.meta.env.BASE_URL.replace(/\/$/, "")}>
-        <Routes>
+        <AppRoutes>
           <Route element={<AppLayout />}>
             <Route index element={<Suspense fallback={<PageLoading />}><HomePage /></Suspense>} />
             <Route path="index.html" element={<Suspense fallback={<PageLoading />}><HomePage /></Suspense>} />
@@ -75,7 +77,7 @@ createRoot(document.getElementById("root")!).render(
             ))}
             <Route path="*" element={<NotFound />} />
           </Route>
-        </Routes>
+        </AppRoutes>
       </BrowserRouter>
       <DialogHost />
     </QueryClientProvider>

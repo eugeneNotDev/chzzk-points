@@ -44,6 +44,8 @@ export const PAGES: Record<string, LazyExoticComponent<ComponentType>> = Object.
   Object.entries(LOADERS).map(([k, load]) => [k, lazy(load)]),
 );
 
+export const loadPage = (path: string): Promise<unknown> | undefined => LOADERS[path]?.();
+
 // 관리자 화면은 관리자일 때만 미리 받음(일반 시청자는 열 일이 없는데 받는 양만 늘어서)
 const ADMIN_ONLY = new Set(["admin.html"]);
 export function preloadPages(isAdmin = false) {
