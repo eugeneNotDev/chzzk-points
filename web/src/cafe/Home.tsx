@@ -18,6 +18,7 @@ import { useTableRefetch } from "../lib/realtime";
 import { todayGame } from "../lib/rotation";
 import { supabase } from "../lib/supabase";
 import { Podium } from "../pages/Ranking";
+import { NewMonth } from "./NewMonth";
 import { Ticket } from "./Ticket";
 
 const addDays = (ymd: string, n: number) => new Date(Date.parse(ymd) + n * 86_400_000).toISOString().slice(0, 10);
@@ -176,7 +177,7 @@ function MonthRanking() {
       </h2>
       {q.isLoading && <SkeletonList rows={7} variant="rank" />}
       {q.isError && <LoadError what="랭킹" onRetry={() => q.refetch()} />}
-      {q.data?.length === 0 && <p className="cf-empty">이번 달엔 아직 포인트를 번 사람이 없어요.</p>}
+      {q.data?.length === 0 && <NewMonth month={s.month} />}
       {rows.length > 0 && <Podium rows={rows} />}
       <RankingList rows={rows.slice(3, mine > 5 ? 6 : 7)} start={3} />
       {mine > 5 && (

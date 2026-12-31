@@ -526,6 +526,7 @@
 }
 .adminBar {
   flex-direction: row;
+  flex-wrap: wrap;
   align-items: center;
   gap: 12px;
   padding: 14px 20px;

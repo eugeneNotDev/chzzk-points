@@ -20,9 +20,8 @@ import { OWNER_CHANNEL_ID } from "../_shared/config.ts";
 import { sendPush, type VapidKeys } from "../_shared/webpush.ts";
 
 const PUSH_PUBLIC = true;
-// 늑대와 양떼가 베타에만 있는 동안은 false(모집 알림이 관리자 기기로만 감). 본 사이트에 열 때 true로
-const WOLF_PUBLIC = false;
-const WOLF_URL = `https://eugene4lpha.com${WOLF_PUBLIC ? "" : "/beta"}/wolf.html`;
+// 늑대와 양떼 정식 공개 시각(web/src/lib/wolf.ts와 같은 값) — 그 전엔 모집 알림이 관리자 기기로만 감
+const WOLF_OPEN_AT = Date.parse("2027-01-01T00:00:00+09:00");
 const MAX_PER_USER = 10; // 한 사람이 알림 켤 수 있는 기기 수
 const LIVE_URL = `https://chzzk.naver.com/live/${OWNER_CHANNEL_ID}`;
 
@@ -177,9 +176,10 @@ Deno.serve(async (req: Request) => {
 
     if (body.action === "wolf") {
       if (!isAdmin) return json({ error: "forbidden" }, 403);
+      const open = Date.now() >= WOLF_OPEN_AT;
       const all = await allSubscriptions(admin);
       let rows = all;
-      if (!WOLF_PUBLIC) {
+      if (!open) {
         const { data, error } = await admin.from("push_subscriptions").select("id").eq("channel_id", me);
         if (error) throw new Error(`push_subscriptions 조회 실패: ${error.message}`);
         const mine = new Set((data ?? []).map((r) => r.id));
@@ -189,10 +189,10 @@ Deno.serve(async (req: Request) => {
       const result = await deliver(admin, rows, {
         title: "늑대와 양떼 참가자 모집 중!",
         body: "지금 들어오면 바로 같이 할 수 있어요.",
-        url: WOLF_URL,
+        url: `https://eugene4lpha.com${open ? "" : "/beta"}/wolf.html`,
         tag: "wolf",
       }, { ttl: 600, topic: "wolf" });
-      return json({ ok: true, ...result, toAll: WOLF_PUBLIC });
+      return json({ ok: true, ...result, toAll: open });
     }
 
     return json({ error: "invalid_action" }, 400);

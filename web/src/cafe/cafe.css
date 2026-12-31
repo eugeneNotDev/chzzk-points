@@ -177,6 +177,24 @@ body {
     color: var(--c-text-2);
   }
 
+  .cf-newmonth {
+    display: grid;
+    place-content: center;
+    justify-items: center;
+    gap: 8px;
+    min-height: 178px;
+    padding: 24px;
+    text-align: center;
+  }
+  .cf-newmonth b {
+    font: 400 28px/1.2 var(--font-logo);
+  }
+  .cf-newmonth span {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--c-text-2);
+  }
+
   /* ── 바깥 틀 ── */
   .cf {
     position: relative;

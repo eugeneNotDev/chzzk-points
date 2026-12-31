@@ -6,7 +6,7 @@
 //   3) 글 쓰는 중·창이 떠 있을 때·게임이나 퀴즈처럼 끊기면 곤란한 화면 → 그 화면을 떠나거나 끝날 때까지 기다림
 // 서버 함수나 게임 서버만 배포하면 화면 파일이 그대로라 버전도 그대로 → 쓸데없이 새로고침하지 않음.
 import { toast } from "./dialog";
-import { wolfState } from "./wolf";
+import { wolfJustOpened, wolfState } from "./wolf";
 
 const CHECK_MS = 2 * 60_000;
 const RETRY_MS = 5 * 60_000; // 새로고침했는데도 아직 예전 화면이면(배포가 퍼지는 중) 이만큼 지나야 다시
@@ -91,6 +91,7 @@ function apply() {
 // 메뉴를 옮겼을 때(AppLayout) — 어차피 화면이 바뀌는 순간이라 여기서 바꾸는 게 제일 자연스러움
 export function notifyRouteChange() {
   if (next) reload(false);
+  else if (wolfJustOpened()) window.location.reload();
 }
 
 // 새로고침 전에 보던 위치로 — 내용이 늦게 그려지니 길어질 때까지 잠깐(최대 3초) 기다림. 직접 움직이면 그만둠

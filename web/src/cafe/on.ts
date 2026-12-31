@@ -1,4 +1,4 @@
-// 팬카페 스타일(2차 개편) — 지금은 베타 빌드에서만 켜짐. 켜고 끄는 곳은 vite.config.ts의 cafe 한 줄.
+// 팬카페 스타일(2차 개편) — 2026-12-31부터 실제 사이트에도 켜짐. 켜고 끄는 곳은 vite.config.ts의 cafe 한 줄.
 export const CAFE: boolean = import.meta.env.VITE_CAFE;
 // 휴대폰에선 고르는 버튼이 무대보다 아래라, 판이 시작될 때 무대가 가려져 있으면 올려 보여줌
 export const showStage = (el: Element | null | undefined) => {

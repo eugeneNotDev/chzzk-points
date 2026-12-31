@@ -37,8 +37,8 @@ export function appVersion(): Plugin {
 // 같은 도메인이라 로그인 토큰(localStorage)이 베타와 실제 사이트에서 그대로 공유됨.
 export default defineConfig(({ mode }) => {
   const live = mode === "live";
-  // 팬카페 스타일(2차 개편, src/cafe) — 지금은 베타만. 실제 사이트에도 켤 땐 이 줄만 true로.
-  const cafe = !live;
+  // 팬카페 스타일(2차 개편, src/cafe) — 2026-12-31부터 실제 사이트에도 켬. 옛 디자인으로 되돌리려면 이 줄만 !live로.
+  const cafe = true;
   return {
     base: live ? "/" : "/beta/",
     // 직접 관리하는 정적 파일(public/)은 사이트 맨 앞에만 — 베타 폴더에까지 복사할 필요 없음

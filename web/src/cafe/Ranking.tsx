@@ -4,6 +4,7 @@ import { LoadError } from "../components/LoadError";
 import { RankingList } from "../components/RankingList";
 import { RankMaskToggle } from "../components/RankMaskToggle";
 import { SkeletonList } from "../components/Skeleton";
+import { NewMonth } from "./NewMonth";
 import { fmt } from "../lib/format";
 import { useRanking, useSeason, type RankingRow } from "../lib/homeData";
 import { useTableRefetch } from "../lib/realtime";
@@ -111,7 +112,7 @@ export default function CafeRanking() {
       </header>
       {q.isLoading && <SkeletonList rows={10} variant="rank" />}
       {q.isError && <LoadError what="랭킹" onRetry={() => q.refetch()} />}
-      {q.data?.length === 0 && <p className="cf-empty">이번 달엔 아직 포인트를 번 사람이 없어요.</p>}
+      {q.data?.length === 0 && <NewMonth month={s.month} />}
       {rows.length > 0 && (
         <>
           <Podium rows={rows} onAdminClick={adminModal.open} />

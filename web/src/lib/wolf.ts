@@ -6,9 +6,12 @@ import { useQuery } from "@tanstack/react-query";
 import { apiFetch, getToken, useAuth } from "./auth";
 import { API } from "./config";
 
-// 본 사이트 공개 스위치 — 지금은 베타 전용(2026-12-30에 다시 닫음).
-// 공개하려면 true로(nav.ts의 beta: true 빼기, push 함수의 WOLF_PUBLIC도 같이)
-export const WOLF_ENABLED: boolean = import.meta.env.MODE !== "live";
+// 본 사이트 정식 공개 시각 — 이때부터 배포 없이 저절로 메뉴·주소가 열림(베타는 항상 열려 있음).
+// 다시 닫으려면 먼 미래로(push 함수의 WOLF_OPEN_AT도 같이)
+export const WOLF_OPEN_AT = Date.parse("2027-01-01T00:00:00+09:00");
+export const WOLF_ENABLED: boolean = import.meta.env.MODE !== "live" || Date.now() >= WOLF_OPEN_AT;
+// 열리기 전에 켜 둔 탭인데 그 사이 공개된 경우 — 메뉴를 옮길 때 새로고침해서 메뉴에 나오게(autoUpdate.ts)
+export const wolfJustOpened = () => !WOLF_ENABLED && Date.now() >= WOLF_OPEN_AT;
 
 // 그림(맵·캐릭터) 주소 — Cloudflare. 게임 서버를 서울로 옮긴 뒤로는 그림만 여기서 받음
 // (로컬 테스트 땐 VITE_WOLF_HTTP로 바꿔 끼움 — 커밋하는 설정엔 안 넣음)
