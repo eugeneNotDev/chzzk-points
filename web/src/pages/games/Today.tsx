@@ -6,15 +6,22 @@ import { useQuery } from "@tanstack/react-query";
 import { apiFetch, useAuth } from "../../lib/auth";
 import { API } from "../../lib/config";
 import { gameLabel, msToNextChange, ROTATION, todayGame, upcoming, type GameId } from "../../lib/rotation";
+import { instantLazy } from "../../lib/instantLazy";
+import { CAFE } from "../../cafe/on";
 import styles from "./Games.module.css";
 
 type GamePage = ComponentType<{ top?: ReactNode }>;
+// 베타는 이 화면을 받을 때 게임 화면들도 같이 받아둠(처음 열 때 끊기지 않게)
+const page = (load: () => Promise<{ default: GamePage }>): GamePage => (CAFE ? instantLazy(load, true).Page : lazy(load));
 const GAMES: Record<GameId, GamePage> = {
-  roulette: lazy(() => import("./Roulette")),
-  rps: lazy(() => import("./Rps")),
-  "odd-even": lazy(() => import("./OddEven")),
-  ladder: lazy(() => import("./Ladder")),
+  roulette: page(() => import("./Roulette")),
+  rps: page(() => import("./Rps")),
+  "odd-even": page(() => import("./OddEven")),
+  ladder: page(() => import("./Ladder")),
 };
+// 미리 받아둘 것 — 서버 시각(사다리 상태)과 오늘 게임 상태
+const URLS: Record<GameId, string> = { roulette: API.roulette, rps: API.rps, "odd-even": API.oddEven, ladder: API.ladder };
+export const minigameQueries = (channelId: string | null) => [...new Set([API.ladder, URLS[todayGame(Date.now()).id]])].map((url) => ({ queryKey: ["minigame", url, channelId], queryFn: () => apiFetch(url) }));
 
 const pad = (n: number) => String(n).padStart(2, "0");
 function countdown(ms: number) {

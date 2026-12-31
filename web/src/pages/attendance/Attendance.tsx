@@ -43,6 +43,22 @@ const CODE_ERRORS: Record<string, string> = {
   too_many_attempts: "틀린 코드를 너무 많이 입력했어요. 잠시 후 다시 시도해 주세요.",
 };
 
+export const monthQuery = (channelId: string | null, y: number, m: number) => ({ queryKey: ["attendance", channelId, y, m], queryFn: () => apiFetch<MonthData>(`${API.attendance}?year=${y}&month=${m}`) });
+// 이 달 방송 예정일
+export const liveDaysQuery = (y: number, m: number) => ({
+  queryKey: ["schedule", "live-days", y, m],
+  staleTime: 5 * 60_000,
+  queryFn: async () => {
+    const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
+    const { data } = await supabase
+      .from("broadcast_schedule")
+      .select("day, kind")
+      .gte("day", `${y}-${pad(m)}-01`)
+      .lte("day", `${y}-${pad(m)}-${pad(last)}`);
+    return new Set(((data ?? []) as { day: string; kind: string }[]).filter((r) => r.kind === "live").map((r) => r.day));
+  },
+});
+
 export default function Attendance() {
   const { isLoggedIn, channelId } = useAuth();
   const qc = useQueryClient();
@@ -54,33 +70,21 @@ export default function Attendance() {
 
   // 오늘 기준 상태는 항상 "이번 달" 응답에서(다른 달 응답의 checkedToday는 그 달 기준이 아님)
   const todayQ = useQuery({
-    queryKey: ["attendance", channelId, ty, tm],
+    ...monthQuery(channelId, ty, tm),
     enabled: isLoggedIn,
     // 아직 출석 전이면 1분마다 다시 받아서 방송이 켜지면(isLive) 새로고침 없이 버튼이 열리게. 출석하면 멈춤.
     refetchInterval: (query) => (query.state.data?.checkedToday ? false : 60_000),
-    queryFn: () => apiFetch<MonthData>(`${API.attendance}?year=${ty}&month=${tm}`),
   });
   const viewQ = useQuery({
-    queryKey: ["attendance", channelId, view.y, view.m],
+    ...monthQuery(channelId, view.y, view.m),
     enabled: isLoggedIn && !(view.y === ty && view.m === tm),
-    queryFn: () => apiFetch<MonthData>(`${API.attendance}?year=${view.y}&month=${view.m}`),
   });
   const monthData = view.y === ty && view.m === tm ? todayQ.data : viewQ.data;
   const status = todayQ.data;
 
   // 이 달 방송 예정일(점 표시)
   const liveQ = useQuery({
-    queryKey: ["schedule", "live-days", view.y, view.m],
-    staleTime: 5 * 60_000,
-    queryFn: async () => {
-      const last = new Date(Date.UTC(view.y, view.m, 0)).getUTCDate();
-      const { data } = await supabase
-        .from("broadcast_schedule")
-        .select("day, kind")
-        .gte("day", `${view.y}-${pad(view.m)}-01`)
-        .lte("day", `${view.y}-${pad(view.m)}-${pad(last)}`);
-      return new Set(((data ?? []) as { day: string; kind: string }[]).filter((r) => r.kind === "live").map((r) => r.day));
-    },
+    ...liveDaysQuery(view.y, view.m),
   });
 
   const cells = useMemo(() => {

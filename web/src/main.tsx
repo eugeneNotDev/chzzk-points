@@ -10,7 +10,7 @@ import { ALL_NAV_ITEMS, LEGACY_PATHS } from "./nav";
 import Home from "./pages/Home";
 import NotFound from "./pages/NotFound";
 import { SkelGroup } from "./components/Skeleton";
-import { instantLazy, PAGES } from "./routes";
+import { cafeHome, PAGES } from "./routes";
 import { setupAppMode } from "./lib/pwa";
 import { ApiError, handleOAuthCallback } from "./lib/auth";
 import { setupChunkReload } from "./components/ErrorBoundary";
@@ -34,6 +34,8 @@ const queryClient = new QueryClient({
     queries: {
       retry: (count, err) => !(err instanceof ApiError && err.status >= 400 && err.status < 500) && count < 1,
       refetchOnWindowFocus: true,
+      // 베타는 다른 페이지 내용을 미리 받아두므로(cafe/Prefetch) 오래 머물러도 버리지 않게 한 시간 보관
+      ...(CAFE ? { gcTime: 60 * 60_000 } : {}),
     },
   },
 });
@@ -48,7 +50,7 @@ function PageLoading() {
 }
 
 const AppRoutes = CAFE ? SmoothRoutes : Routes;
-const HomePage = CAFE ? instantLazy(() => import("./cafe/Home")).Page : Home;
+const HomePage = cafeHome ? cafeHome.Page : Home;
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

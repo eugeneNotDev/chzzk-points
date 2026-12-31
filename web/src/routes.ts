@@ -8,16 +8,9 @@ import { TABOO_ENABLED } from "./lib/taboo";
 import { MEET_ENABLED } from "./lib/meet";
 import { LUCK_ENABLED } from "./lib/luck";
 import { CAFE } from "./cafe/on";
+import { instantLazy } from "./lib/instantLazy";
 
-type Page = { default: ComponentType };
-type Loader = () => Promise<Page>;
-// 이미 받아둔 화면은 기다림 없이 바로 그림 — 그냥 lazy는 받아뒀어도 처음 한 번은 "불러오는 중"을 0.3초쯤 보여줌(베타만)
-export function instantLazy(load: Loader) {
-  let got: Page | undefined;
-  const get = () => load().then((m) => (got = m));
-  const now = { then: (ok: (m: Page) => void) => ok(got!) } as unknown as Promise<Page>;
-  return { get, Page: lazy(() => (got ? now : get())) };
-}
+type Loader = () => Promise<{ default: ComponentType }>;
 const LOADERS: Record<string, Loader> = {
   "notice.html": () => import("./pages/notice/Notice"),
   "schedule.html": () => import("./pages/schedule/Schedule"),
@@ -57,15 +50,19 @@ export const PAGES: Record<string, LazyExoticComponent<ComponentType>> = Object.
   }),
 );
 
-export const loadPage = (path: string): Promise<unknown> | undefined => LOADERS[path]?.();
+// 베타 홈
+export const cafeHome = CAFE ? instantLazy(() => import("./cafe/Home")) : null;
+export const loadPage = (path: string): Promise<unknown> | undefined => (path ? LOADERS[path]?.() : cafeHome?.get());
 
 // 관리자 화면은 관리자일 때만 미리 받음(일반 시청자는 열 일이 없는데 받는 양만 늘어서)
 const ADMIN_ONLY = new Set(["admin.html"]);
 export function preloadPages(isAdmin = false) {
-  const run = () =>
+  const run = () => {
+    cafeHome?.get().catch(() => undefined);
     Object.entries(LOADERS)
       .filter(([k]) => isAdmin || !ADMIN_ONLY.has(k))
       .forEach(([, load]) => load().catch(() => undefined));
+  };
   const ric = (window as Window & { requestIdleCallback?: (cb: () => void) => void }).requestIdleCallback;
   if (ric) ric(run);
   else setTimeout(run, 1500);

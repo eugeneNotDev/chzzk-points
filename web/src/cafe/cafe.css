@@ -531,7 +531,7 @@ body {
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 7px;
+    gap: 0;
     padding: 0 12px 0 0;
     border: 0;
     background: none;
@@ -542,11 +542,15 @@ body {
   }
   .cf-tk-stub > b {
     /* 한글 제목 글꼴은 줄 안에서 위로 치우쳐 있어서 그만큼 내림 */
-    padding-top: 0.16em;
+    margin-bottom: -1px;
+    padding-top: 0.12em;
     font: 400 27px/1 var(--font-logo);
     white-space: nowrap;
   }
   .cf-tk-paper .cf-tk-stub > b {
+    margin-bottom: -2px;
+    padding-top: 0.03em;
+    -webkit-text-stroke: 0.028em; /* 숫자 글꼴은 굵기가 하나뿐이라 테두리로 두껍게 */
     font-size: 40px;
     font-family: "Bebas Neue", var(--font-logo);
     color: #a51f2a;
