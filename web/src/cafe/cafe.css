@@ -1077,15 +1077,72 @@ body {
     .cf-ranking .cf-season p {
       margin: 12px 0 10px;
     }
+    /* 1위가 가운데 앞에, 2·3위는 양옆에서 살짝 기울어 1위 뒤로 들어감 */
     .cf-ranking .Ranking-module__podium {
-      grid-template-columns: 1.45fr 1fr 1fr;
-      gap: 24px;
+      grid-template-columns: 1fr 1.58fr 1fr;
+      gap: 0;
+      align-items: end;
+      padding-top: 0;
     }
     .cf-ranking .Ranking-module__p1 {
-      grid-column: auto;
+      grid-area: 1 / 2;
+      z-index: 3;
+    }
+    .cf-ranking .Ranking-module__p2 {
+      grid-area: 1 / 1;
+      margin: 0 -6px 6px 0;
+      rotate: -1.6deg;
+    }
+    .cf-ranking .Ranking-module__p3 {
+      grid-area: 1 / 3;
+      margin: 0 0 6px -6px;
+      rotate: 1.6deg;
     }
     .cf-ranking .Ranking-module__stepTop {
-      min-height: 116px;
+      min-height: 118px;
+      padding: 12px 26px 12px 94px;
+    }
+    .cf-ranking .Ranking-module__p3 .Ranking-module__stepTop {
+      padding: 12px 18px 12px 108px;
+    }
+    .cf-ranking .Ranking-module__p1 .Ranking-module__stepTop {
+      min-height: 178px;
+      padding: 18px 28px 18px 140px;
+    }
+    .cf-ranking .Ranking-module__podium .Ranking-module__stepBase {
+      --nh: 136px;
+    }
+    .cf-ranking .Ranking-module__podium .Ranking-module__p1 .Ranking-module__stepBase {
+      --nh: 236px;
+    }
+    .cf-ranking .Ranking-module__podium .Ranking-module__stepBase::after {
+      left: 12px;
+      top: calc(50% - var(--nh) / 2 - 10px);
+    }
+    .cf-ranking .Ranking-module__podium .Ranking-module__p3 .Ranking-module__stepBase::after {
+      left: 30px;
+    }
+    .cf-ranking .Ranking-module__podium .Ranking-module__p1 .Ranking-module__stepBase::after {
+      left: 30px;
+      top: calc(50% - var(--nh) / 2 - 14px);
+    }
+    .cf-ranking .Ranking-module__stepName b {
+      font-size: 19px;
+    }
+    .cf-ranking .Ranking-module__p1 .Ranking-module__stepName b {
+      font-size: 31px;
+    }
+    .cf-ranking .Ranking-module__p1 .Ranking-module__stepName .tp-tag {
+      font-size: 22px;
+    }
+    .cf-ranking .Ranking-module__p1 .rk-sp {
+      font-size: 16px;
+    }
+    .cf-ranking .Ranking-module__stepPts {
+      font-size: 25px;
+    }
+    .cf-ranking .Ranking-module__p1 .Ranking-module__stepPts {
+      font-size: 50px;
     }
   }
   .cf-mybar {
