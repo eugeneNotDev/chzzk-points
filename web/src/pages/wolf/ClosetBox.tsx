@@ -6,7 +6,7 @@ import { ApiError, useAuth } from "../../lib/auth";
 import { fmt } from "../../lib/format";
 import { Modal } from "../../components/ui";
 import type { Look } from "../../lib/wolf";
-import { BOX_COUNT, BOX_PRICE, CLOSET_ERROR, CLOSET_ITEMS, closetItem, closetKey, countItems, openBox, PART_NAME, PITY, TIERS, type BoxResult, type ClosetItem, type ClosetState, type ItemPart, type Pull, type Tier } from "../../lib/wolfCloset";
+import { BOX_COUNT, BOX_PRICE, CLOSET_ERROR, CLOSET_ITEMS, closetItem, closetKey, countItems, openBox, PART_NAME, TIERS, type BoxResult, type ClosetItem, type ClosetState, type ItemPart, type Pull, type Tier } from "../../lib/wolfCloset";
 import { drawStage, knocksOf, loadStage, OPEN_AT, REVEAL, STAGE_H, STAGE_W, WAIT_AT, type Prize } from "./boxStage";
 import { Thumb } from "./LookSprite";
 import { playSfx, unlockSfx } from "./sfx";
@@ -243,14 +243,6 @@ function Stage({ assets, look, state, busy, onClose, onWear }: { assets: Assets;
 
       {ready && (
         <div className={s.bar}>
-          <div className={s.pity}>
-            희귀 이상까지 <b className="num">{PITY - state.pity}번</b>
-            <div className={s.pips} aria-hidden="true">
-              {Array.from({ length: PITY }, (_, i) => (
-                <i key={i} className={i < state.pity ? s.pipOn : ""} />
-              ))}
-            </div>
-          </div>
           <div className={s.btns}>
             <button type="button" className={`${s.pull} ${s.p1}`} disabled={!free && bal < BOX_PRICE} onClick={() => void pull(1)}>
               <strong>{free ? "무료로 열기" : one || ten ? "한 번 더" : "한 번 열기"}</strong>
@@ -310,9 +302,6 @@ function Odds({ open, onClose }: { open: boolean; onClose: () => void }) {
       }
     >
       <ul className={s.rules}>
-        <li>
-          일반만 {PITY - 1}번 이어서 나오면 다음 번엔 희귀 이상이 꼭 나와요.<br />이때는 희귀 85% · 특별 15%예요.
-        </li>
         <li>이미 가진 옷도 나올 수 있어요.<br />그땐 털실을 {TIERS.map((t) => `${t.name} ${t.yarn}개`).join(" · ")} 받아요.</li>
         <li>털실로 원하는 옷과 바꿀 수 있어요.<br />{TIERS.map((t) => `${t.name} ${t.cost}개`).join(" · ")}가 필요해요.</li>
         <li>한 번에 {fmt(BOX_PRICE)}P이고, 연 상자는 되돌릴 수 없어요.</li>

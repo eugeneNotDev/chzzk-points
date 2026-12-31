@@ -12,7 +12,6 @@ export type ClosetItem = { id: string; part: ItemPart; s: number; name: string; 
 
 export const BOX_PRICE = 500;
 export const COLOR_PRICE = 500; // 색 하나 여는 값(원래 색·물들이기 모두)
-export const PITY = 10; // 이 안에 희귀 이상이 꼭 하나
 export const PART_NAME: Record<ItemPart, string> = { hair: "머리", outfit: "옷", acc: "액세서리", skin: "스페셜", body: "피부", eyes: "눈" };
 // pct: 나올 확률(%) · yarn: 이미 있을 때 받는 털실 · cost: 털실로 바꿀 때
 export const TIERS: { name: string; color: string; pct: number; yarn: number; cost: number }[] = [
@@ -93,7 +92,7 @@ export function wearable(look: Look, owned: ReadonlySet<string>, list: (p: ItemP
 }
 export const countItems = (owned: string[]) => owned.filter((id) => BY_ID.has(id)).length;
 
-export type ClosetState = { owned: string[]; yarn: number; pity: number; tickets: number; balance: number };
+export type ClosetState = { owned: string[]; yarn: number; tickets: number; balance: number };
 export type Pull = { id: string; dup: boolean; yarn: number };
 export type BoxResult = ClosetState & { items: Pull[] };
 

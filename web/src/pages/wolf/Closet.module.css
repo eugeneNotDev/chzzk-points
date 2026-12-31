@@ -738,34 +738,8 @@ section:first-child > .sec {
   gap: 8px 20px;
   padding: 0 22px 22px;
 }
-.pity {
-  color: #bdb9d8;
-  font-size: 13px;
-  font-weight: 700;
-}
-.pity b {
-  color: #8dbcff;
-}
-.pips {
-  display: flex;
-  gap: 4px;
-  margin-top: 9px;
-}
-.pips i {
-  width: 17px;
-  height: 9px;
-  border-radius: 3px;
-  background: rgba(255, 255, 255, 0.13);
-}
-.pips .pipOn {
-  background: #ff8fb4;
-  box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.2);
-}
-.pips i:last-child {
-  background: rgba(90, 162, 255, 0.22);
-  box-shadow: inset 0 0 0 1.5px #5aa2ff;
-}
 .btns {
+  grid-column: 2;
   display: flex;
   gap: 10px;
 }
@@ -1193,12 +1167,16 @@ section:first-child > .sec {
   .boxErr {
     grid-row: 3;
   }
-  .pips i {
-    width: 11px;
-  }
   .odds {
-    gap: 4px 8px;
+    grid-column: 1 / -1;
+    justify-self: stretch;
+    display: flex;
+    align-items: center;
+    gap: 8px;
     font-size: 12px;
+  }
+  .odds button {
+    margin-left: auto;
   }
   .res {
     bottom: 158px;
