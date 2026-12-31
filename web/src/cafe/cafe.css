@@ -2070,16 +2070,19 @@ body {
 
   /* ── 포인트 증감: 받은 건 초록 +, 나간 건 빨강 − ── */
   .MyPage-module__log,
-  .Games-module__recent {
+  .Games-module__recent,
+  .Admin-module__amt {
     --up: #4fdc97;
     --down: #ff5f69;
   }
   .MyPage-module__plus,
-  .Games-module__plusText {
+  .Games-module__plusText,
+  .Admin-module__amt.Admin-module__plus {
     color: var(--up);
   }
   .MyPage-module__minus,
-  .Games-module__minusText {
+  .Games-module__minusText,
+  .Admin-module__amt.Admin-module__minus {
     color: var(--down);
   }
   .MyPage-module__logAmt,
@@ -2104,10 +2107,35 @@ body {
   .Games-module__recentMain .muted {
     font-size: 12.5px;
   }
-  .odo-up {
+  /* 관리자: 유저 상세·포인트 기록 */
+  .Admin-module__amt {
+    font-size: 23px;
+    font-weight: 400;
+    line-height: 1;
+    letter-spacing: 0.02em;
+  }
+  .Admin-module__detailStats strong.num {
+    font-size: 24px;
+    font-weight: 400;
+    line-height: 1.1;
+  }
+  .Admin-module__amtCol {
+    gap: 4px;
+  }
+  .Admin-module__amtBal {
+    font-size: 14px;
+    color: var(--c-text-2);
+  }
+  .Admin-module__logRow .Admin-module__time {
+    font-size: 13px;
+    color: var(--c-text-3);
+  }
+  .odo-up,
+  .Life-module__up {
     color: #4fdc97;
   }
-  .odo-down {
+  .odo-down,
+  .Life-module__down {
     color: #ff5f69;
   }
   .Games-module__panel .odo-up {
