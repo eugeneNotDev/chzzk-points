@@ -6,13 +6,15 @@ import { LOOK_LIMITS, wearable } from "../src/looks";
 import { Room } from "../src/index";
 let bad = 0;
 const ok = (c: unknown, m: string) => { if (!c) bad++; console.log(c ? "ok -" : "FAIL -", m); };
-const L = (o: object) => ({ body: 1, eyes: 2, outfit: 0, hair: 0, acc: -1, skin: -1, oc: 0, hc: 0, ac: 0, ...o });
+const L = (o: object) => ({ body: 2, eyes: 0, outfit: 0, hair: 0, acc: -1, skin: -1, oc: 0, hc: 0, ac: 0, ...o });
 { // 가진 옷만
   const none = new Set<string>();
-  const a = wearable(L({ outfit: 9, hair: 21, oc: 3 }), none); ok(a.outfit === 9 && a.hair === 21 && a.oc === 3 && a.body === 1, "기본 옷의 다른 색·두 번째 기본 머리·물들이기는 그대로");
+  const a = wearable(L({ hair: 21 }), none); ok(a.outfit === 0 && a.hair === 21 && a.body === 2, "기본 옷·두 번째 기본 머리·두 번째 기본 피부는 그대로");
+  const d = wearable(L({ outfit: 9, hair: 23, oc: 3, hc: 4, body: 7, eyes: 6 }), none); ok(d.outfit === 0 && d.hair === 21 && d.oc === 0 && d.hc === 0 && d.body === 0 && d.eyes === 0, "안 산 색·물들이기·피부·눈은 막힘");
+  const e2 = wearable(L({ outfit: 9, hair: 23, oc: 3, hc: 3, body: 7, eyes: 6 }), new Set(["outfit:1#10", "hair:4#3", "dye:outfit#3", "body:8", "eyes:7"])); ok(e2.outfit === 9 && e2.hair === 23 && e2.oc === 3 && e2.hc === 0 && e2.body === 7 && e2.eyes === 6, "산 색만, 물들이기는 산 부위에만");
   const b = wearable(L({ outfit: 10, hair: 7, acc: 0, skin: 0 }), none); ok(b.outfit === 0 && b.hair === 0 && b.acc === -1 && b.skin === -1, "없는 옷은 기본으로");
-  const c = wearable(L({ outfit: 13, acc: 0, skin: 38 }), new Set(["outfit:2", "acc:1", "skin:38"])); ok(c.outfit === 13 && c.acc === 0 && c.skin === 38, "가진 모양은 모든 색을 입음");
-  for (const p of ["hair", "outfit", "acc", "skin"] as const) { let e = 0; for (let i = 0; i < LOOK_LIMITS[p]; i++) try { wearable(L({ [p]: i }), none); } catch { e++; } ok(!e, p + " 번호 전부 확인됨"); }
+  const c = wearable(L({ outfit: 13, acc: 0, skin: 38 }), new Set(["outfit:2", "acc:1", "skin:38"])); ok(c.outfit === 10 && c.acc === 0 && c.skin === 38, "가진 옷이라도 안 산 색이면 첫 번째 색으로");
+  for (const p of ["hair", "outfit", "acc", "skin", "body", "eyes"] as const) { let e = 0; for (let i = 0; i < LOOK_LIMITS[p]; i++) try { wearable(L({ [p]: i }), none); } catch { e++; } ok(!e, p + " 번호 전부 확인됨"); }
 }
 const school = MAPS.find((m) => m.id === "school") as MapData;
 const mk = (skill: SkillKind) => {
@@ -43,8 +45,8 @@ const FLY = RULES.hookWindSec + RULES.hookRange / RULES.hookSpeed + 0.2;
   const mkRoom = () => new Room(st, { OWNER_ID: "O", DEV_AUTH: "1", REWARD_SECRET: "s", REWARD_URL: "https://x/functions/v1/wolf-reward" } as any);
   const room = mkRoom(); const conn = (id: string) => ({ ws: { send() {}, close() {} } as any, id: null, name: "", watch: false, admin: false, lookSeq: 0 }) as any;
   const c = conn("a"); await room.onMessage(c, JSON.stringify({ t: "auth", dev: "a" })); const send = (o: object) => room.onMessage(c, JSON.stringify({ t: "look", look: L(o) })), me = () => room.game.players.get("dev-a")!.look;
-  await send({}); ok(calls === 0 && me().body === 1, "기본 옷이면 안 물어봄");
-  await send({ outfit: 10 }); ok(me().outfit === 0 && calls === 1, "안 가진 옷은 막힘"); owned = ["skin:0"]; const late = send({ skin: 0 }); await new Promise((r) => setTimeout(r, 300)); ok(me().skin === -1 && calls === 1, "2초 안엔 바로 다시 안 물어봄"); await late; ok(me().skin === 0 && calls === 2, "방금 뽑은 옷은 다시 확인해서 입음"); await send({ skin: 0, hair: 5 }); ok(calls === 2 && me().hair === 5, "가진 옷은 바로");
+  await send({}); ok(calls === 0 && me().body === 2, "기본 옷이면 안 물어봄");
+  await send({ outfit: 10 }); ok(me().outfit === 0 && calls === 1, "안 가진 옷은 막힘"); owned = ["skin:0", "hair:1#6", "body:4"]; const late = send({ skin: 0 }); await new Promise((r) => setTimeout(r, 300)); ok(me().skin === -1 && calls === 1, "2초 안엔 바로 다시 안 물어봄"); await late; ok(me().skin === 0 && calls === 2, "방금 뽑은 옷은 다시 확인해서 입음"); await send({ skin: 0, hair: 5 }); ok(calls === 2 && me().hair === 5, "가진 옷은 바로");
   c.owned.at -= 3000; const p1 = send({ outfit: 10 }), p2 = send({ body: 3 }); await Promise.all([p1, p2]); ok(me().body === 3, "늦게 온 옛 요청이 새 옷을 덮지 않음");
   c.owned = undefined; down = true; console.error = () => {}; await send({ outfit: 10 }); ok(me().outfit === 10, "팬보드가 안 되면 그대로 입힘");
   const o = conn("o"); await room.onMessage(o, JSON.stringify({ t: "auth", dev: "owner" })); const n = calls; await room.onMessage(o, JSON.stringify({ t: "look", look: L({ skin: 5, outfit: 50 }) })); ok(room.game.players.get("O")!.look.skin === 5 && calls === n, "관리자는 전부");

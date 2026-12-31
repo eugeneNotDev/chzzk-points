@@ -80,8 +80,8 @@ export type Prize = { part: ItemPart; index: number; tier: Tier };
 function drawWorn(g: CanvasRenderingContext2D, a: Art, me: Look, p: Prize, x: number, y: number) {
   const put = (part: AnyPart, i: number, dye = 0) => g.drawImage(dyeImage(a.parts[part], dye), (i % 20) * 32, Math.floor(i / 20) * 64, 32, 64, x, y, 32, 64);
   if (p.part === "skin") return put("skin", p.index);
-  put("body", me.body);
-  put("eyes", me.eyes);
+  put("body", p.part === "body" ? p.index : me.body);
+  put("eyes", p.part === "eyes" ? p.index : me.eyes);
   if (p.part === "outfit") put("outfit", p.index);
   else put("outfit", me.outfit, me.oc);
   if (p.part === "hair") put("hair", p.index);

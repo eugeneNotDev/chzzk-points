@@ -696,14 +696,14 @@ function MyLook({ assets, isWolf }: { assets: Assets; isWolf: boolean }) {
   const [open, setOpen] = useState(false);
   const admin = useWolf().admin;
   const closet = useCloset().data;
-  // 옷장에 없는 옷을 입고 있으면(예전에 골라 둔 옷 등) 기본 옷으로 — 관리자는 전부 입을 수 있음
+  // 옷장에 없는 옷·색을 입고 있으면(예전에 골라 둔 옷 등) 기본으로 — 관리자는 전부 입을 수 있음
   const owned = closet?.owned;
   const lookRef = useRef(look);
   lookRef.current = look;
   useEffect(() => {
     if (!owned || admin) return;
-    const l = lookRef.current, ok = wearable(l, new Set(owned), (p, i) => assets.chars.parts[p]?.[i]?.s);
-    if (ok.hair === l.hair && ok.outfit === l.outfit && ok.acc === l.acc && ok.skin === l.skin) return;
+    const l = lookRef.current, ok = wearable(l, new Set(owned), (p) => assets.chars.parts[p] ?? []);
+    if ((Object.keys(ok) as (keyof Look)[]).every((k) => (ok[k] ?? 0) === (l[k] ?? 0))) return;
     setLook(ok);
     saveLook(ok);
   }, [owned, admin, assets]);

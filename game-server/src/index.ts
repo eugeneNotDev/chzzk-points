@@ -266,11 +266,11 @@ export class Room extends DurableObject<Env> {
     }
   }
 
-  // 옷장에 없는 옷이면 기본 옷으로. 관리자는 전부 입을 수 있음
+  // 옷장에 없는 옷·색이면 기본으로. 관리자는 전부 입을 수 있음
   // 방금 상자에서 뽑은 옷일 수 있어서, 목록에 없으면 다시 받아 봄(2초에 한 번까지 — 그 안이면 기다렸다가)
   private async allowedLook<T extends Parameters<typeof wearable>[0]>(conn: Conn, id: string, want: T, seq: number): Promise<T> {
     if (conn.admin || !this.env.REWARD_SECRET) return want;
-    const same = (a: T) => a.hair === want.hair && a.outfit === want.outfit && a.acc === want.acc && a.skin === want.skin;
+    const same = (a: T) => (Object.keys(want) as (keyof T)[]).every((k) => a[k] === want[k]);
     const had = conn.owned && wearable(want, conn.owned.set);
     if (had && same(had)) return had;
     if (same(wearable(want, new Set()))) return want; // 기본 옷뿐이면 물어볼 것도 없음

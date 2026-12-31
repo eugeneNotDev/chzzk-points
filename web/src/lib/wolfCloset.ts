@@ -5,19 +5,20 @@ import { apiFetch, useAuth } from "./auth";
 import { API } from "./config";
 import type { Look } from "./wolf";
 
-export type ItemPart = "hair" | "outfit" | "acc" | "skin";
+export type ItemPart = "hair" | "outfit" | "acc" | "skin" | "body" | "eyes";
 export type Tier = 0 | 1 | 2;
-// id: "부위:모양 번호"(chars/index.json의 s) — 모양 하나를 가지면 그 모양의 모든 색을 입음. tier -1은 처음부터 모두 가진 기본
+// id: "부위:모양 번호"(chars/index.json의 s) — 모양을 가지면 첫 번째 색을 입고, 나머지 색은 하나씩 삼. tier -1은 처음부터 모두 가진 기본
 export type ClosetItem = { id: string; part: ItemPart; s: number; name: string; tier: -1 | Tier };
 
 export const BOX_PRICE = 500;
+export const COLOR_PRICE = 500; // 색 하나 여는 값(원래 색·물들이기 모두)
 export const PITY = 10; // 이 안에 희귀 이상이 꼭 하나
-export const PART_NAME: Record<ItemPart, string> = { hair: "머리", outfit: "옷", acc: "액세서리", skin: "스페셜" };
+export const PART_NAME: Record<ItemPart, string> = { hair: "머리", outfit: "옷", acc: "액세서리", skin: "스페셜", body: "피부", eyes: "눈" };
 // pct: 나올 확률(%) · yarn: 이미 있을 때 받는 털실 · cost: 털실로 바꿀 때
 export const TIERS: { name: string; color: string; pct: number; yarn: number; cost: number }[] = [
-  { name: "일반", color: "#aab4c6", pct: 60, yarn: 1, cost: 10 },
-  { name: "희귀", color: "#5aa2ff", pct: 32, yarn: 3, cost: 20 },
-  { name: "특별", color: "#ffc24d", pct: 8, yarn: 5, cost: 30 },
+  { name: "일반", color: "#aab4c6", pct: 65, yarn: 1, cost: 10 },
+  { name: "희귀", color: "#5aa2ff", pct: 30, yarn: 3, cost: 20 },
+  { name: "특별", color: "#ffc24d", pct: 5, yarn: 5, cost: 30 },
 ];
 export const BASIC = { name: "기본", color: "#7ddcb4" };
 export const tierOf = (t: -1 | Tier) => (t < 0 ? BASIC : TIERS[t]);
@@ -57,6 +58,8 @@ const LIST: Record<ItemPart, [number, string, -1 | 0 | 1 | 2][]> = {
     [39, "개구리 잠옷", 2], [40, "호랑이 잠옷", 2], [41, "늑대 잠옷", 2], [42, "백호 잠옷", 2], [43, "청소부", 0], [44, "청소부 2", 0], [45, "늑대 가죽 망토", 2],
     [46, "여우 후드", 2], [47, "판다 후드", 2], [48, "양털 후드", 2], [49, "뱀파이어", 2],
   ],
+  body: [[1, "갈색 피부", -1], [2, "밝은 피부", -1], [3, "살구 피부", 0], [4, "구릿빛 피부", 0], [5, "올리브 피부", 1], [6, "잿빛 피부", 1], [7, "햇볕 피부", 0], [8, "분홍 피부", 2], [9, "푸른 피부", 2]],
+  eyes: [[1, "갈색 눈", -1], [2, "초록 눈", 0], [3, "연두 눈", 0], [4, "남색 눈", 0], [5, "호박색 눈", 0], [6, "파란 눈", 1], [7, "빛나는 눈", 2]],
 };
 
 export const CLOSET_ITEMS: ClosetItem[] = (Object.keys(LIST) as ItemPart[]).flatMap((part) => LIST[part].map(([s, name, tier]) => ({ id: `${part}:${s}`, part, s, name, tier })));
@@ -64,15 +67,31 @@ const BY_ID = new Map(CLOSET_ITEMS.map((i) => [i.id, i]));
 export const closetItem = (id: string) => BY_ID.get(id);
 export const BOX_COUNT = CLOSET_ITEMS.filter((i) => i.tier >= 0).length;
 
-// 안 가진 옷은 기본 옷으로(게임 서버도 똑같이 함). shapes: 부위의 외형 번호 → 모양 번호
-export function wearable(look: Look, owned: ReadonlySet<string>, shapes: (p: ItemPart, i: number) => number | undefined): Look {
-  const has = (p: ItemPart) => {
-    if (look[p] < 0) return true;
-    const id = `${p}:${shapes(p, look[p])}`;
-    return owned.has(id) || BY_ID.get(id)?.tier === -1;
+// 색 — 옷마다 원래 있는 색은 "부위:모양#색 번호"(chars/index.json의 v), 물들이기는 부위마다 따로 "dye:부위#번호". 옷장에 품목과 같이 저장됨
+export type DyePart = "hair" | "outfit" | "acc";
+export const colorId = (part: ItemPart, s: number, v: number) => `${part}:${s}#${v}`;
+export const dyeId = (part: DyePart, k: number) => `dye:${part}#${k}`;
+
+// 안 가진 옷은 기본 옷으로, 안 산 색은 그 옷의 첫 번째 색으로(게임 서버 src/looks.ts도 똑같이 함). list: 부위의 외형 번호 → 모양(s)·색(v)
+export function wearable(look: Look, owned: ReadonlySet<string>, list: (p: ItemPart) => { s: number; v: number }[]): Look {
+  const pick = (p: ItemPart, none: number) => {
+    const i = look[p];
+    if (i < 0) return i;
+    const all = list(p), x = all[i];
+    if (!x) return none;
+    const id = `${p}:${x.s}`;
+    if (!owned.has(id) && BY_ID.get(id)?.tier !== -1) return none;
+    const first = all.findIndex((y) => y.s === x.s);
+    return i === first || owned.has(colorId(p, x.s, x.v)) ? i : first;
   };
-  return { ...look, hair: has("hair") ? look.hair : 0, outfit: has("outfit") ? look.outfit : 0, acc: has("acc") ? look.acc : -1, skin: has("skin") ? look.skin : -1 };
+  const dye = (p: DyePart, k = 0) => (k && !owned.has(dyeId(p, k)) ? 0 : k);
+  return {
+    ...look,
+    hair: pick("hair", 0), outfit: pick("outfit", 0), acc: pick("acc", -1), skin: pick("skin", -1), body: pick("body", 0), eyes: pick("eyes", 0),
+    hc: dye("hair", look.hc), oc: dye("outfit", look.oc), ac: dye("acc", look.ac),
+  };
 }
+export const countItems = (owned: string[]) => owned.filter((id) => BY_ID.has(id)).length;
 
 export type ClosetState = { owned: string[]; yarn: number; pity: number; tickets: number; balance: number };
 export type Pull = { id: string; dup: boolean; yarn: number };
@@ -85,10 +104,13 @@ export function useCloset() {
 }
 export const openBox = (n: 1 | 10, ticket: boolean) => apiFetch<BoxResult>(API.wolfCloset, { body: { action: "open", n, ...(ticket ? { ticket: true } : {}) } });
 export const swapItem = (item: string) => apiFetch<ClosetState>(API.wolfCloset, { body: { action: "swap", item } });
+export const buyColor = (color: string) => apiFetch<ClosetState>(API.wolfCloset, { body: { action: "color", color } });
 export const CLOSET_ERROR: Record<string, string> = {
   insufficient_balance: "포인트가 부족해요.",
   no_ticket: "뽑기권을 다 썼어요.",
   not_enough_yarn: "털실이 부족해요.",
   already_owned: "이미 가진 옷이에요.",
+  color_owned: "이미 연 색이에요.",
+  item_missing: "먼저 이 옷을 얻어야 해요.",
   user_not_found: "이용할 수 없는 계정이에요.",
 };

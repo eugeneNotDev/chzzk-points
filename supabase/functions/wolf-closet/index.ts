@@ -3,6 +3,7 @@
 //   GET → { owned: ["hair:3", …], yarn, pity, tickets, balance }
 //   POST { action: "open", n: 1|10, ticket?: true } → 위 값 + { items: [{ id, dup, yarn }] }
 //   POST { action: "swap", item: "acc:3" } → 위 값
+//   POST { action: "color", color: "outfit:1#2" | "dye:hair#3" } → 위 값(색 열기, 0151_wolf_closet_colors.sql)
 //   실패: 401 unauthorized · 400 { error }: insufficient_balance / no_ticket / not_enough_yarn / already_owned / …
 // 게임 서버가 부를 때(헤더 x-wolf-secret: WOLF_REWARD_SECRET) — 안 가진 옷을 입고 들어오지 못하게 확인
 //   POST { action: "owned", id: channelId } → { owned }
@@ -47,6 +48,7 @@ Deno.serve(async (req: Request) => {
     if (req.method === "GET") data = (await call("wolf_closet_get", { p_channel: me })) ?? { error: "user_not_found" };
     else if (body?.action === "open") data = await call("wolf_box_open", { p_channel: me, p_n: body.n === 10 ? 10 : 1, p_ticket: body.ticket === true });
     else if (body?.action === "swap" && typeof body.item === "string") data = await call("wolf_item_swap", { p_channel: me, p_item: body.item });
+    else if (body?.action === "color" && typeof body.color === "string") data = await call("wolf_color_buy", { p_channel: me, p_color: body.color });
     else return json({ error: "invalid_action" }, 400);
     return json(data, data?.error ? 400 : 200);
   } catch (err) {

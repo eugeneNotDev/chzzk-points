@@ -436,9 +436,9 @@ def build_chars():
         json.dump({"cols": THUMB_COLS, "parts": index}, f, ensure_ascii=False)
     with open(os.path.join(ROOT, "src", "looks.json"), "w", encoding="utf-8") as f:
         json.dump(counts, f)
-    # 외형 번호 → 모양 번호(서버가 옷장에서 가진 모양인지 확인할 때 씀)
+    # 외형 번호 → [모양 번호, 색 번호](서버가 옷장에서 가진 옷·색인지 확인할 때 씀)
     with open(os.path.join(ROOT, "src", "shapes.json"), "w", encoding="utf-8") as f:
-        json.dump({k: [x["s"] for x in index[k]] for k in ("outfit", "hair", "acc", "skin")}, f, separators=(",", ":"))
+        json.dump({k: [[x["s"], x["v"]] for x in index[k]] for k in ("outfit", "hair", "acc", "skin", "body", "eyes")}, f, separators=(",", ":"))
     return counts
 
 

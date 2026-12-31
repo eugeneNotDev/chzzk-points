@@ -6,7 +6,7 @@ import { ApiError, useAuth } from "../../lib/auth";
 import { fmt } from "../../lib/format";
 import { Modal } from "../../components/ui";
 import type { Look } from "../../lib/wolf";
-import { BOX_COUNT, BOX_PRICE, CLOSET_ERROR, CLOSET_ITEMS, closetItem, closetKey, openBox, PART_NAME, PITY, TIERS, type BoxResult, type ClosetItem, type ClosetState, type ItemPart, type Pull, type Tier } from "../../lib/wolfCloset";
+import { BOX_COUNT, BOX_PRICE, CLOSET_ERROR, CLOSET_ITEMS, closetItem, closetKey, countItems, openBox, PART_NAME, PITY, TIERS, type BoxResult, type ClosetItem, type ClosetState, type ItemPart, type Pull, type Tier } from "../../lib/wolfCloset";
 import { drawStage, knocksOf, loadStage, OPEN_AT, REVEAL, STAGE_H, STAGE_W, WAIT_AT, type Prize } from "./boxStage";
 import { Thumb } from "./LookSprite";
 import { playSfx, unlockSfx } from "./sfx";
@@ -165,7 +165,7 @@ function Stage({ assets, look, state, busy, onClose, onWear }: { assets: Assets;
       <div className={s.top}>
         <div>
           <h3>{ten ? (newN ? `새 옷 ${newN}개` : "모두 가진 옷이에요") + (yarnN ? ` · 털실 +${yarnN}` : "") : "옷장 상자"}</h3>
-          <Collected n={state.owned.length} />
+          <Collected n={countItems(state.owned)} />
         </div>
         <div className={s.bal}>
           <span className={s.chip}>
@@ -294,7 +294,7 @@ export function Collected({ n }: { n: number }) {
 export const firstIndex = (assets: Assets, it: ClosetItem) => Math.max(0, (assets.chars.parts[it.part] ?? []).findIndex((x) => x.s === it.s));
 // 그 품목만 갈아입은 모습 — 머리·옷을 볼 땐 액세서리에 가리지 않게 벗김
 export const wearItem = (assets: Assets, look: Look, it: ClosetItem, index = firstIndex(assets, it)): Look =>
-  it.part === "skin" ? { ...look, skin: index } : { ...look, skin: -1, acc: it.part === "acc" ? index : -1, ...(it.part === "hair" ? { hair: index, hc: 0 } : it.part === "outfit" ? { outfit: index, oc: 0 } : { ac: 0 }) };
+  it.part === "skin" ? { ...look, skin: index } : it.part === "body" || it.part === "eyes" ? { ...look, skin: -1, [it.part]: index } : { ...look, skin: -1, acc: it.part === "acc" ? index : -1, ...(it.part === "hair" ? { hair: index, hc: 0 } : it.part === "outfit" ? { outfit: index, oc: 0 } : { ac: 0 }) };
 
 function Odds({ open, onClose }: { open: boolean; onClose: () => void }) {
   return (
@@ -311,7 +311,7 @@ function Odds({ open, onClose }: { open: boolean; onClose: () => void }) {
     >
       <ul className={s.rules}>
         <li>
-          일반만 {PITY - 1}번 이어서 나오면 다음 번엔 희귀 이상이 꼭 나와요.<br />이때는 희귀 80% · 특별 20%예요.
+          일반만 {PITY - 1}번 이어서 나오면 다음 번엔 희귀 이상이 꼭 나와요.<br />이때는 희귀 85% · 특별 15%예요.
         </li>
         <li>이미 가진 옷도 나올 수 있어요.<br />그땐 털실을 {TIERS.map((t) => `${t.name} ${t.yarn}개`).join(" · ")} 받아요.</li>
         <li>털실로 원하는 옷과 바꿀 수 있어요.<br />{TIERS.map((t) => `${t.name} ${t.cost}개`).join(" · ")}가 필요해요.</li>
