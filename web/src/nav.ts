@@ -6,6 +6,7 @@ import { LIFE_ENABLED } from "./lib/life";
 import { WOLF_ENABLED } from "./lib/wolf";
 import { CAFE } from "./cafe/on";
 import {
+  Award,
   CalendarDays,
   ChartColumn,
   CircleCheck,
@@ -69,7 +70,10 @@ const GROUPS: NavGroup[] = [
   },
   {
     title: "이벤트",
-    items: [{ path: "xmas.html", label: "편지 트리", icon: TreePine, until: XMAS_END }],
+    items: [
+      { path: "award.html", label: "어워드", icon: Award, beta: true },
+      { path: "xmas.html", label: "편지 트리", icon: TreePine, until: XMAS_END },
+    ],
   },
   {
     title: "포인트",

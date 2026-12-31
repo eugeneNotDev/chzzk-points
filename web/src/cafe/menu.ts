@@ -5,6 +5,7 @@ export const CAFE_MENU: { title: string; items: { path: string; label: string; d
     items: [
       { path: "schedule.html", label: "스케줄", desc: "이번 달 방송 일정" },
       { path: "meet.html", label: "스케줄 회의", desc: "하고 싶은 방송 올리기" },
+      { path: "award.html", label: "어워드", desc: "2026 유진 어워드 투표" },
       { path: "notice.html", label: "공지", desc: "새 소식과 업데이트" },
       { path: "songs.html", label: "방종곡 신청", desc: "방송 끝에 트는 노래" },
       { path: "draw.html", label: "그림 후원", desc: "그려서 보내는 후원" },

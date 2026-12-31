@@ -37,6 +37,7 @@ export const API = {
   taboo: `${FUNCTIONS_BASE_URL}/taboo`,
   meet: `${FUNCTIONS_BASE_URL}/meet`,
   luck: `${FUNCTIONS_BASE_URL}/luck`,
+  award: `${FUNCTIONS_BASE_URL}/award`,
   wolfStats: `${FUNCTIONS_BASE_URL}/wolf-stats`,
   wolfCloset: `${FUNCTIONS_BASE_URL}/wolf-closet`,
   songs: `${FUNCTIONS_BASE_URL}/songs`,

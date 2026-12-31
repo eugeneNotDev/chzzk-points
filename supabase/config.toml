@@ -135,3 +135,6 @@ verify_jwt = false
 
 [functions.luck]
 verify_jwt = false
+
+[functions.award]
+verify_jwt = false

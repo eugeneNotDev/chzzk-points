@@ -7,6 +7,7 @@ import { WOLF_ENABLED } from "./lib/wolf";
 import { TABOO_ENABLED } from "./lib/taboo";
 import { MEET_ENABLED } from "./lib/meet";
 import { LUCK_ENABLED } from "./lib/luck";
+import { AWARD_ENABLED } from "./lib/award";
 import { CAFE } from "./cafe/on";
 import { instantLazy } from "./lib/instantLazy";
 
@@ -34,6 +35,8 @@ const LOADERS: Record<string, Loader> = {
   ...(MEET_ENABLED ? { "meet.html": () => import("./pages/meet/Meet") } : {}),
   // 운세 — 베타 빌드에서만(lib/luck.ts LUCK_ENABLED)
   ...(LUCK_ENABLED ? { "luck.html": () => import("./pages/luck/Luck") } : {}),
+  // 유진 어워드 — 베타 빌드에서만(lib/award.ts AWARD_ENABLED)
+  ...(AWARD_ENABLED ? { "award.html": () => import("./pages/award/Award") } : {}),
   "board-free.html": () => import("./pages/board/Board").then((m) => ({ default: m.FreeBoard })),
   "board-review.html": () => import("./pages/board/Board").then((m) => ({ default: m.ReviewBoard })),
   "songs.html": () => import("./pages/songs/Songs"),
