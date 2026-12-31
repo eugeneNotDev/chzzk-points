@@ -1767,8 +1767,20 @@ body {
     font-size: 34px;
     font-weight: 400;
   }
-  .Songs-module__t {
-    font: 400 21px/1.25 var(--font-logo);
+  /* 긴 제목은 두 줄까지 보이고 가수는 다음 줄로. 굵기 700은 제목 글꼴에 없는 일본어·한자가 얇게 나오지 않게 */
+  .Songs-module__title {
+    flex-wrap: wrap;
+  }
+  .Songs-module__title .Songs-module__t {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    font: 700 21px/1.25 var(--font-logo);
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .Songs-module__title .Songs-module__artistInline {
+    max-width: 100%;
   }
   .Songs-module__entry.Songs-module__first {
     background: linear-gradient(90deg, #a51f2a, #6d1019);
@@ -1779,7 +1791,7 @@ body {
     color: #fff;
     font-size: 54px;
   }
-  .Songs-module__first .Songs-module__t {
+  .Songs-module__first .Songs-module__title .Songs-module__t {
     font-size: 28px;
   }
   .Songs-module__first .Songs-module__item {
@@ -2459,13 +2471,6 @@ body {
       width: 17px;
       height: 17px;
       padding: 3px;
-    }
-    .Songs-module__title {
-      flex-wrap: wrap;
-    }
-    .Songs-module__title .Songs-module__t {
-      white-space: normal;
-      overflow-wrap: anywhere;
     }
     .cf-paper,
     .Schedule-module__calCard,
