@@ -41,7 +41,8 @@ function busy() {
   if (Date.now() - lastTouch < TOUCH_MS) return true;
   if (KEEP.test(location.pathname)) return true;
   if (location.pathname.endsWith("/wolf.html") && wolfState().phase !== "lobby") return true;
-  if (document.querySelector("dialog[open], [role=dialog]")) return true;
+  // 닫힌 알림창은 안 보이게만 해 둔 채로 늘 남아 있어서(inert) 빼고 봄
+  if (document.querySelector("dialog[open], [role=dialog]:not([inert])")) return true;
   const a = document.activeElement;
   if (a instanceof HTMLTextAreaElement || a instanceof HTMLInputElement || (a instanceof HTMLElement && a.isContentEditable)) return true;
   return [...document.querySelectorAll<HTMLElement>("textarea, input[type=text], input:not([type]), input[type=file], [contenteditable=true]")].some((el) =>
