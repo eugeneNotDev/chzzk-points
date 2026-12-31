@@ -6,7 +6,7 @@ import { Modal } from "../../components/ui";
 import { RankingList } from "../../components/RankingList";
 import { useAuth } from "../../lib/auth";
 import type { RankingRow } from "../../lib/homeData";
-import { PodiumStep } from "../Ranking";
+import { Podium } from "../Ranking";
 import styles from "./Shop.module.css";
 
 // special: 특수 칭호(닉네임 위 작은 글씨) 미리보기 — 이때 줄 꾸밈은 지금 장착한 상점 칭호(shop)로 보여줌
@@ -54,7 +54,7 @@ export function TitlePreview({ title, balance, actions, onClose }: { title: Prev
           <RankingList rows={[row]} hideRank />
           <p className={styles.previewLabel}>1~3위 시상대</p>
           <div className={styles.previewPodium}>
-            <PodiumStep r={row} i={0} />
+            <Podium rows={[row]} />
           </div>
         </div>
       )}
