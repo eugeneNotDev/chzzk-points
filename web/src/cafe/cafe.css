@@ -863,16 +863,16 @@ body {
     align-items: stretch;
     justify-content: space-between;
     gap: 2px;
-    min-height: 150px;
-    padding: 16px 20px 16px 112px;
+    min-height: 120px;
+    padding: 13px 18px 12px 92px;
     border-radius: 14px;
     text-align: left;
     box-shadow: 0 10px 18px rgba(0, 0, 0, 0.55);
   }
   .Ranking-module__p1 .Ranking-module__stepTop {
     gap: 0;
-    min-height: 224px;
-    padding: 24px 34px 34px 200px;
+    min-height: 170px;
+    padding: 18px 30px 26px 154px;
   }
   .Ranking-module__stepTop:not(.tp) {
     background: linear-gradient(180deg, #262628, #161617);
@@ -886,41 +886,41 @@ body {
     display: -webkit-box;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
-    font: 400 23px/1.22 var(--font-logo);
+    font: 400 20px/1.22 var(--font-logo);
     white-space: normal;
     overflow-wrap: anywhere;
   }
   .Ranking-module__p1 .Ranking-module__stepName b {
-    font-size: 44px;
-    line-height: 1.14;
+    font-size: 33px;
+    line-height: 1.16;
   }
   .Ranking-module__stepName .rk-sp {
     justify-content: flex-start;
-    margin-bottom: 2px;
-    font-size: 15px;
+    margin-bottom: 1px;
+    font-size: 13.5px;
   }
   .Ranking-module__p1 .rk-sp {
-    margin-bottom: 4px;
-    font-size: 18px;
+    margin-bottom: 3px;
+    font-size: 16px;
   }
   .Ranking-module__stepName .tp-tag {
-    font-size: 19px;
+    font-size: 17px;
     line-height: 1.25;
   }
   .Ranking-module__p1 .Ranking-module__stepName .tp-tag {
-    font-size: 26px;
+    font-size: 22px;
   }
   .Ranking-module__stepPts,
   .Ranking-module__p1 .Ranking-module__stepPts {
     align-self: flex-end;
-    font-size: 42px;
+    font-size: 34px;
     font-weight: 400;
     line-height: 0.95;
     color: #f1f0ec;
   }
   .Ranking-module__p1 .Ranking-module__stepPts {
-    margin-top: -12px;
-    font-size: 92px;
+    margin-top: -14px;
+    font-size: 66px;
     line-height: 0.9;
     color: #fff;
     text-shadow: 0 4px 0 rgba(0, 0, 0, 0.5);
@@ -947,7 +947,7 @@ body {
     animation: cf-sweep 5s 2s infinite;
   }
   .Ranking-module__podium .Ranking-module__stepBase {
-    --nh: 148px;
+    --nh: 114px;
     position: absolute;
     z-index: 2;
     inset: 0;
@@ -959,7 +959,7 @@ body {
     pointer-events: none;
   }
   .Ranking-module__podium .Ranking-module__p1 .Ranking-module__stepBase {
-    --nh: 280px;
+    --nh: 208px;
   }
   .Ranking-module__stepBase::before {
     display: none;
@@ -980,8 +980,8 @@ body {
     rotate: 4deg;
   }
   .Ranking-module__podium .Ranking-module__p1 .Ranking-module__stepBase::after {
-    left: 34px;
-    top: calc(50% - var(--nh) / 2 - 12px);
+    left: 28px;
+    top: calc(50% - var(--nh) / 2 - 8px);
     width: calc(var(--nh) * 0.34);
     background-image: url(./img/no1.webp);
     rotate: -6deg;
@@ -1057,39 +1057,39 @@ body {
       grid-area: 1 / 1 / 3 / 2;
     }
     .cf-ranking .Ranking-module__stepTop {
-      min-height: 166px;
-      padding-left: 126px;
+      min-height: 128px;
+      padding-left: 104px;
     }
     .cf-ranking .Ranking-module__p1 .Ranking-module__stepTop {
-      padding: 40px 44px 46px 270px;
+      padding: 28px 38px 36px 214px;
     }
     .cf-ranking .Ranking-module__stepName b {
-      font-size: 27px;
-    }
-    .cf-ranking .Ranking-module__p1 .Ranking-module__stepName b {
-      font-size: 58px;
-    }
-    .cf-ranking .Ranking-module__p1 .rk-sp {
       font-size: 22px;
     }
+    .cf-ranking .Ranking-module__p1 .Ranking-module__stepName b {
+      font-size: 44px;
+    }
+    .cf-ranking .Ranking-module__p1 .rk-sp {
+      font-size: 18px;
+    }
     .cf-ranking .Ranking-module__p1 .Ranking-module__stepName .tp-tag {
-      font-size: 34px;
+      font-size: 27px;
     }
     .cf-ranking .Ranking-module__stepPts {
-      font-size: 54px;
+      font-size: 42px;
     }
     .cf-ranking .Ranking-module__p1 .Ranking-module__stepPts {
-      margin-top: 10px;
-      font-size: 128px;
+      margin-top: 6px;
+      font-size: 92px;
     }
     .cf-ranking .Ranking-module__podium .Ranking-module__stepBase {
-      --nh: 172px;
+      --nh: 132px;
     }
     .cf-ranking .Ranking-module__podium .Ranking-module__p1 .Ranking-module__stepBase {
-      --nh: 410px;
+      --nh: 318px;
     }
     .cf-ranking .Ranking-module__podium .Ranking-module__p1 .Ranking-module__stepBase::after {
-      left: 58px;
+      left: 46px;
     }
   }
   .cf-mybar {
@@ -1562,6 +1562,7 @@ body {
     font-weight: 400;
   }
   .Schedule-module__cellTitle {
+    -webkit-line-clamp: 3;
     margin-top: 5px;
     font-size: 16.5px;
     font-weight: 700;
@@ -2273,11 +2274,22 @@ body {
       flex-direction: column;
       align-items: stretch;
     }
+    /* 좁은 PC 창: 머리 위 빈 곳을 잘라 방송 칸을 턱 아래까지 올림 */
+    [data-page="home"]::before {
+      background-position-y: calc(var(--cf-bar) - var(--cf-w) * 0.06);
+      height: calc(var(--cf-bar) + var(--cf-w) * 0.7);
+    }
+    [data-page="home"] .cf-main {
+      padding-top: calc(var(--cf-w) * 0.332);
+    }
     .cf-onair-main {
       flex: none;
     }
     .cf-home-cols {
       grid-template-columns: 1fr;
+    }
+    .cf-tickets {
+      grid-template-columns: 1fr 1fr;
     }
     .cf-season {
       margin-right: 0;
@@ -2307,12 +2319,14 @@ body {
     .cf::before {
       background-position-x: 62%;
     }
-    .cf-art::before {
+    .cf-art::before,
+    [data-page="home"]::before {
       background-position: calc(50% + 190px) var(--cf-bar);
       background-size: 940px auto;
       height: 760px;
     }
-    .cf-art .cf-main {
+    .cf-art .cf-main,
+    [data-page="home"] .cf-main {
       padding-top: 330px;
     }
     [data-page="ranking"] .cf-main {
@@ -2342,6 +2356,9 @@ body {
   @media (max-width: 699px) {
     .AppLayout-module__pointsChip {
       font-size: 21px;
+    }
+    .cf-tickets {
+      grid-template-columns: 1fr;
     }
     .cf-home,
     .cf-ranking {
@@ -2432,11 +2449,32 @@ body {
       height: 88px;
       top: calc(50% - 44px);
     }
+    /* 출석 도장이 날짜를 가리지 않게 오른쪽 아래로 */
+    .Attendance-module__stamp {
+      align-items: flex-end;
+      justify-content: flex-end;
+      padding: 3px;
+    }
+    .Attendance-module__stamp svg {
+      width: 17px;
+      height: 17px;
+      padding: 3px;
+    }
+    .Songs-module__title {
+      flex-wrap: wrap;
+    }
+    .Songs-module__title .Songs-module__t {
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
     .cf-paper,
     .Schedule-module__calCard,
     .Life-module__hero,
     .Songs-module__hero {
       padding: 30px 22px 32px;
+    }
+    .Schedule-module__calCard {
+      padding-inline: 13px;
     }
     .cf-paper::before,
     .Schedule-module__calCard::before,
@@ -2472,18 +2510,18 @@ body {
       inset: -60px -14px;
     }
     .Ranking-module__stepTop {
-      min-height: 142px;
-      padding: 14px 10px 12px 62px;
+      min-height: 124px;
+      padding: 11px 10px 9px 56px;
     }
     .Ranking-module__p1 .Ranking-module__stepTop {
-      min-height: 176px;
-      padding: 26px 16px 24px 106px;
+      min-height: 150px;
+      padding: 22px 16px 20px 90px;
     }
     .Ranking-module__stepName b {
-      font-size: 17px;
+      font-size: 16px;
     }
     .Ranking-module__p1 .Ranking-module__stepName b {
-      font-size: 28px;
+      font-size: 24px;
     }
     .Ranking-module__stepName .rk-sp {
       font-size: 11.5px;
@@ -2492,23 +2530,23 @@ body {
       font-size: 14px;
     }
     .Ranking-module__stepName .tp-tag {
-      font-size: 14.5px;
+      font-size: 14px;
     }
     .Ranking-module__p1 .Ranking-module__stepName .tp-tag {
-      font-size: 19px;
+      font-size: 17px;
     }
     .Ranking-module__stepPts {
-      font-size: 29px;
+      font-size: 26px;
     }
     .Ranking-module__p1 .Ranking-module__stepPts {
-      margin-top: 0;
-      font-size: 58px;
+      margin-top: -4px;
+      font-size: 46px;
     }
     .Ranking-module__podium .Ranking-module__stepBase {
-      --nh: 98px;
+      --nh: 88px;
     }
     .Ranking-module__podium .Ranking-module__p1 .Ranking-module__stepBase {
-      --nh: 190px;
+      --nh: 160px;
     }
     .Ranking-module__podium .Ranking-module__stepBase::after {
       left: 5px;
@@ -2568,8 +2606,14 @@ body {
     }
     .Schedule-module__detail {
       flex-wrap: wrap;
-      gap: 14px 18px;
+      gap: 12px 18px;
       padding: 18px;
+    }
+    .Schedule-module__detailDate {
+      flex: 1 0 100%;
+      padding: 0 0 10px;
+      border-right: 0;
+      border-bottom: 1px solid #48484b;
     }
     .Schedule-module__detailNum {
       font-size: 54px;
@@ -2608,7 +2652,7 @@ body {
     }
     .Schedule-module__cell {
       min-height: 82px;
-      padding: 5px 3px;
+      padding: 5px 1px 5px 2px;
       gap: 2px;
     }
     .Schedule-module__num,
@@ -2616,9 +2660,9 @@ body {
       font-size: 23px;
     }
     .Schedule-module__cellTitle {
-      font-size: 11px;
-      -webkit-line-clamp: 3;
-      word-break: break-all;
+      font-size: 10.5px;
+      letter-spacing: -0.06em;
+      word-break: keep-all;
     }
     .cf-memo {
       display: none;
@@ -2626,7 +2670,7 @@ body {
     .Schedule-module__today,
     .Schedule-module__today:hover {
       margin: 0;
-      padding: 5px 3px;
+      padding: 5px 1px 5px 2px;
     }
     .Life-module__heroNo b {
       font-size: 72px;

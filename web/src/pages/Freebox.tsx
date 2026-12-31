@@ -13,13 +13,16 @@ import { fireConfetti } from "../lib/confetti";
 import styles from "./Freebox.module.css";
 import { AnimatedNumber } from "../components/AnimatedNumber";
 import { LoadError } from "../components/LoadError";
+import { CAFE } from "../cafe/on";
 
 type Phase = "ready" | "opening" | "opened" | "done";
 
 function GiftBoxArt({ golden }: { golden: boolean }) {
   const c = golden
     ? { l: "#e0a812", r: "#b8860b", top: "#ffd75e", ribbon: "#ff5c8a", ribbonDark: "#d9406d", ribbonTop: "#ff7aa2", bandL: "#f2c230", bandR: "#d1a21c" }
-    : { l: "#00b97f", r: "#00936a", top: "#4df5c2", ribbon: "#ff5c8a", ribbonDark: "#d9406d", ribbonTop: "#ff7aa2", bandL: "#14e3a4", bandR: "#00b88a" };
+    : CAFE
+      ? { l: "#a81f2b", r: "#7f141d", top: "#d8404c", ribbon: "#e9e6df", ribbonDark: "#c9c5bc", ribbonTop: "#f6f4ee", bandL: "#c92f3b", bandR: "#96202a" }
+      : { l: "#00b97f", r: "#00936a", top: "#4df5c2", ribbon: "#ff5c8a", ribbonDark: "#d9406d", ribbonTop: "#ff7aa2", bandL: "#14e3a4", bandR: "#00b88a" };
   return (
     <svg width="220" height="230" viewBox="0 0 220 230" aria-hidden="true">
       <ellipse cx="110" cy="214" rx="78" ry="10" fill="#000" opacity="0.35" />
@@ -34,7 +37,7 @@ function GiftBoxArt({ golden }: { golden: boolean }) {
       <path d="M146 61 L58 101 L76 109 L164 69 Z" fill={c.ribbonTop} />
       <path d="M110 80 C 92 52, 62 52, 70 72 C 76 86, 98 84, 110 80 Z" fill={c.ribbon} />
       <path d="M110 80 C 128 52, 158 52, 150 72 C 144 86, 122 84, 110 80 Z" fill={c.ribbonDark} />
-      <circle cx="110" cy="80" r="9" fill="#ff8fb2" />
+      <circle cx="110" cy="80" r="9" fill={CAFE && !golden ? "#ffffff" : "#ff8fb2"} />
     </svg>
   );
 }
