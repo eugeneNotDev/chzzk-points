@@ -75,7 +75,15 @@ export function CafeShell({ path, title, nav, actions, children }: { path: strin
           </h1>
         </div>
       )}
-      <main className="cf-main">{children}</main>
+      <main className="cf-main">
+        {/* 다음 화면 내용을 받는 동안 보이는 뼈대(SmoothRoutes) */}
+        <div className="cf-wait" aria-hidden="true">
+          {[0, 1, 2, 3, 4, 5, 6].map((i) => (
+            <i key={i} />
+          ))}
+        </div>
+        <div className="cf-page">{children}</div>
+      </main>
       <footer className="cf-foot">
         <div>
           {socials.map((s) => (

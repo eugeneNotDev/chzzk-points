@@ -28,32 +28,14 @@ const CX = 60;
 const BASE = 138;
 type Layer = { el: SVGPathElement; w: number; h: number; ph: number; sw: number };
 
-// 최근 석 달(이번 달부터)
-export function recentMonths(today: string) {
+export function StreakFlame({ today, lastAttended }: { today: string; lastAttended?: string[] }) {
+  const { channelId } = useAuth();
   const [ty, tm] = today.split("-").map(Number);
-  return [0, 1, 2].map((k) => {
+  // 최근 석 달 출석 기록(이번 달은 출석 화면과 같은 키라 같이 씀)
+  const months = [0, 1, 2].map((k) => {
     const d = new Date(Date.UTC(ty, tm - 1 - k, 1));
     return { y: d.getUTCFullYear(), m: d.getUTCMonth() + 1 };
   });
-}
-export function liveRangeQuery(today: string) {
-  const first = recentMonths(today)[2];
-  const from = `${first.y}-${pad(first.m)}-01`;
-  return {
-    queryKey: ["schedule", "live-range", from, today],
-    staleTime: 5 * 60_000,
-    queryFn: async () => {
-      const { data } = await supabase.from("broadcast_schedule").select("day, kind").gte("day", from).lte("day", today);
-      return ((data ?? []) as { day: string; kind: string }[]).filter((r) => r.kind === "live").map((r) => r.day);
-    },
-  };
-}
-
-export function StreakFlame({ today, lastAttended }: { today: string; lastAttended?: string[] }) {
-  const { channelId } = useAuth();
-  // 최근 석 달 출석 기록(이번 달은 출석 화면과 같은 키라 같이 씀)
-  const months = recentMonths(today);
-  const from = `${months[2].y}-${pad(months[2].m)}-01`;
   const att = useQueries({
     queries: months.map(({ y, m }) => ({
       queryKey: ["attendance", channelId, y, m],
@@ -61,7 +43,15 @@ export function StreakFlame({ today, lastAttended }: { today: string; lastAttend
       staleTime: 60_000,
     })),
   });
-  const live = useQuery(liveRangeQuery(today));
+  const from = `${months[2].y}-${pad(months[2].m)}-01`;
+  const live = useQuery({
+    queryKey: ["schedule", "live-range", from, today],
+    staleTime: 5 * 60_000,
+    queryFn: async () => {
+      const { data } = await supabase.from("broadcast_schedule").select("day, kind").gte("day", from).lte("day", today);
+      return ((data ?? []) as { day: string; kind: string }[]).filter((r) => r.kind === "live").map((r) => r.day);
+    },
+  });
 
   const attendedKey = att.map((q) => (q.data?.attendedDates ?? []).join(",")).join("|") + "|" + (lastAttended ?? []).join(",");
   const { streak, week, weekDone, weekAll } = useMemo(() => {

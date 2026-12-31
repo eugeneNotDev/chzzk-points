@@ -19,9 +19,6 @@ const GAMES: Record<GameId, GamePage> = {
   "odd-even": page(() => import("./OddEven")),
   ladder: page(() => import("./Ladder")),
 };
-// 미리 받아둘 것 — 서버 시각(사다리 상태)과 오늘 게임 상태
-const URLS: Record<GameId, string> = { roulette: API.roulette, rps: API.rps, "odd-even": API.oddEven, ladder: API.ladder };
-export const minigameQueries = (channelId: string | null) => [...new Set([API.ladder, URLS[todayGame(Date.now()).id]])].map((url) => ({ queryKey: ["minigame", url, channelId], queryFn: () => apiFetch(url) }));
 
 const pad = (n: number) => String(n).padStart(2, "0");
 function countdown(ms: number) {

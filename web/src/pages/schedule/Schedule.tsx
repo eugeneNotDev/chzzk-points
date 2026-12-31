@@ -28,19 +28,6 @@ function gridRange(y: number, m: number) {
 // "끝나지않는NowLoading"처럼 붙여 쓴 말은 단어 중간 대신 한글과 영어 사이에서 줄이 바뀌게(보이지 않는 빈칸)
 const koEnBreak = (t: string | null) => t?.replace(/([가-힣])(?=[A-Za-z])/g, "$1\u200b");
 
-export function scheduleMonthQuery(y: number, m: number) {
-  const [from, to] = gridRange(y, m);
-  return {
-    queryKey: ["schedule", "range", from, to],
-    staleTime: 60_000,
-    queryFn: async () => {
-      const { data, error } = await supabase.from("broadcast_schedule").select("day, kind, start_time, title, memo").gte("day", from).lte("day", to);
-      if (error) throw error;
-      return new Map(((data ?? []) as SchedRow[]).map((r) => [r.day, r]));
-    },
-  };
-}
-
 export default function Schedule() {
   const { isAdmin } = useAuth();
   const qc = useQueryClient();
@@ -50,7 +37,16 @@ export default function Schedule() {
   const [selected, setSelected] = useState(today);
   const [editDay, setEditDay] = useState<string | null>(null);
 
-  const q = useQuery(scheduleMonthQuery(view.y, view.m));
+  const [from, to] = gridRange(view.y, view.m);
+  const q = useQuery({
+    queryKey: ["schedule", "range", from, to],
+    staleTime: 60_000,
+    queryFn: async () => {
+      const { data, error } = await supabase.from("broadcast_schedule").select("day, kind, start_time, title, memo").gte("day", from).lte("day", to);
+      if (error) throw error;
+      return new Map(((data ?? []) as SchedRow[]).map((r) => [r.day, r]));
+    },
+  });
   const map = q.data ?? new Map<string, SchedRow>();
 
   const cells = useMemo(() => {

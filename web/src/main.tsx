@@ -34,8 +34,6 @@ const queryClient = new QueryClient({
     queries: {
       retry: (count, err) => !(err instanceof ApiError && err.status >= 400 && err.status < 500) && count < 1,
       refetchOnWindowFocus: true,
-      // 베타는 다른 페이지 내용을 미리 받아두므로(cafe/Prefetch) 오래 머물러도 버리지 않게 한 시간 보관
-      ...(CAFE ? { gcTime: 60 * 60_000 } : {}),
     },
   },
 });

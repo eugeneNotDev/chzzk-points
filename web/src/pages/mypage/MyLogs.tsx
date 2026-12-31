@@ -25,17 +25,13 @@ type Activity = {
 const fmtDateTime = (iso: string) =>
   new Date(iso).toLocaleString("ko-KR", { timeZone: "Asia/Seoul", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" });
 
-export const pointsLogQuery = (channelId: string | null, page: number) => ({
-  queryKey: ["points-log", channelId, page],
-  queryFn: () => apiFetch<{ entries: LogEntry[]; page: number; totalPages: number }>(`${API.me}?action=points-log&page=${page}`),
-});
-
 export function PointsLog() {
   const { channelId } = useAuth();
   const [page, setPage] = useState(1);
   const q = useQuery({
-    ...pointsLogQuery(channelId, page),
+    queryKey: ["points-log", channelId, page],
     placeholderData: (prev) => prev,
+    queryFn: () => apiFetch<{ entries: LogEntry[]; page: number; totalPages: number }>(`${API.me}?action=points-log&page=${page}`),
   });
   return (
     <Card title="포인트 내역" flush>

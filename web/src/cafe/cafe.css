@@ -541,19 +541,19 @@ body {
     cursor: inherit;
   }
   .cf-tk-stub > b {
-    /* 한글 제목 글꼴은 줄 안에서 위로 치우쳐 있어서 그만큼 내림 */
     margin-bottom: -1px;
     padding-top: 0.12em;
-    font: 400 27px/1 var(--font-logo);
+    font: 400 31px/1 var(--font-logo);
     white-space: nowrap;
   }
   .cf-tk-paper .cf-tk-stub > b {
+    color: #a51f2a;
+  }
+  .cf-tk-stub > .cf-tk-pt {
     margin-bottom: -2px;
     padding-top: 0.03em;
     -webkit-text-stroke: 0.028em; /* 숫자 글꼴은 굵기가 하나뿐이라 테두리로 두껍게 */
-    font-size: 40px;
-    font-family: "Bebas Neue", var(--font-logo);
-    color: #a51f2a;
+    font: 400 40px/1 var(--font-num);
   }
   .cf-tk-dark .cf-tk-stub {
     color: #19191a;
@@ -570,6 +570,7 @@ body {
     transform-origin: 84% 50%;
   }
   .cf-tk-done .cf-tk-stub > b {
+    -webkit-text-stroke: 0;
     font: 400 42px/1 var(--font-num);
   }
   .cf-stamp {
@@ -2931,9 +2932,9 @@ body {
       padding-right: 8px;
     }
     .cf-tk-stub > b {
-      font-size: 19px;
+      font-size: 22px;
     }
-    .cf-tk-paper .cf-tk-stub > b,
+    .cf-tk-stub > .cf-tk-pt,
     .cf-tk-done .cf-tk-stub > b {
       font-size: 29px;
     }
@@ -3285,59 +3286,88 @@ body {
   }
 }
 
-/* ── 화면 전환(SmoothRoutes.tsx) — 배경은 서서히 바뀌고, 내용만 떠오르며 사라지고 올라옴 ── */
-html.cf-go .cf-bar {
-  view-transition-name: cf-bar;
+/* ── 화면 전환(SmoothRoutes.tsx) ── */
+.cf-main {
+  position: relative;
 }
-html.cf-go nav[class*="AppLayout-module__tabbar"] {
-  view-transition-name: cf-tabbar;
+html.cf-leave :is(.cf-page, .cf-title) {
+  opacity: 0;
+  transform: translateY(-10px);
+  transition: opacity 0.15s ease-out, transform 0.15s ease-out;
 }
-html.cf-out .cf-main {
-  view-transition-name: cf-old;
+html.cf-hold :is(.cf-page, .cf-title) {
+  opacity: 0;
+  transform: translateY(22px);
 }
-html.cf-in .cf-main {
-  view-transition-name: cf-new;
-  min-height: 100vh; /* 내용이 뜨기 전에 맨 아래 그림이 잠깐 올라와 보이지 않게 */
-}
-html.cf-out .cf-title {
-  view-transition-name: cf-old-title;
-}
-html.cf-in .cf-title {
-  view-transition-name: cf-new-title;
-}
-html.cf-go::view-transition {
+html.cf-hold .cf-page {
   pointer-events: none;
 }
-html.cf-go::view-transition-new(root) {
-  animation: cf-page-fade 0.42s ease both;
+html:is(.cf-hold, .cf-enter) .cf-main {
+  min-height: 100vh; /* 내용이 뜨기 전에 맨 아래 그림이 올라와 보이지 않게 */
 }
-html.cf-go::view-transition-old(cf-old),
-html.cf-go::view-transition-old(cf-old-title) {
-  opacity: 0; /* 움직임이 끝난 뒤 한 순간이라도 이전 화면이 다시 보이지 않게 */
-  animation: cf-page-out 0.15s ease-out both;
+html.cf-enter :is(.cf-page, .cf-title),
+html.cf-load .cf-title {
+  opacity: 1;
+  transform: none;
+  transition: opacity 0.4s ease, transform 0.5s cubic-bezier(0.16, 0.84, 0.3, 1);
 }
-html.cf-go::view-transition-new(cf-new),
-html.cf-go::view-transition-new(cf-new-title) {
-  animation: cf-page-in 0.46s 0.13s cubic-bezier(0.16, 0.84, 0.3, 1) both;
+/* 배경 그림이 바뀔 땐 그림도 서서히 */
+html.cf-bgswap .cf::before {
+  transition: opacity 0.4s ease;
 }
-@keyframes cf-page-fade {
-  from {
-    opacity: 0;
-  }
+html.cf-bgswap.cf-leave .cf::before {
+  opacity: 0;
+  transition-duration: 0.15s;
 }
-@keyframes cf-page-out {
-  from {
-    opacity: 1;
-    transform: none;
-  }
+.cf-wait {
+  position: absolute;
+  right: 0;
+  left: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18px 28px;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.25s ease, visibility 0s 0.25s;
+}
+html.cf-load .cf-wait {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 0.2s ease;
+}
+.cf-wait i {
+  position: relative;
+  height: 104px;
+  overflow: hidden;
+  background: #1b1b1d;
+  border: 1px solid #333336;
+}
+.cf-wait i:first-child {
+  grid-column: 1 / -1;
+  height: 84px;
+}
+.cf-wait i::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(100deg, transparent 30%, rgba(255, 255, 255, 0.07) 50%, transparent 70%);
+  transform: translateX(-100%);
+}
+html.cf-load .cf-wait i::after {
+  animation: cf-wait 1.1s infinite;
+}
+@keyframes cf-wait {
   to {
-    opacity: 0;
-    transform: translateY(-14px);
+    transform: translateX(100%);
   }
 }
-@keyframes cf-page-in {
-  from {
-    opacity: 0;
-    transform: translateY(34px);
+@media (max-width: 699px) {
+  .cf-wait {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+  .cf-wait i {
+    height: 88px;
   }
 }

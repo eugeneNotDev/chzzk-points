@@ -14,7 +14,7 @@ export function Ticket({ tone, title, desc, stub, sub, to, children }: { tone: "
         )}
       </span>
       <span className="cf-tk-stub">
-        <b className="num">{stub}</b>
+        <b className={typeof stub === "string" && /^[+\d]/.test(stub) ? "num cf-tk-pt" : "num"}>{stub}</b>
         {sub && <span>{sub}</span>}
       </span>
       {tone === "done" && <i className="cf-stamp" aria-hidden="true" />}
