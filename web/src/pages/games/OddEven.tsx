@@ -1,7 +1,7 @@
 // 홀짝 — 홀이나 짝을 고르면 카드(A~10) 한 장이 섞였다가 뒤집힘. 카드와 결과는 서버(odd_even_play)가 정함.
 // 카드 무늬(♠♥♦♣)는 보기용으로 화면에서 아무거나 고름(결과와 상관없음). 맞히면 1.9배, 틀리면 0.
 import type { ReactNode } from "react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Card } from "../../components/Card";
 import { LoginNeeded, PageHead } from "../../components/ui";
 import { apiFetch } from "../../lib/auth";
@@ -10,6 +10,7 @@ import { fmt } from "../../lib/format";
 import { BetPanel, GameLock, GameResult, netTone, RecentList, type ResultView } from "./GameParts";
 import { SUIT_ICONS } from "./suitIcons";
 import { AFTER_RESULT_WAIT_MS, REDUCED_MOTION, sleep, useMinigame, type GameStateBase } from "./useMinigame";
+import { CAFE, showStage } from "../../cafe/on";
 import styles from "./Games.module.css";
 
 type Pick = "odd" | "even";
@@ -39,6 +40,7 @@ export default function OddEven({ top }: { top?: ReactNode }) {
   const [chosen, setChosen] = useState<Pick | null>(null);
   const [reveal, setReveal] = useState<Pick | null>(null);
   const [result, setResult] = useState<ResultView | null>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (game.error) setResult({ tone: "error", title: game.error });
   }, [game.error]);
@@ -46,6 +48,7 @@ export default function OddEven({ top }: { top?: ReactNode }) {
   async function play(pick: Pick) {
     if (!game.canPlay) return;
     const bet = game.bet;
+    showStage(stageRef.current);
     game.setPlaying(true);
     game.setError(null);
     setResult(null);
@@ -114,7 +117,7 @@ export default function OddEven({ top }: { top?: ReactNode }) {
       <GameLock state={game.state} query={game.query} />
       <div className={styles.gameLayout}>
         <section className={styles.stageCard}>
-          <div className={styles.oeStage}>
+          <div className={styles.oeStage} ref={stageRef} data-pick={CAFE && chosen ? chosen : undefined} data-ans={CAFE && reveal ? reveal : undefined}>
             <div className={`${styles.deck} ${shuffling ? styles.shuffling : ""}`}>
               <div className={`${styles.ghost} ${styles.ghostL}`} />
               <div className={`${styles.ghost} ${styles.ghostR}`} />

@@ -10,6 +10,7 @@ import { fmt } from "../../lib/format";
 import { BetPanel, GameLock, GameResult, netTone, RecentList, type ResultView } from "./GameParts";
 import { HAND_ICONS } from "./handIcons";
 import { AFTER_RESULT_WAIT_MS, REDUCED_MOTION, sleep, useMinigame, type GameStateBase } from "./useMinigame";
+import { CAFE, showStage } from "../../cafe/on";
 import styles from "./Games.module.css";
 
 type Hand = "scissors" | "rock" | "paper";
@@ -35,6 +36,7 @@ export default function Rps({ top }: { top?: ReactNode }) {
   const [shaking, setShaking] = useState(false);
   const [outcome, setOutcome] = useState<Res | null>(null);
   const [result, setResult] = useState<ResultView | null>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
   const cycler = useRef<ReturnType<typeof setInterval> | null>(null);
   useEffect(() => () => void (cycler.current && clearInterval(cycler.current)), []);
   useEffect(() => {
@@ -44,6 +46,7 @@ export default function Rps({ top }: { top?: ReactNode }) {
   async function play(hand: Hand) {
     if (!game.canPlay) return;
     const bet = game.bet;
+    showStage(stageRef.current);
     game.setPlaying(true);
     game.setError(null);
     setResult(null);
@@ -108,14 +111,14 @@ export default function Rps({ top }: { top?: ReactNode }) {
       <GameLock state={game.state} query={game.query} />
       <div className={styles.gameLayout}>
         <section className={styles.stageCard}>
-          <div className={styles.rpsStage}>
+          <div className={styles.rpsStage} ref={stageRef} data-out={CAFE && outcome ? outcome : undefined}>
             <div className={styles.rpsSide}>
               <span className="muted">나</span>
               <div className={`${styles.hand} ${styles.handMe} ${outcome === "win" ? styles.handWin : outcome === "lose" ? styles.handLose : ""}`}>
                 <HandIcon hand={me} />
               </div>
             </div>
-            <span className={`${styles.vs} num`}>VS</span>
+            <span className={`${styles.vs} num`}>{CAFE && outcome ? { win: "승", draw: "무", lose: "패" }[outcome] : "VS"}</span>
             <div className={styles.rpsSide}>
               <span className="muted">상대</span>
               <div className={`${styles.hand} ${shaking ? styles.shake : ""} ${outcome === "lose" ? styles.handWin : outcome === "win" ? styles.handLose : ""}`}>

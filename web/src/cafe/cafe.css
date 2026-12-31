@@ -2068,14 +2068,207 @@ body {
     color: #fff;
   }
 
+  /* 가위바위보·홀짝 무대 — 빨강/검정 종이가 가운데서 비스듬히 맞붙음 */
   .Games-module__rpsStage,
-  .Games-module__oeStage {
+  .Games-module__stageCard > .Games-module__oeStage {
+    position: relative;
+    isolation: isolate;
+    container-type: size;
+    overflow: hidden;
     justify-content: center;
-    min-height: 400px;
-    background: none;
+    height: 270px;
+    min-height: 0;
+    padding: 0;
+    background: #131314 url(./img/versus.webp) 50% / cover;
   }
+  .Games-module__rpsStage::before,
+  .Games-module__rpsStage::after,
+  .Games-module__oeStage::before,
+  .Games-module__oeStage::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    z-index: -1;
+    width: max(100cqw, 100cqh);
+    aspect-ratio: 1;
+    translate: -50% -50%;
+    background: rgba(8, 8, 9, 0.74);
+    clip-path: polygon(0 0, 62.6% 0, 36.6% 100%, 0 100%);
+    opacity: 0;
+    transition: opacity 0.35s;
+  }
+  .Games-module__rpsStage::after,
+  .Games-module__oeStage::after {
+    clip-path: polygon(64.4% 0, 100% 0, 100% 100%, 38.4% 100%);
+  }
+  .Games-module__rpsStage[data-out="lose"]::before,
+  .Games-module__rpsStage[data-out="win"]::after,
+  .Games-module__oeStage[data-pick="even"]:not([data-ans])::before,
+  .Games-module__oeStage[data-pick="odd"]:not([data-ans])::after,
+  .Games-module__oeStage[data-ans="even"]::before,
+  .Games-module__oeStage[data-ans="odd"]::after {
+    opacity: 1;
+  }
+  .Games-module__rpsStage {
+    gap: 0;
+  }
+  .Games-module__rpsSide {
+    position: absolute;
+    top: 50%;
+    left: 23%;
+    gap: 2cqh;
+    translate: -50% -50%;
+  }
+  .Games-module__rpsSide:last-child {
+    left: 77%;
+  }
+  .Games-module__rpsSide > .muted {
+    color: #ecebe8;
+    font: 400 clamp(19px, 4.6cqw, 32px) / 1 var(--font-logo);
+    text-shadow: 0 2px 4px rgba(0, 0, 0, 0.6);
+  }
+  .Games-module__hand {
+    width: min(33cqw, 230px);
+    height: min(33cqw, 230px);
+    border: 0;
+    border-radius: 0;
+    background: none;
+    color: #161617;
+    rotate: 9deg;
+    transition: transform 0.35s cubic-bezier(0.2, 1.7, 0.4, 1), opacity 0.35s;
+  }
+  .Games-module__rpsSide:last-child .Games-module__hand {
+    color: #c4303c;
+    rotate: -9deg;
+    scale: -1 1;
+  }
+  .Games-module__hand svg {
+    width: 86%;
+    height: 86%;
+    overflow: visible;
+    --o: min(1cqw, 6px);
+    filter: drop-shadow(var(--o) 0 0 #ecebe8) drop-shadow(calc(var(--o) * -1) 0 0 #ecebe8) drop-shadow(0 var(--o) 0 #ecebe8) drop-shadow(0 calc(var(--o) * -1) 0 #ecebe8) drop-shadow(0 10px 9px rgba(0, 0, 0, 0.6));
+  }
+  .Games-module__handWin {
+    transform: scale(1.18);
+  }
+  .Games-module__handLose {
+    opacity: 0.5;
+    transform: translateY(5%) scale(0.8) rotate(-12deg);
+  }
+  .Games-module__vs {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    z-index: 1;
+    display: grid;
+    place-items: center;
+    width: clamp(66px, 17cqw, 116px);
+    aspect-ratio: 1;
+    translate: -50% -50%;
+    color: #161617;
+    font: 400 clamp(30px, 8cqw, 54px) / 1 var(--font-num);
+    filter: drop-shadow(0 7px 8px rgba(0, 0, 0, 0.65));
+  }
+  .Games-module__vs::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: url(./img/card.webp) 50% / 180%;
+    clip-path: polygon(50% 0, 67% 4%, 82% 11%, 93% 25%, 99% 42%, 98% 61%, 91% 78%, 78% 91%, 61% 99%, 42% 98%, 24% 93%, 10% 81%, 2% 64%, 0 45%, 6% 27%, 17% 12%, 33% 3%);
+  }
+  .Games-module__rpsStage[data-out] .Games-module__vs {
+    font-family: var(--font-logo);
+    animation: cf-wheel-pop 0.4s cubic-bezier(0.2, 1.6, 0.4, 1);
+  }
+  .Games-module__rpsStage[data-out="win"] .Games-module__vs {
+    color: #a51f2a;
+  }
+  .Games-module__rpsStage:has(.Games-module__shake) .Games-module__handMe {
+    animation: cf-shake 0.22s ease-in-out infinite;
+  }
+  /* 홀짝: 양쪽에 큰 홀·짝, 가운데 카드 */
+  .Games-module__deck {
+    --cw: min(38cqw, 56cqh, 262px);
+    width: var(--cw);
+    height: calc(var(--cw) * 1.4);
+  }
+  .Games-module__deck::before,
+  .Games-module__deck::after {
+    content: "홀";
+    position: absolute;
+    top: 50%;
+    right: calc(100% + 3cqw);
+    translate: 0 -50%;
+    color: #ecebe8;
+    font: 400 min(24cqw, 168px) / 1 var(--font-logo);
+    text-shadow: 0 6px 10px rgba(0, 0, 0, 0.45);
+    transition: opacity 0.35s, transform 0.35s cubic-bezier(0.2, 1.7, 0.4, 1);
+  }
+  .Games-module__deck::after {
+    content: "짝";
+    right: auto;
+    left: calc(100% + 3cqw);
+  }
+  .Games-module__oeStage[data-pick="even"]:not([data-ans]) .Games-module__deck::before,
+  .Games-module__oeStage[data-pick="odd"]:not([data-ans]) .Games-module__deck::after,
+  .Games-module__oeStage[data-ans="even"] .Games-module__deck::before,
+  .Games-module__oeStage[data-ans="odd"] .Games-module__deck::after {
+    opacity: 0.22;
+  }
+  .Games-module__oeStage[data-ans="odd"] .Games-module__deck::before,
+  .Games-module__oeStage[data-ans="even"] .Games-module__deck::after {
+    transform: scale(1.14);
+  }
+  .Games-module__flip,
+  .Games-module__ghost {
+    z-index: 1;
+  }
+  .Games-module__ghost,
   .Games-module__back {
-    background: repeating-linear-gradient(45deg, #2b1013 0 8px, #1d0b0d 8px 16px);
+    border-radius: 10px;
+    background: url(./img/pod-dark.webp) 0 50% / auto 100%;
+    box-shadow: inset 0 0 0 calc(var(--cw) * 0.035) #ecebe8, 0 14px 24px rgba(0, 0, 0, 0.55);
+  }
+  .Games-module__back b {
+    width: auto;
+    height: auto;
+    background: none;
+    box-shadow: none;
+    color: #d42c3a;
+    font: 400 calc(var(--cw) * 0.62) / 1 var(--font-num);
+  }
+  .Games-module__front {
+    border-radius: 10px;
+    background: url(./img/card.webp) 50% / 100% 100%;
+    box-shadow: 0 14px 24px rgba(0, 0, 0, 0.55);
+    color: #161617;
+  }
+  .Games-module__front.Games-module__red {
+    color: #b3222e;
+  }
+  .Games-module__cardNum {
+    font-size: calc(var(--cw) * 0.62);
+    font-weight: 400;
+    line-height: 0.9;
+  }
+  .Games-module__midSuit svg {
+    width: calc(var(--cw) * 0.24);
+    height: calc(var(--cw) * 0.24);
+  }
+  .Games-module__corner {
+    font-size: calc(var(--cw) * 0.14);
+    font-weight: 400;
+  }
+  .Games-module__corner svg {
+    width: calc(var(--cw) * 0.085);
+    height: calc(var(--cw) * 0.085);
+  }
+  .Games-module__reveal,
+  .Games-module__oeRule {
+    display: none; /* 정답은 커진 홀·짝 글자로, 규칙은 화면 제목 아래에 이미 있음 */
   }
   .Games-module__oePick {
     --pc: #a51f2a;
@@ -2205,16 +2398,22 @@ body {
   }
   @media (min-width: 1100px) {
     /* 오른쪽 기록이 길어도 무대와 같은 높이에서 끝나고 안에서 넘겨 봄 */
+    .Games-module__stageCard > :is(.Games-module__rpsStage, .Games-module__oeStage) {
+      align-self: stretch;
+      height: auto;
+      min-height: 680px;
+      background: #131314 url(./img/versus.webp) 50% / cover;
+    }
     .Games-module__stageCard > .cf-wheel {
       align-self: stretch;
       align-content: center;
     }
-    .Games-module__gameLayout:has(.cf-wheel) .Games-module__side {
+    .Games-module__gameLayout .Games-module__side {
       align-self: stretch;
       contain: size;
-      min-height: 250px;
+      min-height: 150px;
     }
-    .Games-module__gameLayout:has(.cf-wheel) .Games-module__side > * {
+    .Games-module__gameLayout .Games-module__side > * {
       max-height: 100%;
       overflow-y: auto;
       scrollbar-width: thin;
@@ -2959,6 +3158,14 @@ body {
   84%,
   100% {
     background-position: 260% 0;
+  }
+}
+@keyframes cf-shake {
+  25% {
+    transform: translateY(-9px) rotate(-6deg);
+  }
+  75% {
+    transform: translateY(6px) rotate(6deg);
   }
 }
 @keyframes cf-wheel-hit {
