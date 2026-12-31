@@ -938,10 +938,6 @@ body {
   .Ranking-module__p1 .Ranking-module__stepTop.tp-bg-radio {
     padding-block: 10px 24px;
   }
-  /* 장의사는 오른쪽 끝에 링거가 있어서 숫자를 그 앞까지만 */
-  .Ranking-module__podium .Ranking-module__step .Ranking-module__stepTop.tp-bg-ward {
-    padding-right: 44px;
-  }
   .Ranking-module__podium .tp-ward .tp-iv,
   .Ranking-module__podium .tp-ward .tp-ivsh {
     height: min(100%, 92px);

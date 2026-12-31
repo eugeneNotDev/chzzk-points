@@ -213,7 +213,7 @@
   background: linear-gradient(160deg, color-mix(in srgb, var(--tint) var(--tp-card-a), var(--c-surface)), var(--c-surface) 55%, color-mix(in srgb, var(--tint2) var(--tp-card-a2), var(--c-surface)));
 }
 .tp-card.tp-rainbow {
-  background: linear-gradient(160deg, rgba(255, 77, 90, 0.12), rgba(255, 212, 59, 0.08) 30%, var(--c-surface) 55%, rgba(93, 200, 255, 0.1) 80%, rgba(155, 107, 255, 0.14));
+  background: linear-gradient(160deg, rgba(255, 77, 90, 0.12), rgba(255, 212, 59, 0.08) 30%, var(--c-surface) 55%, rgba(93, 200, 255, 0.1) 80%, rgba(155, 107, 255, 0.14)), var(--c-surface);
 }
 .tp-card.tp-glow {
   background: linear-gradient(180deg, color-mix(in srgb, var(--tint) 12%, var(--glow-in)), var(--glow-in) 80%);
