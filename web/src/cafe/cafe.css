@@ -1347,16 +1347,7 @@ body {
     gap: 38px 22px;
   }
   [data-kind="title"] .Shop-module__grid > * {
-    grid-column: span 4;
-  }
-  /* 줄이 딱 떨어지게: 남는 칸 수에 맞춰 마지막 줄을 4칸·2칸으로 */
-  [data-kind="title"] .Shop-module__grid > :nth-child(3n + 1):nth-last-child(4),
-  [data-kind="title"] .Shop-module__grid > :nth-child(3n + 1):nth-last-child(4) ~ * {
     grid-column: span 3;
-  }
-  [data-kind="title"] .Shop-module__grid > :nth-child(3n + 1):nth-last-child(2),
-  [data-kind="title"] .Shop-module__grid > :nth-child(3n + 1):nth-last-child(2) ~ * {
-    grid-column: span 6;
   }
   [data-kind="title"] .Shop-module__card {
     overflow: visible;
@@ -1954,11 +1945,69 @@ body {
   .muted .num,
   .num.muted,
   .Life-module__muted .num,
-  .Games-module__recentNet,
   .Taboo-module__pill.num,
   .Taboo-module__score .num {
     font-size: 1.22em;
     line-height: 1;
+  }
+
+  /* ── 포인트 증감: 받은 건 초록 +, 나간 건 빨강 − ── */
+  .MyPage-module__log,
+  .Games-module__recent {
+    --up: #4fdc97;
+    --down: #ff5f69;
+  }
+  .MyPage-module__plus,
+  .Games-module__plusText {
+    color: var(--up);
+  }
+  .MyPage-module__minus,
+  .Games-module__minusText {
+    color: var(--down);
+  }
+  .MyPage-module__logAmt,
+  .Games-module__recentNet {
+    gap: 5px;
+    font-size: 13px;
+  }
+  .MyPage-module__logAmt b,
+  .Games-module__recentNet b {
+    font-size: 25px;
+    font-weight: 400;
+    line-height: 1;
+    letter-spacing: 0.02em;
+  }
+  .MyPage-module__logAmt .muted,
+  .Games-module__recentNet .muted {
+    font-size: 14px;
+  }
+  .Games-module__recentMain {
+    font-size: 15px;
+  }
+  .Games-module__recentMain .muted {
+    font-size: 12.5px;
+  }
+  .odo-up {
+    color: #4fdc97;
+  }
+  .odo-down {
+    color: #ff5f69;
+  }
+  .Games-module__panel .odo-up {
+    color: #0f6b45;
+  }
+  .Games-module__panel .odo-down {
+    color: #a51f2a;
+  }
+  .Games-module__resPlus:not(.Games-module__jackpot) {
+    --tone: #0f6b45;
+  }
+  .Games-module__resMinus {
+    --tone: #a51f2a;
+  }
+  .Games-module__resNet {
+    font-size: 34px;
+    font-weight: 400;
   }
 
   /* ── 미니게임 배치: 왼쪽 무대, 오른쪽 위 종이에 거는 칸, 그 아래 기록 ── */
@@ -2356,6 +2405,22 @@ body {
     }
   }
   @media (max-width: 699px) {
+    .Games-module__result {
+      flex-wrap: wrap;
+      gap: 8px 12px;
+      padding: 14px;
+    }
+    .Games-module__resBadge {
+      order: 1;
+    }
+    .Games-module__resNet {
+      order: 2;
+      margin-left: auto;
+    }
+    .Games-module__resText {
+      order: 3;
+      flex: 1 0 100%;
+    }
     .AppLayout-module__pointsChip {
       font-size: 21px;
     }
