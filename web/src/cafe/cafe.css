@@ -50,6 +50,7 @@ body {
 @media (max-width: 1023px) {
   :root:root {
     --cf-w: clamp(860px, 100vw, 1440px);
+    --cf-hero: max(940px, 100vw); /* 홈·랭킹 첫 그림 폭 */
     --cf-bar: 58px;
   }
 }
@@ -2126,11 +2127,11 @@ body {
   .Ladder-module__start {
     font-family: var(--font-num);
   }
-  @media (min-width: 1100px) {
+  @media (min-width: 820px) {
     .Ladder-module__layout,
     .Games-module__gameLayout {
       display: grid;
-      grid-template-columns: minmax(0, 1fr) 460px;
+      grid-template-columns: minmax(0, 1fr) clamp(330px, 41vw, 460px);
       grid-template-rows: auto 1fr;
       gap: 24px 28px;
     }
@@ -2508,7 +2509,7 @@ body {
   .cf-wheel-bits i:nth-child(4n) {
     background: #1c1c1e;
   }
-  @media (min-width: 1100px) {
+  @media (min-width: 820px) {
     /* 오른쪽 기록이 길어도 무대와 같은 높이에서 끝나고 안에서 넘겨 봄 */
     .Games-module__stageCard > :is(.Games-module__rpsStage, .Games-module__oeStage) {
       align-self: stretch;
@@ -2821,16 +2822,17 @@ body {
     }
     .cf-art::before,
     [data-page="home"]::before {
-      background-position: calc(50% + 190px) var(--cf-bar);
-      background-size: 940px auto;
-      height: 760px;
+      /* 폰에선 얼굴이 가운데 오게 밀고, 창이 넓어지면 왼쪽 끝에 붙임(그림 끝이 드러나지 않게) */
+      background-position: min(0px, 50vw - 280px) var(--cf-bar);
+      background-size: var(--cf-hero) auto;
+      height: calc(var(--cf-hero) * 0.76 + var(--cf-bar));
     }
     .cf-art .cf-main,
     [data-page="home"] .cf-main {
-      padding-top: 330px;
+      padding-top: calc(var(--cf-hero) * 0.351);
     }
     [data-page="ranking"] .cf-main {
-      padding-top: 236px;
+      padding-top: calc(var(--cf-hero) * 0.251);
     }
     .cf-season {
       margin: 0 -16px;
@@ -2851,6 +2853,36 @@ body {
     }
     .cf-foot > div {
       margin-top: -14px;
+    }
+  }
+  @media (min-width: 820px) and (max-width: 1099px) {
+    .Games-module__chips > * {
+      padding-inline: 0;
+      font-size: 12.5px;
+      letter-spacing: -0.03em;
+    }
+  }
+  /* 태블릿·좁은 창: 달력 칸이 좁아 영어 제목이 중간에서 끊기지 않게 */
+  @media (min-width: 700px) and (max-width: 1099px) {
+    .Schedule-module__grid,
+    .Schedule-module__dow {
+      column-gap: 6px;
+    }
+    .Schedule-module__cell {
+      padding-inline: 5px;
+    }
+    .Schedule-module__dow > div {
+      padding: 0 5px;
+    }
+    .Schedule-module__num,
+    .Schedule-module__today .Schedule-module__num {
+      font-size: 31px;
+    }
+    .Schedule-module__time {
+      font-size: 16px;
+    }
+    .Schedule-module__cellTitle {
+      font-size: 14px;
     }
   }
   @media (max-width: 699px) {
@@ -2896,10 +2928,10 @@ body {
       gap: 14px;
     }
     .cf-onair-head > b {
-      font-size: 78px;
+      font-size: clamp(62px, 17.6vw, 78px);
     }
     .cf-onair-head h2 {
-      font-size: 27px;
+      font-size: clamp(20px, 5.9vw, 27px);
     }
     .cf-onair-head h2.long {
       font-size: 19px;
