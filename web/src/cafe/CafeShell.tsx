@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { NavLink, Link, useLocation } from "react-router-dom";
 import { ALL_NAV_ITEMS } from "../nav";
 import { CAFE_MENU, SOCIAL } from "./menu";
+import { Wait } from "./Wait";
 
 export type NavState = { hidden: (path: string) => boolean; live: (path: string) => boolean; dot: (path: string) => boolean };
 
@@ -76,12 +77,7 @@ export function CafeShell({ path, title, nav, actions, children }: { path: strin
         </div>
       )}
       <main className="cf-main">
-        {/* 다음 화면 내용을 받는 동안 보이는 뼈대(SmoothRoutes) */}
-        <div className="cf-wait" aria-hidden="true">
-          {[0, 1, 2, 3, 4, 5, 6].map((i) => (
-            <i key={i} />
-          ))}
-        </div>
+        <Wait path={path} />
         <div className="cf-page">{children}</div>
       </main>
       <footer className="cf-foot">
