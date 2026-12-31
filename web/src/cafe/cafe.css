@@ -218,15 +218,24 @@ body {
     height: calc(var(--cf-bar) + var(--cf-w) * 0.76);
     background-image: url(./img/hero.webp);
   }
-  /* 그림보다 넓은 모니터에선 양옆을 배경색으로 이어 줌 */
+  /* 그림보다 넓은 모니터에선 그림 양끝을 흐리고, 바탕 질감을 화면 끝까지 이어 줌 */
   @media (min-width: 1921px) {
+    .cf {
+      --cf-fade: transparent calc(50% - 960px), #000 calc(50% - 730px), #000 calc(50% + 730px), transparent calc(50% + 960px);
+    }
+    .cf::before,
+    .cf-foot {
+      mask-image: linear-gradient(90deg, var(--cf-fade));
+    }
     .cf::after {
       content: "";
       position: absolute;
       inset: 0;
-      z-index: -1;
+      z-index: -2;
       pointer-events: none;
-      background: linear-gradient(90deg, #0b0b0c calc(50% - 960px), transparent calc(50% - 780px), transparent calc(50% + 780px), #0b0b0c calc(50% + 960px));
+      background: url(./img/mid.webp) 50% 0 / 100vw auto repeat-y;
+      filter: brightness(1.9);
+      mask-image: linear-gradient(90deg, #000 calc(50% - 960px), transparent calc(50% - 730px), transparent calc(50% + 730px), #000 calc(50% + 960px));
     }
   }
   .cf-bar {
