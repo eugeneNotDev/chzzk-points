@@ -1,5 +1,5 @@
 // 홈(베타, 팬카페 스타일) — 오늘 방송 + 이번 주 편성, 오늘 받을 포인트(티켓), 이번 달 랭킹, 공지.
-import { useState, type FormEvent } from "react";
+import { useState, type CSSProperties, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { EmojiTitle } from "../components/ui";
@@ -206,7 +206,8 @@ function Notices() {
       </h2>
       {q.isLoading && <SkeletonList rows={3} variant="row" />}
       {q.isError && <LoadError what="공지사항" onRetry={() => q.refetch()} />}
-      <div>
+      {/* 두 칸일 때 왼쪽 위에서 아래로, 그다음 오른쪽 칸 */}
+      <div className="cf-notice-list" style={{ "--rows": Math.ceil((q.data?.length ?? 0) / 2) || 1 } as CSSProperties}>
         {q.data?.map((n) => (
           <Link key={n.id} to={`/notice.html?id=${n.id}`}>
             {n.pinned_at ? <em>고정</em> : isNoticeNew(n) && <em className="new">새 글</em>}

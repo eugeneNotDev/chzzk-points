@@ -797,6 +797,12 @@ body {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     column-gap: 64px;
   }
+  @media (min-width: 700px) {
+    .cf-notice-list {
+      grid-template-rows: repeat(var(--rows), auto);
+      grid-auto-flow: column;
+    }
+  }
   .cf-notices > div a {
     display: flex;
     align-items: center;
@@ -824,10 +830,14 @@ body {
   .cf-notices em {
     flex: none;
     padding: 2px 8px;
+    margin-right: -4px;
     background: #161617;
     color: #ecebe8;
     font-size: 13px;
     font-style: normal;
+  }
+  .cf-notices em + span .lead-emoji {
+    margin-left: -3px;
   }
   .cf-notices em.new {
     background: #a51f2a;
