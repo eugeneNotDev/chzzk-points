@@ -2084,6 +2084,144 @@ body {
     --pc: #2b4a86;
   }
 
+  /* ── 룰렛 원판 ── */
+  .cf-wheel {
+    position: relative;
+    container-type: inline-size;
+    display: grid;
+    place-items: center;
+    padding: 34px 14px 24px;
+    overflow: hidden;
+    isolation: isolate;
+  }
+  .cf-wheel::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: radial-gradient(circle at 50% 50%, rgba(214, 38, 54, 0.85) 34%, rgba(150, 24, 36, 0.35) 56%, transparent 76%);
+    opacity: 0.45;
+    transition: opacity 0.5s;
+  }
+  .cf-wheel[data-spin]::before,
+  .cf-wheel[data-end="win"]::before {
+    opacity: 1;
+  }
+  .cf-wheel-box {
+    position: relative;
+    width: min(100%, 640px);
+    aspect-ratio: 1;
+  }
+  .cf-wheel-back {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    filter: drop-shadow(0 16px 20px rgba(0, 0, 0, 0.7));
+  }
+  .cf-wheel-disc {
+    position: absolute;
+    inset: 6.4%;
+    border-radius: 50%;
+    box-shadow: 0 6px 14px rgba(0, 0, 0, 0.6);
+    will-change: transform;
+  }
+  .cf-wheel-disc svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+    font-family: var(--font-num);
+  }
+  .cf-wheel-hit {
+    fill: none;
+    stroke: #fff;
+    stroke-width: 8;
+    stroke-linejoin: round;
+    animation: cf-wheel-hit 0.5s 5 alternate;
+  }
+  .cf-wheel-hub {
+    position: absolute;
+    inset: 36.5%;
+    display: grid;
+    place-content: center;
+    justify-items: center;
+    gap: 0.3cqw;
+    color: #161617;
+    text-align: center;
+    filter: drop-shadow(0 6px 8px rgba(0, 0, 0, 0.65));
+  }
+  .cf-wheel-hub::before,
+  .cf-wheel-hub::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: #ecebe8;
+    clip-path: polygon(50% 0, 67% 4%, 82% 11%, 93% 25%, 99% 42%, 98% 61%, 91% 78%, 78% 91%, 61% 99%, 42% 98%, 24% 93%, 10% 81%, 2% 64%, 0 45%, 6% 27%, 17% 12%, 33% 3%);
+  }
+  .cf-wheel-hub::after {
+    inset: 5.5%;
+    background: linear-gradient(rgba(255, 255, 255, 0.06), rgba(0, 0, 0, 0.2)), url(./img/wheel-grain.webp) 50% / 230%, #a51f2a;
+    transform: rotate(40deg);
+  }
+  .cf-wheel-hub small {
+    color: #ffd3d6;
+    font: 400 max(12px, 2.5cqw) / 1 var(--font-logo);
+  }
+  .cf-wheel-hub b {
+    color: #fff;
+    font: 400 11cqw/0.92 var(--font-num);
+    font-size: min(11cqw, 78px);
+  }
+  .cf-wheel[data-end] .cf-wheel-hub b {
+    animation: cf-wheel-pop 0.45s cubic-bezier(0.2, 1.6, 0.4, 1);
+  }
+  .cf-wheel-needle {
+    position: absolute;
+    top: -2.5%;
+    left: 50%;
+    width: 9.4%;
+    margin-left: -4.7%;
+    overflow: visible;
+    transform-origin: 50% 28%;
+    filter: drop-shadow(0 6px 5px rgba(0, 0, 0, 0.65));
+  }
+  .cf-wheel-bits i {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: var(--z);
+    height: calc(var(--z) * 1.3);
+    background: #ecebe8;
+    clip-path: polygon(8% 0, 100% 14%, 82% 100%, 0 80%);
+    opacity: 0;
+    animation: cf-wheel-bit 1.25s var(--t) cubic-bezier(0.1, 0.7, 0.3, 1);
+  }
+  .cf-wheel-bits i:nth-child(3n) {
+    background: #d42c3a;
+  }
+  .cf-wheel-bits i:nth-child(4n) {
+    background: #1c1c1e;
+  }
+  @media (min-width: 1100px) {
+    /* 오른쪽 기록이 길어도 무대와 같은 높이에서 끝나고 안에서 넘겨 봄 */
+    .Games-module__stageCard > .cf-wheel {
+      align-self: stretch;
+      align-content: center;
+    }
+    .Games-module__gameLayout:has(.cf-wheel) .Games-module__side {
+      align-self: stretch;
+      contain: size;
+      min-height: 250px;
+    }
+    .Games-module__gameLayout:has(.cf-wheel) .Games-module__side > * {
+      max-height: 100%;
+      overflow-y: auto;
+      scrollbar-width: thin;
+      scrollbar-color: #55555a transparent;
+    }
+  }
+
   /* ── 우진 키우기 진행 — 올해 이야기는 종이, 결정은 티켓 ── */
   .cf:has(.Life-module__play) .cf-title {
     height: 34px;
@@ -2821,5 +2959,28 @@ body {
   84%,
   100% {
     background-position: 260% 0;
+  }
+}
+@keyframes cf-wheel-hit {
+  from {
+    stroke-opacity: 0.25;
+  }
+}
+@keyframes cf-wheel-pop {
+  from {
+    transform: scale(1.7);
+  }
+}
+@keyframes cf-wheel-bit {
+  from {
+    opacity: 1;
+    transform: rotate(var(--a)) translateY(-14cqw);
+  }
+  70% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    transform: rotate(var(--a)) translateY(calc(var(--d) * -1)) rotate(320deg);
   }
 }
