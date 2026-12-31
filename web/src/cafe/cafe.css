@@ -602,6 +602,10 @@ body {
     transform: rotate(-13deg);
     mix-blend-mode: multiply;
   }
+  /* 입력 밑줄이 절취선을 넘지 않고 티켓 안쪽 테두리 앞에서 끝나게 */
+  .cf-tk-main.cf-tk-code {
+    padding-right: calc(8% + 16px);
+  }
   .cf-tk-code > span {
     margin-bottom: 4px;
     font-weight: 700;
