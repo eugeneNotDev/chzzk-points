@@ -8,7 +8,7 @@ import { confirmDialog } from "../../lib/dialog";
 import { fmt } from "../../lib/format";
 import { Modal } from "../../components/ui";
 import { DEFAULT_LOOK, savedLook, saveLook, type Look } from "../../lib/wolf";
-import { BOX_PRICE, buyColor, CLOSET_ERROR, CLOSET_ITEMS, closetKey, COLOR_PRICE, colorId, countItems, dyeId, PART_NAME, swapItem, TIERS, tierOf, useCloset, wearable, type ClosetItem, type ClosetState, type ItemPart, type Tier } from "../../lib/wolfCloset";
+import { BOX_PRICE, buyColor, CLOSET_ERROR, CLOSET_ITEMS, closetKey, COLOR_PRICE, colorId, countItems, dyeId, isBoxTier, PART_NAME, swapItem, TIERS, tierOf, useCloset, wearable, type ClosetItem, type ClosetState, type ItemPart, type ItemTier } from "../../lib/wolfCloset";
 import { BOX_URL, ROOM_URL } from "./boxStage";
 import { ClosetBox, Collected, firstIndex, wearItem } from "./ClosetBox";
 import { Sprite, Thumb } from "./LookSprite";
@@ -71,6 +71,8 @@ export function Closet({ assets, admin, open, look, onClose, onPick }: { assets:
   const parts = assets.chars.parts;
   // 모양의 첫 번째 색은 옷과 같이 오고, 나머지는 산 것만
   const hasColor = (it: ClosetItem, i: number) => i === firstIndex(assets, it) || owned.has(colorId(it.part, it.s, parts[it.part]![i].v));
+  // 게임 서버에 그림이 아직 안 올라간 품목은 안 보여 줌
+  const drawn = (it: ClosetItem) => (parts[it.part] ?? []).some((x) => x.s === it.s);
   const variants = (it: ClosetItem) => (parts[it.part] ?? []).flatMap((x, i) => (x.s === it.s ? [i] : []));
   // 지금 입고 있는 품목(스페셜을 입으면 나머지는 가려짐)
   const wornIn = (p: ItemPart) => {
@@ -126,6 +128,7 @@ export function Closet({ assets, admin, open, look, onClose, onPick }: { assets:
     }
   };
   const swap = async (it: ClosetItem) => {
+    if (!isBoxTier(it.tier)) return;
     const t = TIERS[it.tier];
     if (!(await confirmDialog(`털실 ${t.cost}개로 '${it.name}'을(를) 받을까요? 되돌릴 수 없어요.`, { okText: "바꾸기" }))) return;
     setSwapping(true);
@@ -225,7 +228,7 @@ export function Closet({ assets, admin, open, look, onClose, onPick }: { assets:
         <div className={s.right}>
           <div className={s.tabs} role="tablist">
             {TABS.map((t) => {
-              const list = isItemTab(t.key) ? CLOSET_ITEMS.filter((i) => i.part === t.key) : null;
+              const list = isItemTab(t.key) ? CLOSET_ITEMS.filter((i) => i.part === t.key && (i.tier !== 3 || has(i))) : null;
               return (
                 <button key={t.key} type="button" role="tab" aria-selected={tab === t.key} className={tab === t.key ? s.tabOn : ""} onClick={() => goTab(t.key)}>
                   {t.label}
@@ -254,9 +257,9 @@ export function Closet({ assets, admin, open, look, onClose, onPick }: { assets:
           ) : (
             <div className={s.scroll} key={tab}>
               {tab === "hair" && hasHood(look) && <p className={styles.skinNote}>후드를 입고 있어서 머리 모양은 가려져요.<br />다른 옷으로 갈아입으면 보여요.</p>}
-              {(tab === "body" || tab === "eyes" ? ["all" as const] : ([2, 1, 0, -1] as (-1 | Tier)[])).map((t) => {
+              {(tab === "body" || tab === "eyes" ? ["all" as const] : ([3, 2, 1, 0, -1] as ItemTier[])).map((t) => {
                 // 피부·눈은 몇 가지 안 돼서 등급을 안 나누고 한 번에
-                const list = CLOSET_ITEMS.filter((i) => i.part === tab && (t === "all" || i.tier === t)).sort((a, b) => Number(has(b)) - Number(has(a)) || a.tier - b.tier);
+                const list = CLOSET_ITEMS.filter((i) => i.part === tab && drawn(i) && (t === "all" || i.tier === t)).sort((a, b) => Number(has(b)) - Number(has(a)) || a.tier - b.tier);
                 if (!list.length) return null;
                 return (
                   <section key={t} style={t === "all" ? undefined : ({ "--t": tierOf(t).color } as CSSProperties)}>
@@ -277,7 +280,7 @@ export function Closet({ assets, admin, open, look, onClose, onPick }: { assets:
                               type="button"
                               className={`${s.item} ${mine ? "" : s.lock} ${it.part === "body" || it.part === "eyes" ? s.vivid : ""} ${sel === it ? s.sel : ""} ${trying?.it === it ? s.peek : ""}`}
                               aria-pressed={on}
-                              aria-label={`${PART_NAME[it.part]} ${it.name}${mine ? (on ? " (입는 중)" : "") : ` (없음, 털실 ${TIERS[it.tier].cost}개)`}`}
+                              aria-label={`${PART_NAME[it.part]} ${it.name}${mine ? (on ? " (입는 중)" : "") : isBoxTier(it.tier) ? ` (없음, 털실 ${TIERS[it.tier].cost}개)` : " (잠김, 이벤트 옷)"}`}
                               onClick={() => choose(it)}
                             >
                               <span className={it.part === "eyes" ? s.picEyes : it.part === "hair" ? s.picHead : it.part === "skin" || (it.part === "outfit" && hasHood(wearItem(assets, look, it))) ? s.picTall : s.pic}>
@@ -291,6 +294,11 @@ export function Closet({ assets, admin, open, look, onClose, onPick }: { assets:
                                   {colors.slice(0, 7).map((c, k) => (
                                     <i key={k} style={{ background: c }} />
                                   ))}
+                                </span>
+                              ) : !isBoxTier(it.tier) ? (
+                                <span className={s.eventLock}>
+                                  <Lock size={11} strokeWidth={3} aria-hidden="true" />
+                                  이벤트
                                 </span>
                               ) : (
                                 <span className={s.cost}>
@@ -321,7 +329,7 @@ function Info({ it, colors, cur, dyed, locked, yarn, admin, busy, error, hint, o
   onColor: (i: number) => void; onSwap: () => void; onForce: () => void; onOff: () => void;
 }) {
   if (!it) return <div className={`${s.info} ${s.infoEmpty}`}>{hint}</div>;
-  const t = tierOf(it.tier), cost = it.tier >= 0 ? TIERS[it.tier].cost : 0, lack = cost - yarn;
+  const t = tierOf(it.tier), cost = isBoxTier(it.tier) ? TIERS[it.tier].cost : 0, lack = cost - yarn;
   return (
     <div className={s.info} style={{ "--t": t.color } as CSSProperties}>
       <header>
@@ -338,7 +346,15 @@ function Info({ it, colors, cur, dyed, locked, yarn, admin, busy, error, hint, o
           ))}
         </div>
       )}
-      {locked ? (
+      {locked && it.tier === 3 ? (
+        <>
+          <span className={s.eventNote}>
+            <Lock size={14} strokeWidth={2.6} aria-hidden="true" />
+            이벤트로만 받을 수 있어요
+          </span>
+          <span className={s.sub}>상자에서는 안 나와요</span>
+        </>
+      ) : locked ? (
         <>
           <button type="button" className={s.swap} disabled={busy || lack > 0} onClick={onSwap}>
             <Yarn px={1.5} />

@@ -8,7 +8,7 @@ import type { Look } from "./wolf";
 export type ItemPart = "hair" | "outfit" | "acc" | "skin" | "body" | "eyes";
 export type Tier = 0 | 1 | 2;
 // id: "부위:모양 번호"(chars/index.json의 s) — 모양을 가지면 첫 번째 색을 입고, 나머지 색은 하나씩 삼. tier -1은 처음부터 모두 가진 기본
-export type ClosetItem = { id: string; part: ItemPart; s: number; name: string; tier: -1 | Tier };
+export type ClosetItem = { id: string; part: ItemPart; s: number; name: string; tier: ItemTier };
 
 export const BOX_PRICE = 500;
 export const COLOR_PRICE = 500; // 색 하나 여는 값(원래 색·물들이기 모두)
@@ -20,10 +20,14 @@ export const TIERS: { name: string; color: string; pct: number; yarn: number; co
   { name: "특별", color: "#ffc24d", pct: 5, yarn: 5, cost: 30 },
 ];
 export const BASIC = { name: "기본", color: "#7ddcb4" };
-export const tierOf = (t: -1 | Tier) => (t < 0 ? BASIC : TIERS[t]);
+// 이벤트 옷 — 상자에서 안 나오고 털실로도 못 바꿈. 이벤트 때 wolf_closet에 직접 넣어 줌(DB wolf_items 등급도 3)
+export const EVENT = { name: "이벤트", color: "#ff8f73" };
+export type ItemTier = -1 | Tier | 3;
+export const isBoxTier = (t: ItemTier): t is Tier => t >= 0 && t <= 2;
+export const tierOf = (t: ItemTier) => (t < 0 ? BASIC : t === 3 ? EVENT : TIERS[t as Tier]);
 
-// 등급: 0 일반 · 1 희귀 · 2 특별 · -1 기본(기본을 바꾸면 게임 서버 src/looks.ts의 BASIC도 같이)
-const LIST: Record<ItemPart, [number, string, -1 | 0 | 1 | 2][]> = {
+// 등급: 0 일반 · 1 희귀 · 2 특별 · 3 이벤트 · -1 기본(기본을 바꾸면 게임 서버 src/looks.ts의 BASIC도 같이)
+const LIST: Record<ItemPart, [number, string, ItemTier][]> = {
   hair: [
     [1, "기본 짧은 머리", -1], [2, "볼륨 머리", 0], [3, "잔머리 삐침", 0], [4, "긴 생머리", -1], [5, "삐죽 머리", 1], [6, "짧은 가르마", 0],
     [7, "가운데 가르마", 0], [8, "풍성한 머리", 0], [9, "옆으로 넘긴 머리", 0], [10, "일자 앞머리", 0], [11, "뿔 묶음", 1], [12, "단발", 0],
@@ -38,7 +42,7 @@ const LIST: Record<ItemPart, [number, string, -1 | 0 | 1 | 2][]> = {
     [19, "경찰 제복", 1], [20, "후드티", 0], [21, "집업", 0], [22, "조끼", 0], [23, "줄무늬 잠옷", 1], [24, "꽃무늬 기모노", 2],
     [25, "기모노", 2], [26, "악단 제복", 1], [27, "긴 코트", 1], [28, "세일러복", 2], [29, "벨트 셔츠", 0], [30, "닌자복", 2],
     [31, "수영 바지", 1], [32, "비키니", 1], [33, "드레스", 2], [34, "늑대 가죽 망토", 2], [35, "여우 후드", 2], [36, "판다 후드", 2],
-    [37, "양털 후드", 2],
+    [37, "양털 후드", 2], [38, "붉은 양", 3],
   ],
   acc: [
     [1, "무당벌레", 2], [2, "꿀벌", 2], [3, "백팩", 1], [4, "스냅백", 1], [5, "공룡 스냅백", 2], [6, "경찰 모자", 1],
@@ -66,7 +70,7 @@ const BY_ID = new Map(CLOSET_ITEMS.map((i) => [i.id, i]));
 // 스페셜에서 옷으로 옮긴 후드(DB를 옮기기 전에 뽑혀도 이름이 나오게)
 const MOVED: Record<string, string> = { "skin:45": "outfit:34", "skin:46": "outfit:35", "skin:47": "outfit:36", "skin:48": "outfit:37" };
 export const closetItem = (id: string) => BY_ID.get(MOVED[id] ?? id);
-export const BOX_COUNT = CLOSET_ITEMS.filter((i) => i.tier >= 0).length;
+export const BOX_COUNT = CLOSET_ITEMS.filter((i) => isBoxTier(i.tier)).length;
 
 // 색 — 옷마다 원래 있는 색은 "부위:모양#색 번호"(chars/index.json의 v), 물들이기는 부위마다 따로 "dye:부위#번호". 옷장에 품목과 같이 저장됨
 export type DyePart = "hair" | "outfit" | "acc";
@@ -92,7 +96,7 @@ export function wearable(look: Look, owned: ReadonlySet<string>, list: (p: ItemP
     hc: dye("hair", look.hc), oc: dye("outfit", look.oc), ac: dye("acc", look.ac),
   };
 }
-export const countItems = (owned: string[]) => owned.filter((id) => BY_ID.has(id)).length;
+export const countItems = (owned: string[]) => owned.filter((id) => isBoxTier(BY_ID.get(id)?.tier ?? -1)).length;
 
 export type ClosetState = { owned: string[]; yarn: number; tickets: number; balance: number };
 export type Pull = { id: string; dup: boolean; yarn: number };

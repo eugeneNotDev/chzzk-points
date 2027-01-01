@@ -430,8 +430,8 @@ def hood_hurt(suit, whole, red):
     return suit
 
 
-def finish(chars, made, outline, red, outfits, last_shape, cols):
-    """chars: assets/chars 폴더, outfits: 지금까지의 옷 그림 수. 옷장 목록에 더할 후드 항목을 돌려줌"""
+def finish(chars, made, outline, red, outfits, last_shape, cols, horn):
+    """chars: assets/chars 폴더, outfits: 지금까지의 옷 그림 수, horn: 양 뿔 액세서리 번호. 옷장 목록에 더할 후드 항목을 돌려줌"""
     load = lambda p: Image.open(os.path.join(chars, p)).convert("RGBA").resize((768, 160), 0)
     body, eye = load("body/0.png"), load("eyes/0.png")
     gen = load("body/1.png")
@@ -464,4 +464,13 @@ def finish(chars, made, outline, red, outfits, last_shape, cols):
             s.save(os.path.join(chars, part, f"{i}.png"))
             t.paste(s.crop((18 * 32, 0, 19 * 32, 64)), ((i % cols) * 32, (i // cols) * 64))
         t.save(path)
+    # 붉은 양 — 양털 후드와 양 뿔로 만듦(후드 바로 뒤 번호)
+    import red_sheep
+
+    accs = os.path.join(chars, "acc", f"{horn}.png")
+    i = outfits + len(HOODS)
+    s = red_sheep.make(wear[i - 1], Image.open(accs), red)
+    s.save(os.path.join(chars, "outfit", f"{i}.png"))
+    red_sheep.add_thumb(chars, cols, i, s)
+    extra.append({"s": last_shape + 1 + len(HOODS), "v": 1, "c": red_sheep.COLOR, "n": red_sheep.NAME})
     return extra

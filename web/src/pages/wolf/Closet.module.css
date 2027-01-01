@@ -606,6 +606,28 @@ section:first-child > .sec {
   align-items: center;
   height: 15px;
 }
+/* 이벤트 옷 — 상자·털실로 못 얻음 */
+.eventLock {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 15px;
+  color: light-dark(#c2452a, #ff9f86);
+  font-size: 12px;
+  font-weight: 800;
+}
+.eventNote {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 11px 12px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--t) 16%, transparent);
+  color: light-dark(#a83a22, #ffb39f);
+  font-size: 14px;
+  font-weight: 800;
+}
 .cost {
   gap: 4px;
   color: light-dark(#c9356b, #ff9dbd);

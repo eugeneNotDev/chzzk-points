@@ -433,7 +433,7 @@ def build_chars():
     index["skin"] = [{"s": i, "v": 1, "c": "#888", "n": n} for i, (n, _) in enumerate(skins)]
     counts["skin"] = len(skins)
     import finish_chars  # 스페셜 동작·잠옷 그림·후드 옷
-    extra = finish_chars.finish(os.path.join(OUT_ASSETS, "chars"), made, white_outline, red_flash, counts["outfit"], index["outfit"][-1]["s"], THUMB_COLS)
+    extra = finish_chars.finish(os.path.join(OUT_ASSETS, "chars"), made, white_outline, red_flash, counts["outfit"], index["outfit"][-1]["s"], THUMB_COLS, next(i for i, x in enumerate(index["acc"]) if x.get("n") == "양 뿔"))
     index["outfit"] += extra
     counts["outfit"] += len(extra)
     with open(os.path.join(OUT_ASSETS, "chars", "index.json"), "w", encoding="utf-8") as f:
