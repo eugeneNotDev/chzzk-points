@@ -26,8 +26,6 @@ export function TitlePreview({ title, balance, actions, onClose }: { title: Prev
         channel_name: channelName || "내 닉네임",
         total_points: balance,
         is_public: true,
-        tier_title_name: null,
-        tier_title_color: null,
         shop_title_name: title.special ? (title.shop?.name ?? null) : title.name,
         shop_title_color: title.special ? (title.shop?.color ?? null) : (title.color ?? null),
         special_titles: title.special ? [{ name: title.name, color: title.color ?? "" }] : null,

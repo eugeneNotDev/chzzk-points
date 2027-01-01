@@ -1,8 +1,8 @@
 // 로그인한 유저 본인의 프로필 + 포인트 잔액 + 본인 포인트 로그 + 칭호.
 // mypage.html, shop.html이 이 함수를 씀 (Authorization: Bearer <세션토큰> 필수).
 //
-// GET  → { channelId, channelName, profileImageUrl, isPublic, balance, maxBalanceReached, tierTitleName,
-//          tierTitleColor, selectedTitleId, purchasedTitleIds, rankKey, refreshedToken? }
+// GET  → { channelId, channelName, profileImageUrl, isPublic, balance, maxBalanceReached, level,
+//          selectedTitleId, purchasedTitleIds, rankKey, refreshedToken? }
 //   (rankKey: 공개 랭킹에서 비공개 유저 행의 channel_id 칸에 대신 들어가는 본인 전용 무작위 값 —
 //   랭킹 화면이 비공개 상태의 본인 줄에 "(나)"를 붙일 때만 씀. 0044_privacy_hardening.sql 참고.)
 //   (profileImageUrl: 치지직 프로필 이미지 주소, 없으면 null. 마지막 확인 후 PROFILE_IMAGE_REFRESH_MS가
@@ -10,9 +10,8 @@
 //   0041_user_profile_image.sql, _shared/chzzk.ts 참고.)
 //   (maxBalanceReached: 지금까지 한 번이라도 도달한 최고 보유 포인트. points_ledger에 행이
 //   추가될 때마다 DB 트리거가 자동으로 갱신함, 0016_titles.sql 참고.
-//   tierTitleName/tierTitleColor: 포인트 구간 칭호(브론즈~다이아) — maxBalanceReached 기준으로
-//   매번 자동 계산해서 내려줌(0022_title_tiers.sql). 저장된 선택값이 아니라 늘 최고 달성
-//   구간이 그대로 붙는 자동 배지라, 장착/해제 개념이 없음.
+//   level: { xp, level(0~10), from, to, up? } — 경험치 레벨(0157_levels.sql). up은 이번 요청에서 레벨이 올라
+//   축하 포인트를 받았을 때만({ level, points }). 계산에 실패하면 null이고 나머지 정보는 그대로 보냄.
 //   selectedTitleId/purchasedTitleIds: 상점에서 "구매"로 잠금해제한 칭호 전용 — 이제
 //   selectedTitleId엔 구매 칭호만 들어갈 수 있음(0022_title_tiers.sql부터). 칭호 목록 자체
 //   (이름)는 이 함수가 아니라 마이페이지가 titles 테이블에서 직접 anon으로 조회함 — shop_items와
@@ -158,23 +157,12 @@ async function setSelectedSpecial(channelId: string, id: number | null) {
   return { ok: true as const };
 }
 
-// 포인트 구간 칭호(브론즈~다이아) 중 max_balance_reached로 도달한 가장 높은 구간 하나를
-// 찾음 — 저장된 선택값이 아니라 매번 다시 계산(랭킹 뷰의 tier 서브쿼리와 같은 로직).
-async function getTierTitle(admin: ReturnType<typeof getAdminClient>, maxBalanceReached: number) {
-  const { data, error } = await admin
-    .from("titles")
-    .select("name, color")
-    .lte("min_points", maxBalanceReached)
-    .lt("min_points", PURCHASE_ONLY_THRESHOLD)
-    .order("min_points", { ascending: false })
-    .limit(1)
-    .maybeSingle();
-  if (error) throw new Error(`titles(구간 칭호) 조회 실패: ${error.message}`);
-  return data;
-}
-
 async function getProfile(channelId: string) {
   const admin = getAdminClient();
+
+  // 레벨 — 올랐으면 축하 포인트까지 지급하므로 잔액을 읽기 전에 먼저 함
+  const { data: level, error: levelError } = await admin.rpc("level_sync", { p_channel: channelId });
+  if (levelError) console.error(`level_sync 실패: ${levelError.message}`);
 
   const { data: user, error: userError } = await admin
     .from("users")
@@ -207,8 +195,6 @@ async function getProfile(channelId: string) {
     .eq("channel_id", channelId);
   if (purchasedError) throw new Error(`user_purchased_titles 조회 실패: ${purchasedError.message}`);
 
-  const tierTitle = await getTierTitle(admin, user.max_balance_reached);
-
   // 이번 달 랭킹 점수(이번 달에 번 포인트 — 0123/0125). 실패해도 나머지 정보는 보냄
   const { data: monthScore, error: monthError } = await admin.rpc("month_score", { p_channel_id: channelId });
   if (monthError) console.error(`month_score 실패: ${monthError.message}`);
@@ -233,8 +219,7 @@ async function getProfile(channelId: string) {
     balance,
     monthPoints: monthError ? null : Number(monthScore ?? 0),
     maxBalanceReached: user.max_balance_reached,
-    tierTitleName: tierTitle?.name ?? null,
-    tierTitleColor: tierTitle?.color ?? null,
+    level: levelError ? null : level,
     selectedTitleId: user.selected_title_id,
     purchasedTitleIds: (purchasedRows ?? []).map((r) => r.title_id),
     titleGrants: (purchasedRows ?? []).filter((r) => r.source === "admin").map((r) => ({ titleId: r.title_id, grantedAt: r.purchased_at })),

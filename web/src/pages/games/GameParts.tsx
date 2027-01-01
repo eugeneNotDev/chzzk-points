@@ -11,7 +11,7 @@ import { useBalancesAt } from "../../lib/balances";
 import { LoadError } from "../../components/LoadError";
 
 export function GameLock({ state, query }: { state: GameStateBase | undefined; query?: Minigame["query"] }) {
-  // 상태를 못 불러왔으면 "등급 부족"이 아니라 불러오기 실패로 안내(다시 시도 가능)
+  // 상태를 못 불러왔으면 "레벨 부족"이 아니라 불러오기 실패로 안내(다시 시도 가능)
   if (!state && query?.isError) return <LoadError what="게임 정보" onRetry={() => query.refetch()} />;
   if (!state || state.eligible) return null;
   if (state.blocked) {
@@ -26,14 +26,14 @@ export function GameLock({ state, query }: { state: GameStateBase | undefined; q
       </div>
     );
   }
-  const need = state.requiredPoints;
-  const have = state.maxBalanceReached;
+  const need = state.needXp ?? 0;
+  const have = state.xp ?? 0;
   return (
     <div className={styles.lock}>
       <Lock size={22} aria-hidden="true" />
-      <strong>{state.requiredTierName || "브론즈"} 등급부터 참여할 수 있어요</strong>
+      <strong>1레벨부터 참여할 수 있어요</strong>
       <p className="muted">
-        최고 보유 포인트 기준이에요.<br />지금 {fmt(have)}P · {fmt(Math.max(0, need - have))}P 더 모으면 열려요.
+        출석체크와 무료 뽑기로 경험치를 모으면 열려요.<br />지금 경험치 {fmt(have)} · {fmt(Math.max(0, need - have))} 더 모으면 돼요.
       </p>
       <div className={styles.lockBar}>
         <span style={{ width: `${Math.min(100, need > 0 ? (have / need) * 100 : 100)}%` }} />

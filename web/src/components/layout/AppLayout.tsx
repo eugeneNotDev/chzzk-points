@@ -12,7 +12,6 @@ import { notifyRouteChange } from "../../lib/autoUpdate";
 import { logout, startLogin, useAuth } from "../../lib/auth";
 import { useMe } from "../../lib/queries";
 import { useTheme } from "../../lib/theme";
-import { nameColorVars } from "../../lib/titleStyle";
 import { BRAND_MARK_URL } from "../../lib/config";
 import { AnimatedNumber } from "../AnimatedNumber";
 import { Avatar } from "../Avatar";
@@ -88,7 +87,7 @@ function UserBox() {
       <Link to="/mypage.html" className={styles.userLink}>
         <Avatar name={auth.channelName} image={auth.profileImage} size={36} />
         <span className={styles.userText}>
-          <span className={styles.userName} style={nameColorVars(me.data?.tierTitleColor)}>
+          <span className={styles.userName}>
             {auth.channelName || "(이름 없음)"}
           </span>
           <span className={`${styles.userPoints} num`}>{me.data ? <><AnimatedNumber value={me.data.balance} /> P</> : <SkelInline w={70} h={12} />}</span>
@@ -104,7 +103,6 @@ function UserBox() {
 // PC 상단바 오른쪽 — 로그인 전엔 로그인 버튼, 로그인 후엔 프로필(마이페이지로) + 로그아웃.
 function TopUser() {
   const auth = useAuth();
-  const me = useMe();
   if (!auth.isLoggedIn) {
     return (
       <button type="button" className={`${styles.topLogin} ${styles.desktopOnly}`} onClick={startLogin}>
@@ -117,7 +115,7 @@ function TopUser() {
     <div className={`${styles.topUser} ${styles.desktopOnly}`}>
       <Link to="/mypage.html" className={styles.topUserLink} title="마이페이지">
         <Avatar name={auth.channelName} image={auth.profileImage} size={32} />
-        <span className={styles.topUserName} style={nameColorVars(me.data?.tierTitleColor)}>
+        <span className={styles.topUserName}>
           {auth.channelName || "(이름 없음)"}
         </span>
       </Link>

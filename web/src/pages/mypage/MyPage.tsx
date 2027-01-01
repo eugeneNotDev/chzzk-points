@@ -1,4 +1,4 @@
-// 마이페이지 — 포인트·칭호·등급 요약, 앱 설치/방송 알림, 칭호 장착, 랭킹 공개 설정, 포인트 내역, 내 활동.
+// 마이페이지 — 포인트·칭호·레벨 요약, 앱 설치/방송 알림, 칭호 장착, 랭킹 공개 설정, 포인트 내역, 내 활동.
 import { SkelInline } from "../../components/Skeleton";
 import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
@@ -14,6 +14,7 @@ import { API } from "../../lib/config";
 import { useMe, useTitles, type Me } from "../../lib/queries";
 import styles from "./MyPage.module.css";
 import { AnimatedNumber } from "../../components/AnimatedNumber";
+import { MyLevel } from "./MyLevel";
 import { MyActivity, PointsLog } from "./MyLogs";
 import { TitlesModal } from "./MyTitles";
 import { CAFE } from "../../cafe/on";
@@ -68,6 +69,7 @@ export default function MyPage() {
             <span className="muted">치지직 계정으로 로그인됨</span>
           </div>
         </div>
+        <MyLevel level={profile ? (profile.level ?? null) : undefined} />
         <div className={styles.stats}>
           <div className={styles.stat}>
             <span className="muted">현재 포인트</span>
@@ -86,12 +88,6 @@ export default function MyPage() {
               {equipped ? <TitleText name={equipped.name} value={equipped.color} /> : !shownSpecial && "미장착"}
             </span>
           </button>
-          <div className={styles.stat}>
-            <span className="muted">등급</span>
-            <span className={styles.statVal} style={profile?.tierTitleColor ? { color: profile.tierTitleColor, fontWeight: 800 } : undefined}>
-              {profile?.tierTitleName || "없음"}
-            </span>
-          </div>
         </div>
         {profile && profile.balance < 0 && (
           <p className={styles.negNote}>

@@ -9,6 +9,8 @@ import { LoginNeeded, Modal, PageHead } from "../../components/ui";
 import { useAuth } from "../../lib/auth";
 import { connect, disconnect, send, useBomb } from "../../lib/bomb";
 import { BombEngine } from "./engine";
+import { HowTo } from "./HowTo";
+import { LastResult, ResultPanel } from "./Ranks";
 import { getSettings, setSettings, TOUCH, useSettings } from "./settings";
 import { setSilent, unlock } from "./sound";
 import "@fontsource/black-han-sans";
@@ -61,8 +63,8 @@ export default function Bomb() {
       {st.admin && <AdminBar />}
       {!running && (
         <div className={styles.cols}>
-          <Rules />
-          {st.result ? <LastResult /> : <Keys />}
+          {st.result && <LastResult />}
+          <HowTo />
         </div>
       )}
     </div>
@@ -129,8 +131,10 @@ function StageView({ watch = false }: { watch?: boolean }) {
       {st.phase === "end" && st.result && <ResultPanel />}
       {watch && !inGame && (
         <div className={styles.obsInfo}>
-          <strong>폭탄 돌리기 참가자 모집 중</strong>
-          <span>유진 팬보드 → 게임 → 폭탄 돌리기에서 참가하기</span>
+          <strong>참가자 모집 중</strong>
+          <span>
+            유진 팬보드<i />게임<i />폭탄 돌리기
+          </span>
         </div>
       )}
       {!watch && !(playing && TOUCH) && (
@@ -160,21 +164,16 @@ function StageView({ watch = false }: { watch?: boolean }) {
           {st.status === "open" && !playing && st.phase !== "end" && (
             <div className={styles.lobbyBar}>
               <div className={styles.lobbyText} role="status">
-                {running ? (
-                  <>
-                    <strong>지금 판이 진행 중이에요</strong>
-                    <span>{joined ? "신청했어요. 다음 판이 시작되면 자동으로 들어가요." : "참가를 눌러 두면 다음 판에 자동으로 들어가요."}</span>
-                  </>
-                ) : (
-                  <>
-                    <strong>{joined ? "무대에 올라왔어요!" : "무대에 올라가 볼까요?"}</strong>
-                    <span>
-                      {joined ? "유진이 시작하면 바로 폭탄이 떨어져요." : "참가하면 내 캐릭터가 무대에 서요."}
-                      <br />
-                      지금 {count}명 · 최대 {max}명
-                    </span>
-                  </>
-                )}
+                <strong>{running ? "지금 판이 진행 중이에요" : joined ? "무대에 올라왔어요!" : "무대에 올라가 볼까요?"}</strong>
+                <span>{running ? (joined ? "다음 판이 시작되면 자동으로 들어가요." : "눌러 두면 다음 판에 자동으로 들어가요.") : joined ? "유진이 시작하면 바로 폭탄이 떨어져요." : "참가하면 내 캐릭터가 무대에 서요."}</span>
+              </div>
+              <div className={styles.seats} role="img" aria-label={`참가 ${count}명, 최대 ${max}명`}>
+                <b>{count}</b>
+                <span>
+                  {Array.from({ length: max }, (_, i) => (
+                    <i key={i} data-on={i < count || undefined} />
+                  ))}
+                </span>
               </div>
               <button
                 type="button"
@@ -226,120 +225,6 @@ function Stick({ onMove }: { onMove: (v: { x: number; y: number } | null) => voi
     <div ref={ref} className={styles.stick} onPointerDown={on} onPointerMove={on} onPointerUp={on} onPointerCancel={on} aria-hidden="true">
       <span style={{ transform: `translate(${knob.x * 40}px, ${knob.y * 40}px)` }} />
     </div>
-  );
-}
-
-// 판이 끝나고 무대 왼쪽에 뜨는 순위
-function ResultPanel() {
-  const st = useBomb(), r = st.result!, top = r.players.slice(0, 3), mine = r.players.find((p) => p.id === st.myId);
-  const list = mine && !top.includes(mine) ? [...top, mine] : top;
-  return (
-    <div className={styles.result}>
-      <h3>{r.practice ? "연습 판 순위" : "이번 판 순위"}</h3>
-      <ol>
-        {list.map((p) => (
-          <li key={p.id} data-me={p.id === st.myId || undefined}>
-            <span>{p.place}등</span>
-            {p.name}
-          </li>
-        ))}
-      </ol>
-    </div>
-  );
-}
-function LastResult() {
-  const st = useBomb(), r = st.result!;
-  return (
-    <section className="card">
-      <h3>{r.practice ? "지난 연습 판 순위" : "지난 판 순위"}</h3>
-      <ol className={styles.ranks}>
-        {r.players.map((p) => (
-          <li key={p.id} data-first={p.place === 1 || undefined} data-me={p.id === st.myId || undefined}>
-            <b>{p.place}등</b>
-            {p.name}
-          </li>
-        ))}
-      </ol>
-    </section>
-  );
-}
-
-function Rules() {
-  return (
-    <section className="card">
-      <h3>하는 법</h3>
-      <ul className={styles.rules}>
-        <li>
-          <b>넘기기</b>
-          <span>머리 위에 폭탄이 뜨면 아무나 부딪혀서 넘기세요. 방금 넘겨준 사람에게는 바로 돌려줄 수 없어요.</span>
-        </li>
-        <li>
-          <b>터지면 탈락</b>
-          <span>폭탄은 15~30초 사이에 터져요. 째깍 소리가 빨라질수록 위험하고, 바로 옆에 있는 사람도 같이 휘말려요.</span>
-        </li>
-        <li>
-          <b>폭탄 두 개</b>
-          <span>8명 이상 남아 있으면 폭탄이 두 개 돌아요.</span>
-        </li>
-        <li>
-          <b>좁아지는 무대</b>
-          <span>5명, 3명이 남을 때마다 가장자리 바닥이 떨어져요.</span>
-        </li>
-        <li>
-          <b>유령 바나나</b>
-          <span>탈락하면 유령이 돼요. 30초마다 무대에 바나나 껍질을 던져서 미끄러뜨릴 수 있어요.</span>
-        </li>
-      </ul>
-    </section>
-  );
-}
-function Keys() {
-  return (
-    <section className="card">
-      <h3>조작</h3>
-      <div className={styles.keys}>
-        {TOUCH ? (
-          <>
-            <div>움직이기 <b>왼쪽 아래 조이스틱</b></div>
-            <div>대시 <b>오른쪽 아래 버튼</b></div>
-            <div>바나나 던지기 <b>무대 바닥 누르기</b></div>
-          </>
-        ) : (
-          <>
-            <div>
-              움직이기
-              <span>
-                <kbd>W</kbd>
-                <kbd>A</kbd>
-                <kbd>S</kbd>
-                <kbd>D</kbd>
-              </span>
-            </div>
-            <div>
-              방향키로도 돼요
-              <span>
-                <kbd>←</kbd>
-                <kbd>↑</kbd>
-                <kbd>↓</kbd>
-                <kbd>→</kbd>
-              </span>
-            </div>
-            <div>
-              대시
-              <span>
-                <kbd>Space</kbd>
-              </span>
-            </div>
-            <div>
-              바나나 던지기
-              <span>
-                <kbd>바닥 클릭</kbd>
-              </span>
-            </div>
-          </>
-        )}
-      </div>
-    </section>
   );
 }
 

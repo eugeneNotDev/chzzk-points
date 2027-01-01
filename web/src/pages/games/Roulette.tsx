@@ -122,7 +122,7 @@ export default function Roulette({ top }: { top?: ReactNode }) {
 
   return (
     <div className="page">
-      <PageHead title="룰렛" desc={CAFE ? "원판이 멈춘 칸의 배율만큼 받아요. 브론즈 등급부터, 최소 100P." : "배율 카드가 굴러가다 멈춘 곳의 배율만큼 받아요. 브론즈 등급부터, 최소 100P."} />
+      <PageHead title="룰렛" desc={CAFE ? "원판이 멈춘 칸의 배율만큼 받아요. 1레벨부터, 최소 100P." : "배율 카드가 굴러가다 멈춘 곳의 배율만큼 받아요. 1레벨부터, 최소 100P."} />
       {top}
       <GameLock state={game.state} query={game.query} />
       <div className={styles.gameLayout}>

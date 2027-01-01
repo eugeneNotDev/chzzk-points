@@ -4,6 +4,10 @@ import { API, STORAGE } from "./config";
 import { apiFetch, saveProfileImage, useAuth } from "./auth";
 import { writeStorage } from "./storage";
 import { supabase } from "./supabase";
+import { toast } from "./dialog";
+
+// to: 다음 레벨 경험치(10레벨이면 null) · up: 방금 레벨이 올라 축하 포인트를 받았을 때만
+export type Level = { xp: number; level: number; from: number; to: number | null; up?: { level: number; points: number } };
 
 export type Me = {
   channelId: string;
@@ -14,8 +18,7 @@ export type Me = {
   // 이번 달 랭킹 점수(이번 달에 번 포인트). 서버가 못 구하면 null
   monthPoints?: number | null;
   maxBalanceReached: number;
-  tierTitleName: string | null;
-  tierTitleColor: string | null;
+  level?: Level | null; // 경험치 레벨. 서버가 못 구하면 null
   selectedTitleId: string | null;
   purchasedTitleIds?: string[];
   // 관리자가 지급한 일반 칭호와 받은 시각(알림 종용 — 상점에서 산 건 빠짐)
@@ -57,6 +60,7 @@ export function useMe() {
       writeStorage(STORAGE.balance, String(me.balance));
       if (typeof me.rankKey === "string") writeStorage(STORAGE.rankKey, me.rankKey);
       if ("profileImageUrl" in me) saveProfileImage(me.profileImageUrl);
+      if (me.level?.up) toast(`${me.level.up.level}레벨이 됐어요! 축하 포인트 ${me.level.up.points.toLocaleString()}P를 받았어요.`);
       return me;
     },
   });

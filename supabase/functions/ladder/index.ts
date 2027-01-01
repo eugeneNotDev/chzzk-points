@@ -1,13 +1,13 @@
 // 사다리 엔드포인트. 오늘의 미니게임(minigame.html) 사다리 화면이 호출함(Authorization: Bearer <세션토큰>).
 //
 // GET  → 사다리 화면에 필요한 내 상태
-//   { balance, maxBalanceReached, requiredPoints, requiredTierName, eligible, blocked, blockedUntil, minBet, slots(아래 칸 배수들),
+//   { balance, level, xp, needXp(1레벨 경험치), eligible(1레벨부터), blocked, blockedUntil, minBet, slots(아래 칸 배수들),
 //     serverNow(서버 시각 — 오늘의 게임 계산용), cooldownSeconds(지금 남은 쿨타임, 없으면 0),
 //     recent: [{ bet, lane, slot, multiplier, payout, createdAt }] }
 // POST { bet: number, lane: 1~6 } → 한 판
 //   성공: { lane, slot(도착 칸 1~6), multiplier, payout, net, balance, rungs: [[단, 왼쪽 줄]…], slots: [칸별 배수 6개] }
 //   실패: 401 unauthorized / 403 banned · minigame_blocked(관리자가 미니게임 참여를 막음) · not_today(오늘의 미니게임이 아님)
-//         400 { error: "invalid_bet" | "invalid_lane" | "tier_required" | "insufficient_balance" | "cooldown" (retryAfterSeconds 포함) }
+//         400 { error: "invalid_bet" | "invalid_lane" | "level_required" | "insufficient_balance" | "cooldown" (retryAfterSeconds 포함) }
 //
 // 가로줄·칸 순서·결과는 DB 함수 ladder_play()가 유저 행을 잠근 채로 정하고 포인트 기록까지 한 번에 처리함(0131_ladder.sql).
 
@@ -25,19 +25,6 @@ const LANES = 6;
 
 type Admin = ReturnType<typeof getAdminClient>;
 
-// 가장 낮은 구간 칭호(브론즈) 기준 포인트와 이름.
-async function getRequiredTier(admin: Admin): Promise<{ points: number; name: string | null }> {
-  const { data, error } = await admin
-    .from("titles")
-    .select("name, min_points")
-    .eq("kind", "tier")
-    .order("min_points", { ascending: true })
-    .limit(1)
-    .maybeSingle();
-  if (error) throw new Error(`titles 조회 실패: ${error.message}`);
-  return { points: Number(data?.min_points ?? 0), name: data?.name ?? null };
-}
-
 // minigame_blocked_until → { blocked, until }. "infinity"(기간 없이 계속)면 until은 null.
 function minigameBlock(raw: string | null): { blocked: boolean; until: string | null } {
   if (!raw) return { blocked: false, until: null };
@@ -49,14 +36,15 @@ function minigameBlock(raw: string | null): { blocked: boolean; until: string | 
 async function handleGet(admin: Admin, channelId: string) {
   const { data: user, error: userError } = await admin
     .from("users")
-    .select("balance, max_balance_reached, banned, minigame_blocked_until")
+    .select("balance, banned, minigame_blocked_until")
     .eq("channel_id", channelId)
     .maybeSingle();
   if (userError) throw new Error(`users 조회 실패: ${userError.message}`);
   if (!user) return json({ error: "unauthorized" }, 401);
   if (user.banned) return json({ error: "banned" }, 403);
 
-  const required = await getRequiredTier(admin);
+  const { data: lv, error: lvError } = await admin.rpc("level_state", { p_channel: channelId });
+  if (lvError) throw new Error(`level_state 실패: ${lvError.message}`);
 
   const { data: recent, error: recentError } = await admin
     .from("ladder_games")
@@ -72,15 +60,14 @@ async function handleGet(admin: Admin, channelId: string) {
     if (elapsed < COOLDOWN_SECONDS) cooldownSeconds = Math.ceil(COOLDOWN_SECONDS - elapsed);
   }
 
-  const maxBalanceReached = Number(user.max_balance_reached);
   const block = minigameBlock(user.minigame_blocked_until);
   return json(
     {
       balance: Number(user.balance),
-      maxBalanceReached,
-      requiredPoints: required.points,
-      requiredTierName: required.name,
-      eligible: maxBalanceReached >= required.points && !block.blocked,
+      level: lv.level,
+      xp: lv.xp,
+      needXp: lv.to, // 0레벨일 때만 씀(1레벨까지)
+      eligible: lv.level >= 1 && !block.blocked,
       // 관리자가 미니게임 참여를 막은 유저(0053_minigame_block.sql). blockedUntil: 끝나는 시각, 기간 없이 계속이면 null.
       blocked: block.blocked,
       blockedUntil: block.until,
@@ -129,7 +116,7 @@ async function handlePost(admin: Admin, channelId: string, req: Request) {
     if (msg.includes("user_not_found")) return json({ error: "unauthorized" }, 401);
     if (msg.includes("invalid_bet")) return json({ error: "invalid_bet" }, 400);
     if (msg.includes("invalid_lane")) return json({ error: "invalid_lane" }, 400);
-    if (msg.includes("tier_required")) return json({ error: "tier_required" }, 400);
+    if (msg.includes("level_required")) return json({ error: "level_required" }, 400);
     if (msg.includes("insufficient_balance")) return json({ error: "insufficient_balance" }, 400);
     const cooldown = msg.match(/cooldown:(\d+)/);
     if (cooldown) return json({ error: "cooldown", retryAfterSeconds: Number(cooldown[1]) }, 400);

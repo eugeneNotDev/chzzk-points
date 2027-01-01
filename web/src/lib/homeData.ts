@@ -34,8 +34,6 @@ export type RankingRow = {
   channel_name: string | null;
   total_points: number;
   is_public: boolean;
-  tier_title_name: string | null;
-  tier_title_color: string | null;
   shop_title_name: string | null;
   shop_title_color: string | null;
   special_titles: SpecialTitle[] | null;
@@ -102,7 +100,7 @@ export function useRanking(limit: number) {
       }
       const { data, error } = await supabase
         .from("ranking_monthly")
-        .select("channel_id, channel_name, total_points, is_public, tier_title_name, tier_title_color, shop_title_name, shop_title_color, special_titles")
+        .select("channel_id, channel_name, total_points, is_public, shop_title_name, shop_title_color, special_titles")
         .order("total_points", { ascending: false })
         .limit(limit);
       if (error) throw error;
@@ -112,7 +110,7 @@ export function useRanking(limit: number) {
 }
 
 function maskRow(r: RankingRow): RankingRow {
-  return { ...r, channel_name: "비공개", tier_title_name: null, tier_title_color: null, shop_title_name: null, shop_title_color: null, special_titles: null, admin_view: false };
+  return { ...r, channel_name: "비공개", shop_title_name: null, shop_title_color: null, special_titles: null, admin_view: false };
 }
 
 function fillMyPrivateRow(r: RankingRow, me: Me, titles: TitleRow[] | undefined): RankingRow {
@@ -122,8 +120,6 @@ function fillMyPrivateRow(r: RankingRow, me: Me, titles: TitleRow[] | undefined)
   return {
     ...r,
     channel_name: me.channelName || r.channel_name,
-    tier_title_name: me.tierTitleName,
-    tier_title_color: me.tierTitleColor,
     shop_title_name: shop?.name ?? null,
     shop_title_color: shop?.color ?? null,
     special_titles: sp ? [{ name: sp.name, color: sp.color }] : null,

@@ -5,7 +5,6 @@ import { CalendarCheck, Gift, Home, LogIn, LogOut, Menu, Store, X } from "lucide
 import { ALL_NAV_ITEMS } from "../nav";
 import { logout, startLogin, useAuth } from "../lib/auth";
 import { useMe } from "../lib/queries";
-import { nameColorVars } from "../lib/titleStyle";
 import { Avatar } from "../components/Avatar";
 import { CAFE_MENU } from "./menu";
 import type { NavState } from "./CafeShell";
@@ -32,7 +31,7 @@ function Me() {
     <div className="cf-ms-me">
       <Link to="/mypage.html">
         <Avatar name={auth.channelName} image={auth.profileImage} size={40} />
-        <b style={nameColorVars(me.data?.tierTitleColor)}>{auth.channelName || "(이름 없음)"}</b>
+        <b>{auth.channelName || "(이름 없음)"}</b>
         {me.data && <span className="num">{me.data.balance.toLocaleString()}P</span>}
       </Link>
       <button type="button" aria-label="로그아웃" onClick={logout}>

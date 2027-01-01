@@ -15,7 +15,7 @@ export type Phase = "lobby" | "draw" | "play" | "break" | "end";
 export type BombPlayer = { i: number; id: string; n: string; look: Look; j: boolean; c: boolean; in: boolean; al: boolean; pl: number; bot: boolean };
 // 누가 받을지 뽑는 연출의 시간표 — t0(서버 초)부터: bd "폭탄 N개!" → q "누가 받을까" → s 조명 → sp 전광판 얼굴 → l 한 명씩 정해짐 → go 폭탄이 떨어짐
 export type Draw = { t0: number; bd: number; q: number; s: number; sp: number; l: number[]; go: number; first: boolean; picks: number[]; alive: number[]; seed: number };
-export type Result = { winner: string | null; practice: boolean; players: { id: string; name: string; place: number; bot: boolean }[] };
+export type Result = { winner: string | null; practice: boolean; players: { id: string; name: string; place: number; bot: boolean; look: Look }[] };
 export type Rules = {
   tickHz: number; w: number; h: number; tile: number; maxPlayers: number; minPlayers: number;
   speed: number; holdSpeed: number; duelMul: number; dashMul: number; dashSec: number; dashCooldown: number;

@@ -7,7 +7,6 @@
 //   "vital"(생체 모니터, X-17) / "counsel"(상담실, 상담사) — 레벨리오 칭호용. 글꼴·장식까지 배경에 딸려 옴
 //   "cubnight"(늑대반 밤하늘, 장우진) — 밤하늘 + 한 발씩 찍히는 발자국 + 구석 표기
 //   "badge"(배지) — 특수 칭호 전용 디자인. 남색 알약 바탕 + 고른 색 테두리·글자 + 광택(예: "badge-cap-f2c94c" 유진고사 수석)
-import type { CSSProperties } from "react";
 import { TITLE_ICON_MAP } from "./titleIcons";
 
 export type TitleStyle = {
@@ -102,15 +101,6 @@ export function inkForLight(hex: string, maxLum = 0.16) {
   let c = hex;
   for (let i = 0; i < 8 && hexLuminance(c) > maxLum; i++) c = mixHex(c, "#000000", 0.2);
   return c;
-}
-
-// 닉네임 색(등급 칭호 색) — 다크는 원래 색, 라이트는 읽히게 어둡게 한 색을 CSS 변수로 넘김.
-export function nameColorVars(value: string | null | undefined): CSSProperties | undefined {
-  if (!value) return undefined;
-  const { color, color2 } = parseTitleStyle(value);
-  if (color === "rainbow") return undefined;
-  const base = color2 ? mixHex(color, color2, 0.5) : color;
-  return { "--nm": base, "--nm-l": inkForLight(base, 0.22) } as CSSProperties;
 }
 
 export function composeTitleStyle({ color, color2, mix, design, icon, star, bg }: TitleStyle) {

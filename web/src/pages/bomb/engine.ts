@@ -423,7 +423,7 @@ export class BombEngine {
     const fit = (w: number, h: number) => (w / h < a ? { w: h * a, h } : { w, h: w / a });
     const top = this.stage.boardRect.y - 9; // 전광판 위쪽이 안 잘리게
     const wideBox = this.obs ? fit(480, 270) : a < 1 ? fit(384, 250) : fit(430, lobby ? 274 : 266);
-    const cx = this.obs ? 240 : STAGE_X, cy = this.obs ? 135 : a < 1 ? 150 : top + wideBox.h / 2;
+    const cx = this.obs ? 240 : STAGE_X, cy = this.obs ? 135 : a < 1 ? (lobby ? top - 52 + wideBox.h / 2 : 150) : top + wideBox.h / 2;
     let vw = wideBox.w, fx = cx, fy = cy, near = 0;
     const follow = !this.obs && !lobby && !won && my && (pos.get(my.i) ?? (mo < 2 ? this.last.get(my.i) : undefined));
     if (follow) {
@@ -476,7 +476,12 @@ export class BombEngine {
       }
     }
     const vh = vw / a;
-    if (won) fy = Math.min(fy, top + vh / 2); // 우승자 이름이 뜬 전광판이 잘리지 않게
+    if (won) {
+      // 우승자 이름이 뜬 전광판이 잘리지 않게
+      const b = this.stage.boardRect, lo = b.x + b.w + 9 - vw / 2, hi = b.x - 9 + vw / 2;
+      fy = Math.min(fy, top + vh / 2);
+      fx = lo < hi ? clamp(fx, lo, hi) : b.x + b.w / 2;
+    }
     const v: View = { ox: fx - vw / 2 + shx, oy: fy - vh / 2 + shy, vw, vh };
     this.view = v;
     const Z = (this.cv.width / vw);

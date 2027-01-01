@@ -12,9 +12,9 @@ export const REDUCED_MOTION = typeof matchMedia !== "undefined" && matchMedia("(
 
 export type GameStateBase = {
   balance: number;
-  maxBalanceReached: number;
-  requiredPoints: number;
-  requiredTierName: string | null;
+  level: number;
+  xp: number;
+  needXp: number | null; // 0레벨일 때만 씀 — 1레벨까지의 경험치
   eligible: boolean;
   blocked: boolean;
   blockedUntil: string | null;
@@ -57,10 +57,10 @@ export function useMinigame<S extends GameStateBase>(url: string, name: string, 
 
   let hint = `한 판에 ${fmt(MIN_BET)}P ~ ${fmt(maxBet)}P까지 걸 수 있어요`;
   let bad = false;
-  let soft = true; // 등급/차단 안내는 빨간 글씨 아님
+  let soft = true; // 레벨/차단 안내는 빨간 글씨 아님
   if (state?.blocked) [bad, hint] = [true, "미니게임 참여가 제한된 계정이에요"];
   else if (!state) [bad, hint] = [true, q.isError ? "게임 정보를 불러오지 못했어요" : "불러오는 중…"];
-  else if (!state.eligible) [bad, hint] = [true, `${state.requiredTierName || "브론즈"} 등급부터 할 수 있어요`];
+  else if (!state.eligible) [bad, hint] = [true, "1레벨부터 할 수 있어요"];
   else {
     soft = false;
     if (balance < MIN_BET) [bad, hint] = [true, `${fmt(MIN_BET)}P 이상 있어야 할 수 있어요`];
@@ -73,10 +73,10 @@ export function useMinigame<S extends GameStateBase>(url: string, name: string, 
 
   const setBet = useCallback((v: number) => setBetRaw(Math.max(0, Math.floor(v))), []);
 
-  // 결과 반영 — 잔액·최고 잔액·최근 기록(최대 10개)
+  // 결과 반영 — 잔액·최근 기록(최대 10개)
   function applyResult(newBalance: number, recentItem: unknown) {
     qc.setQueryData<S>(key, (prev) =>
-      prev ? { ...prev, balance: newBalance, maxBalanceReached: Math.max(prev.maxBalanceReached, newBalance), recent: [recentItem, ...prev.recent].slice(0, 10) } : prev,
+      prev ? { ...prev, balance: newBalance, recent: [recentItem, ...prev.recent].slice(0, 10) } : prev,
     );
     qc.setQueryData(["me", getChannelId()], (prev: { balance: number } | undefined) => (prev ? { ...prev, balance: newBalance } : prev));
     if (alive.current && bet > newBalance) setBetRaw(Math.max(MIN_BET, Math.min(bet, newBalance)));
@@ -90,12 +90,12 @@ export function useMinigame<S extends GameStateBase>(url: string, name: string, 
       setError(`너무 빨라요. ${s}초 뒤에 다시 해주세요.`);
       startWait(s * 1000);
     } else if (code === "insufficient_balance") setError("포인트가 부족해요.");
-    else if (code === "tier_required") setError(`${state?.requiredTierName || "브론즈"} 등급부터 할 수 있어요.`);
+    else if (code === "level_required") setError("1레벨부터 할 수 있어요.");
     else if (code === "minigame_blocked") setError("미니게임 참여가 제한된 계정이에요.");
     else if (code === "invalid_bet") setError(`한 판에 ${fmt(MIN_BET)}P ~ ${fmt(maxBet)}P까지 걸 수 있어요.`);
     else if (code === "not_today") setError("오늘의 미니게임이 바뀌었어요. 위의 새 게임으로 버튼을 눌러주세요.");
     else if (code !== "banned" && code !== "unauthorized") setError(`${name}을(를) 하지 못했어요. 다시 시도해주세요.`);
-    if (["insufficient_balance", "tier_required", "minigame_blocked"].includes(code)) qc.invalidateQueries({ queryKey: key });
+    if (["insufficient_balance", "level_required", "minigame_blocked"].includes(code)) qc.invalidateQueries({ queryKey: key });
   }
 
   return {

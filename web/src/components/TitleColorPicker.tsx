@@ -294,8 +294,6 @@ function previewRow(name: string, color: string, special: boolean): RankingRow {
     channel_name: "닉네임",
     total_points: 12345,
     is_public: true,
-    tier_title_name: null,
-    tier_title_color: null,
     shop_title_name: special ? null : name,
     shop_title_color: special ? null : color,
     special_titles: special ? [{ name, color }] : null,
