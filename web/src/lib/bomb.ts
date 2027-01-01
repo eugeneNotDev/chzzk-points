@@ -5,8 +5,8 @@ import { useQuery } from "@tanstack/react-query";
 import { getToken } from "./auth";
 import { savedLook, type Look } from "./wolf";
 
-// 본 사이트에도 열어 둠. 닫으려면 import.meta.env.MODE !== "live"로 바꾸고 nav.ts에 beta: true를 다시 붙임
-export const BOMB_ENABLED: boolean = true;
+// 지금은 베타에서만 보임. 본 사이트에도 열려면 true로 바꾸고 nav.ts의 beta: true를 뗌
+export const BOMB_ENABLED: boolean = import.meta.env.MODE !== "live";
 
 const DEV_NAME = import.meta.env.VITE_WOLF_DEV === "1" ? new URLSearchParams(location.search).get("dev") : null;
 const GAME: string = import.meta.env.VITE_WOLF_HTTP || "https://game.eugene4lpha.com";

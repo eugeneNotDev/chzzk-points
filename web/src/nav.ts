@@ -94,7 +94,7 @@ const GROUPS: NavGroup[] = [
       { path: "minigame.html", label: "오늘의 미니게임", icon: Gamepad2 },
       { path: "life.html", label: "우진 키우기", icon: Sprout },
       { path: "wolf.html", label: "늑대와 양떼", icon: Ghost, wolf: true },
-      { path: "bomb.html", label: "폭탄 돌리기", icon: Bomb },
+      { path: "bomb.html", label: "폭탄 돌리기", icon: Bomb, beta: true },
       { path: "taboo.html", label: "금지어 저챗", icon: VolumeX, beta: true },
       { path: "luck.html", label: "운세", icon: Sparkles, beta: true },
     ],
