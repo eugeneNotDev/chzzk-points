@@ -34,7 +34,10 @@ function Rank({ p, me, n }: { p: P; me: boolean; n: number }) {
       <b>{p.place}</b>
       <Bust look={p.look ?? DEFAULT_LOOK} />
       <span>{p.name}</span>
-      {me ? <em>나</em> : p.place === 1 ? <em>우승</em> : null}
+      <em>
+        {me && <i>나</i>}
+        {p.reward ? `+${p.reward}P` : p.place === 1 ? "우승" : ""}
+      </em>
     </li>
   );
 }

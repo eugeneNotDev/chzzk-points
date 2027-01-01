@@ -5,8 +5,8 @@ import { useQuery } from "@tanstack/react-query";
 import { getToken } from "./auth";
 import { savedLook, type Look } from "./wolf";
 
-// 베타 전용. 본 사이트에 열려면 true로(nav.ts의 beta: true도 같이 빼기)
-export const BOMB_ENABLED: boolean = import.meta.env.MODE !== "live";
+// 본 사이트에도 열어 둠. 닫으려면 import.meta.env.MODE !== "live"로 바꾸고 nav.ts에 beta: true를 다시 붙임
+export const BOMB_ENABLED: boolean = true;
 
 const DEV_NAME = import.meta.env.VITE_WOLF_DEV === "1" ? new URLSearchParams(location.search).get("dev") : null;
 const GAME: string = import.meta.env.VITE_WOLF_HTTP || "https://game.eugene4lpha.com";
@@ -15,10 +15,11 @@ export type Phase = "lobby" | "draw" | "play" | "break" | "end";
 export type BombPlayer = { i: number; id: string; n: string; look: Look; j: boolean; c: boolean; in: boolean; al: boolean; pl: number; bot: boolean };
 // 누가 받을지 뽑는 연출의 시간표 — t0(서버 초)부터: bd "폭탄 N개!" → q "누가 받을까" → s 조명 → sp 전광판 얼굴 → l 한 명씩 정해짐 → go 폭탄이 떨어짐
 export type Draw = { t0: number; bd: number; q: number; s: number; sp: number; l: number[]; go: number; first: boolean; picks: number[]; alive: number[]; seed: number };
-export type Result = { winner: string | null; practice: boolean; players: { id: string; name: string; place: number; bot: boolean; look: Look }[] };
+export type Result = { winner: string | null; practice: boolean; players: { id: string; name: string; place: number; bot: boolean; look: Look; reward?: number }[] };
 export type Rules = {
   tickHz: number; w: number; h: number; tile: number; maxPlayers: number; minPlayers: number;
   speed: number; holdSpeed: number; duelMul: number; dashMul: number; dashSec: number; dashCooldown: number;
+  rewards?: number[]; joinReward?: number;
   blast: number; peelCooldown: number; peelFlySec: number; endSec: number;
 };
 // 한 사람: [번호, x×10, y×10, 방향(0 오른쪽·1 뒤·2 왼쪽·3 앞), 상태비트]

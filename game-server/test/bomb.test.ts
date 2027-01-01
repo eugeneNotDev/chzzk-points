@@ -65,5 +65,11 @@ ok(tickTimes(15)[1] > 0.5 && tickTimes(20).at(-1)! - tickTimes(20).at(-2)! < 0.1
   g.throwPeel("a", 168, 96); g.throwPeel("a", 100, 96); ok(g.peels.length === 1, "30초에 하나");
   const c = g.players.get("c")!; c.x = 168; c.y = 96; c.want = null; for (let i = 0; i < 18; i++) g.tick(DT); ok(g.events.some((e) => e.e === "slip" && e.i === c.idx) && !g.peels.length, "밟으면 미끄러짐");
 }
+// 보상: 등수대로, 안 움직인 사람·주인은 0, 연습 판은 0
+{
+  const g = new BombGame(seeded(11)); g.noReward = "p0"; for (let i = 0; i < 6; i++) g.join(`p${i}`, `p${i}`).joined = true; g.start();
+  for (let i = 0; i < 60000 && g.phase !== "end"; i++) { for (const p of g.alive) if (p.id !== "p5") g.pos(p.id, p.x + 1, p.y); g.tick(DT); }
+  const r = g.result!.players; ok(r.every((p) => p.reward === (p.id === "p0" || p.id === "p5" ? 0 : ([300, 200, 100][p.place - 1] ?? 50))), `보상 ${r.map((p) => `${p.id}:${p.place}:${p.reward}`)}`);
+}
 console.log(fail ? `실패 ${fail}` : "ok - 폭탄 돌리기 통과");
 if (fail) process.exit(1);

@@ -1,7 +1,7 @@
 // 폭탄 돌리기 방 — 서울 서버(server/main.ts)에서 늑대와 양떼 방과 나란히 돎. 연결·로그인 확인·명단 보내기만 하고 판정은 game.ts.
 import { DYE_COUNT, LOOK_LIMITS, wearable } from "../looks";
 import type { Env } from "../index";
-import { BombGame, type Look } from "./game";
+import { BombGame, type Look, type Result } from "./game";
 import { BOMB } from "./rules";
 
 type Store = { get<T>(k: string): Promise<T | undefined>; put(k: string, v: unknown): Promise<void> };
@@ -20,6 +20,7 @@ export class BombRoom {
     private store: Store,
     private env: Env,
   ) {
+    this.game.noReward = env.OWNER_ID;
     void store.get<boolean>("bombSound").then((v) => (this.watchSound = v === true));
   }
 
@@ -65,6 +66,7 @@ export class BombRoom {
       ran = true;
     }
     if (!ran) return;
+    if (phase !== "end" && this.game.phase === "end" && this.game.result) void this.pay(this.game.result);
     if (this.game.phase !== phase || this.game.prune()) this.dirty = true;
     if (this.game.phase !== "lobby") this.broadcast(this.game.snapshot());
     if (this.dirty) {
@@ -75,6 +77,29 @@ export class BombRoom {
     if (!this.conns.size && !this.game.running && !this.game.players.size) {
       clearInterval(this.timer!);
       this.timer = null;
+    }
+  }
+  // 판 결과 보내기 — 팬보드 bomb-reward 함수가 판 번호로 한 번만 지급(두 번 보내도 중복 없음). 연습 판은 안 보냄
+  async pay(result: Result) {
+    const players = result.players.filter((p) => !p.bot).map((p) => ({ id: p.id, place: p.place, amount: p.reward }));
+    if (result.practice || !players.length) return;
+    if (!this.env.REWARD_SECRET) return console.error("REWARD_SECRET이 없어 폭탄 돌리기 보상을 보내지 않았어요");
+    const body = JSON.stringify({ gameId: crypto.randomUUID(), players });
+    for (let i = 0; i < 3; i++) {
+      try {
+        const res = await fetch(this.env.REWARD_URL.replace(/wolf-reward$/, "bomb-reward"), {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "x-wolf-secret": this.env.REWARD_SECRET },
+          body,
+          signal: AbortSignal.timeout(10_000),
+        });
+        if (res.ok) return;
+        console.error(`폭탄 돌리기 보상 실패 ${res.status}: ${await res.text()}`);
+        if (res.status < 500) return;
+      } catch (e) {
+        console.error("폭탄 돌리기 보상 요청 오류", e);
+      }
+      await new Promise((r) => setTimeout(r, 1500 * (i + 1)));
     }
   }
   roster() {

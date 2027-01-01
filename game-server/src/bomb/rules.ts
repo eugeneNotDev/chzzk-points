@@ -29,6 +29,10 @@ export const BOMB = {
   breakSec: 2.7, // 다 터진 뒤 다시 뽑기까지
   endSec: 9,
   awayOutSec: 8, // 판 도중 이만큼 끊겨 있으면 빠짐
+  // 보상(P) — 1·2·3등, 그 밖은 참가 보상. 사람이 적은 판은 2·3등도 참가 보상만
+  rewards: [300, 200, 100],
+  joinReward: 50,
+  podiumFrom: 5,
   awayKeepSec: 90, // 대기실에서 자리 비움을 봐주는 시간
 } as const;
 

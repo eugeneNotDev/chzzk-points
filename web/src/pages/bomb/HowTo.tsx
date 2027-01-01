@@ -1,6 +1,7 @@
 // 폭탄 돌리기 — 하는 법. 규칙마다 게임에서 쓰는 그림(캐릭터·폭탄·바나나)으로 짧은 장면을 되풀이해 보여 줌.
 import { useEffect, useRef } from "react";
 import { DEFAULT_LOOK, savedLook, type Look } from "../../lib/wolf";
+import { useBomb } from "../../lib/bomb";
 import { BOMBS, disc, flat, glowOf, PEEL, ROW, sheetOf, washed } from "./art";
 import { TOUCH } from "./settings";
 import { clamp, easeOut, hash, mix, mk, mx, smooth, type RGB } from "./util";
@@ -231,6 +232,7 @@ function Scene({ i }: { i: number }) {
 }
 
 export function HowTo() {
+  const rules = useBomb().rules, r = rules?.rewards ?? [300, 200, 100], join = rules?.joinReward ?? 50;
   return (
     <section className={styles.panel}>
       <div className={styles.panelHead}>
@@ -255,6 +257,18 @@ export function HowTo() {
           </li>
         ))}
       </ul>
+      <div className={styles.prize}>
+        <b>보상</b>
+        {r.map((v, i) => (
+          <span key={i} data-place={i + 1}>
+            {i + 1}등 <em>{v}P</em>
+          </span>
+        ))}
+        <span>
+          참가 <em>{join}P</em>
+        </span>
+        <small>5명보다 적은 판은 1등만 등수 보상이 있어요. 한 번도 안 움직이면 못 받아요.</small>
+      </div>
     </section>
   );
 }

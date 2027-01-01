@@ -1,4 +1,4 @@
-// 폭탄 돌리기 — 베타 전용 시참 게임. 터지기 전에 폭탄을 부딪혀서 넘기고, 마지막 한 명이 이김.
+// 폭탄 돌리기 — 시참 게임. 터지기 전에 폭탄을 부딪혀서 넘기고, 마지막 한 명이 이김.
 // 대기실부터 게임까지 무대 하나(engine.ts)로 이어짐: 참가하면 무대 위에 내 캐릭터가 올라서고, 시작하면 그 자리에서 바로 판이 열림.
 // 주소 뒤에 ?watch=1&key=열쇠를 붙이면 방송 화면(OBS 1920×1080, 로그인 없이).
 import { useEffect, useRef, useState, type PointerEvent as RPointerEvent } from "react";

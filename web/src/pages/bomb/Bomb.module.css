@@ -661,6 +661,7 @@
 }
 .rank em {
   font-size: 0.8em;
+  white-space: nowrap;
   font-style: normal;
   opacity: 0.85;
 }
@@ -707,7 +708,9 @@
   --num: #ffc49c;
 }
 /* 내 줄 */
-.rank[data-me] em {
+.rank em i {
+  margin-right: 0.5em;
+  font-style: normal;
   padding: 0.28em 0.6em 0.22em;
   color: #03222c;
   background: #68e8ff;
@@ -884,6 +887,65 @@
   color: #b9c3ee;
   font-size: 0.92rem;
   line-height: 1.55;
+}
+
+.prize {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  margin-top: 20px;
+  padding-top: 18px;
+  border-top: 1px solid #2a3166;
+}
+.prize b {
+  margin-right: 4px;
+  font: 400 1.16rem/1 "Black Han Sans", sans-serif;
+}
+.prize span {
+  position: relative;
+  isolation: isolate;
+  padding: 8px 15px 7px;
+  color: #eef1ff;
+  font: 400 1rem/1 "Black Han Sans", sans-serif;
+}
+.prize span::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  transform: skewX(-11deg);
+  border-block: 2px solid #7686d6;
+  background: linear-gradient(#333c78, #171b40);
+}
+.prize span[data-place="1"] {
+  color: #481500;
+}
+.prize span[data-place="1"]::before {
+  border-color: #fff6c8;
+  background: linear-gradient(#ffd95e, #f0831a);
+}
+.prize span[data-place="2"] {
+  color: #1a2352;
+}
+.prize span[data-place="2"]::before {
+  border-color: #fff;
+  background: linear-gradient(#eef3ff, #94a5dc);
+}
+.prize span[data-place="3"] {
+  color: #3a1003;
+}
+.prize span[data-place="3"]::before {
+  border-color: #ffdcc0;
+  background: linear-gradient(#f5b184, #b2532f);
+}
+.prize em {
+  margin-left: 4px;
+  font-style: normal;
+}
+.prize small {
+  color: #b9c3ee;
+  font-size: 0.88rem;
 }
 
 /* 방송 대기 화면 안내 */

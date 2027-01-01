@@ -6,7 +6,7 @@ export type Phase = "lobby" | "draw" | "play" | "break" | "end";
 export type Player = {
   idx: number; id: string; name: string; look: Look; joined: boolean; bot: boolean; connected: boolean; awayAt: number;
   in: boolean; alive: boolean; x: number; y: number; dir: number; moving: boolean;
-  want: { x: number; y: number } | null; budget: number;
+  want: { x: number; y: number } | null; budget: number; acted: boolean;
   immune: number; stun: number; slip: number; slipSafe: number; dash: number; dashAt: number; peelAt: number; place: number;
   ai: { w: number; side: number; target: number; vx: number; vy: number };
 };
@@ -25,7 +25,7 @@ export type Ev =
   | { e: "gone"; at: number; i: number }
   | { e: "win"; at: number; i: number };
 export type Draw = DrawPlan & { t0: number; first: boolean; picks: number[]; alive: number[]; seed: number };
-export type Result = { winner: string | null; practice: boolean; players: { id: string; name: string; place: number; bot: boolean; look: Look }[] };
+export type Result = { winner: string | null; practice: boolean; players: { id: string; name: string; place: number; bot: boolean; look: Look; reward: number }[] };
 
 export const DEFAULT_LOOK: Look = { body: 0, eyes: 0, outfit: 0, hair: 0, acc: -1, skin: -1, oc: 0, hc: 0, ac: 0 };
 const BOTS = ["졸린감자", "삐약이집사", "대나무숲", "토깽이", "여우비", "왕밤빵", "송곳니", "천사표", "라면국물", "귤까먹는중", "밤샘알바", "퇴근요정"];
@@ -59,7 +59,7 @@ export class BombGame {
     }
     p = {
       idx: this.nextIdx++, id, name, look: { ...DEFAULT_LOOK }, joined: false, bot, connected: true, awayAt: 0, in: false, alive: false, x: R.w / 2, y: R.h / 2, dir: 3, moving: false,
-      want: null, budget: 0, immune: 0, stun: 0, slip: 0, slipSafe: 0, dash: 0, dashAt: -99, peelAt: -99, place: 0, ai: { w: this.rnd() * 6.28, side: this.rnd() < 0.5 ? 1 : -1, target: -1, vx: 0, vy: 0 },
+      want: null, budget: 0, acted: false, immune: 0, stun: 0, slip: 0, slipSafe: 0, dash: 0, dashAt: -99, peelAt: -99, place: 0, ai: { w: this.rnd() * 6.28, side: this.rnd() < 0.5 ? 1 : -1, target: -1, vx: 0, vy: 0 },
     };
     this.players.set(id, p);
     return p;
@@ -126,6 +126,7 @@ export class BombGame {
     for (const p of this.players.values()) {
       p.in = p.alive = joined.includes(p);
       p.place = 0;
+      p.acted = false;
       p.immune = p.stun = p.slip = p.slipSafe = p.dash = 0;
       p.dashAt = p.peelAt = -99;
       p.want = null;
@@ -308,6 +309,7 @@ export class BombGame {
           p.x += (dx / d) * go;
           p.y += (dy / d) * go;
           p.budget -= go;
+          p.acted = true;
         }
       }
       this.face(p, p.x - ox, p.y - oy, dt);
@@ -444,10 +446,18 @@ export class BombGame {
     }
     this.result = {
       winner: w?.id ?? null, practice: this.practice,
-      players: this.list((p) => p.in).sort((a, b) => a.place - b.place).map((p) => ({ id: p.id, name: p.name, place: p.place, bot: p.bot, look: p.look })),
+      players: this.list((p) => p.in).sort((a, b) => a.place - b.place).map((p) => ({ id: p.id, name: p.name, place: p.place, bot: p.bot, look: p.look, reward: this.rewardOf(p) })),
     };
     this.phase = "end";
     this.until = this.t + R.endSec;
+  }
+
+  // 연습 판·봇·주인, 한 번도 안 움직인 사람은 보상 없음
+  noReward = "";
+  private rewardOf(p: Player) {
+    if (this.practice || p.bot || p.id === this.noReward || !p.acted) return 0;
+    const podium = this.list((q) => q.in).length >= R.podiumFrom || p.place === 1;
+    return (podium && R.rewards[p.place - 1]) || R.joinReward;
   }
 
   // ── 연습 상대 ──
