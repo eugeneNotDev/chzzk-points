@@ -310,8 +310,6 @@
   cursor: pointer;
   color: inherit;
   font-size: inherit;
-  text-decoration: underline;
-  text-underline-offset: 3px;
 }
 .xpRules {
   list-style: none;
@@ -378,6 +376,9 @@
   font: inherit;
   font-size: 17px;
   cursor: pointer;
+}
+.levelFoot button:hover {
+  color: var(--c-text);
 }
 .spStage:hover {
   border-color: var(--c-border-strong, var(--c-text-3));

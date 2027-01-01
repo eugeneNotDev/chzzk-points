@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { SkelInline } from "../../components/Skeleton";
 import { Modal } from "../../components/ui";
+import { useAuth } from "../../lib/auth";
 import { fmt } from "../../lib/format";
 import type { Level } from "../../lib/queries";
 import styles from "./MyPage.module.css";
@@ -21,24 +22,26 @@ const RULES: [string, number, string][] = [
   ["유진고사 응시", 100, "회차마다"],
 ];
 
+// 관리자는 숫자 대신 α(유진 알파)로 보여 줌. 축하 포인트도 서버에서 안 줌(0160_level_sync_skip_owner.sql)
 // level: undefined = 불러오는 중, null = 서버가 계산 못 함(칸을 숨김)
 export function MyLevel({ level: l }: { level: Level | null | undefined }) {
+  const { isAdmin } = useAuth();
   const [open, setOpen] = useState(false);
   if (l === null) return null;
-  const pct = !l ? 0 : l.to === null ? 100 : Math.min(100, ((l.xp - l.from) / (l.to - l.from)) * 100);
+  const pct = isAdmin ? 100 : !l ? 0 : l.to === null ? 100 : Math.min(100, ((l.xp - l.from) / (l.to - l.from)) * 100);
   return (
     <div className={styles.level}>
-      {l ? <img className={styles.levelNum} src={IMG[`./level/${l.level}.webp`]} alt="" draggable={false} /> : <span className={styles.levelNum} />}
+      {isAdmin || l ? <img className={styles.levelNum} src={IMG[`./level/${isAdmin ? "alpha" : l!.level}.webp`]} alt="" draggable={false} /> : <span className={styles.levelNum} />}
       <div className={styles.levelBody}>
         <div className={styles.levelTop}>
-          <b>레벨 {l?.level ?? ""}</b>
-          <span className="num">{l ? <>{fmt(l.xp)}{l.to !== null && <small> / {fmt(l.to)}</small>}</> : <SkelInline w={90} h={22} />}</span>
+          <b>레벨 {isAdmin ? "알파" : (l?.level ?? "")}</b>
+          <span className="num">{isAdmin ? "MAX" : l ? <>{fmt(l.xp)}{l.to !== null && <small> / {fmt(l.to)}</small>}</> : <SkelInline w={90} h={22} />}</span>
         </div>
         <div className={styles.levelBar} role="progressbar" aria-label="경험치" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(pct)}>
           <span style={{ width: `${pct}%` }} />
         </div>
         <div className={styles.levelFoot}>
-          <span>{!l ? "\u00a0" : l.to === null ? "마지막 레벨이에요" : <>{l.level + 1}레벨까지 <b>{fmt(l.to - l.xp)}</b></>}</span>
+          <span>{isAdmin ? "팬보드 주인이에요" : !l ? "\u00a0" : l.to === null ? "마지막 레벨이에요" : <>{l.level + 1}레벨까지 <b>{fmt(l.to - l.xp)}</b></>}</span>
           <button type="button" onClick={() => setOpen(true)} aria-haspopup="dialog">경험치 얻는 법</button>
         </div>
       </div>
