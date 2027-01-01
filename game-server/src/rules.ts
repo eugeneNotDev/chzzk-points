@@ -12,7 +12,7 @@ export const RULES = {
   dangerRange: 14, // 늑대가 이 거리(칸) 안이면 심장 소리가 들림 — 화면 GameCanvas.tsx DANGER_RANGE와 같게
   dangerRangeRage: 18, // 마지막 1분
   releaseSec: 10, // 시작 후 네루가 먼저 흩어지는 시간(늑대는 못 움직임)
-  gameSec: 300, // 기본 제한 시간(5분) — 플레이어 basePlayers명 기준
+  gameSec: 240, // 기본 제한 시간(4분) — 플레이어 basePlayers명 기준
   basePlayers: 8, // 플레이어가 이보다 많으면 한 명마다 perPlayerSec씩 길게, 적으면 짧게(최대 timeSwingSec까지)
   perPlayerSec: 15,
   timeSwingSec: 60,
@@ -125,4 +125,4 @@ export const RULES = {
 } as const;
 
 // 2대 규칙일 때 바뀌는 숫자(나머지는 RULES 그대로). 보상 합계는 600P(지급 함수 한도)를 넘지 않게
-export const RULES2 = { gameSec: 360, taskSec: 20, wolfSpeed: 3.85, taskReward: 10 } as const;
+export const RULES2 = { gameSec: 300, taskSec: 20, wolfSpeed: 3.85, taskReward: 10 } as const;

@@ -1012,6 +1012,10 @@
     border: 0;
     border-radius: 0;
   }
+  :global(body):has(.stageFull) :global(#root .cf-mb),
+  :global(body):has(.stageFull) :global(.u343) {
+    display: none;
+  }
   .stageFull .alive {
     left: 16px;
     top: calc(14px + env(safe-area-inset-top));

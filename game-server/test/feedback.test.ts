@@ -40,8 +40,8 @@ const put = (g: Game, x: number, y: number) => { const t = { x, y, at: 0, by: -1
   const { g, a, w } = mk(); const at = (dx: number, dy: number) => { a.ghost = false; w.x = 8.5; w.y = 13.5; a.x = 8.5 + dx; a.y = 13.5 + dy; a.trail = []; w.stunUntil = w.catchReadyAt = 0; g.act("OWNER", true); return a.ghost; };
   ok(at(1.15, 0) && !at(1.35, 0) && at(0, 1.2) && !at(0, 1.5), "잡는 거리 가로 1.2 · 세로 1.3"); }
 { // 인원별 시간
-  const T = (n: number, h = 1) => mk(n, map, h).g.totalSec; ok(T(8) === 300 && T(3) === 240 && T(6) === 270 && T(10) === 330 && T(15) === 360, "1대: 3명 4분 · 8명 5분 · 15명 6분"); ok(T(8, 2) === RULES2.gameSec, "2대: 8명 6분");
-  const g = mk(3).g; ok((g.roster() as any).total === 240, "화면에 전체 시간 전달"); }
+  const T = (n: number, h = 1) => mk(n, map, h).g.totalSec; ok(T(8) === 240 && T(3) === 180 && T(6) === 210 && T(10) === 270 && T(15) === 300, "1대: 3명 3분 · 8명 4분 · 15명 5분"); ok(T(8, 2) === RULES2.gameSec, "2대: 8명 5분");
+  const g = mk(3).g; ok((g.roster() as any).total === 180, "화면에 전체 시간 전달"); }
 { // 새 아이템으로 바뀜
   const { g, a } = mk(); const R = Math.random; Math.random = () => 0.01; a.item = "charm"; g.giveItem(a); Math.random = R; ok(a.item === "ext", "들고 있던 게 새 아이템으로 " + a.item); }
 { // 마지막 1분 위치 공개

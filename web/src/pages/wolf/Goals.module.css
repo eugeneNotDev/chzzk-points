@@ -16,6 +16,13 @@
   color: #f1f4f6;
   pointer-events: none;
 }
+/* 좁은 화면에선 역할 표시가 시계 아래로 내려와서 퀘스트도 같이 내림(겹쳐 보이던 것) */
+@media (max-width: 600px) {
+  .quest {
+    top: 140px;
+    left: 10px;
+  }
+}
 .qIcon {
   display: grid;
   flex: none;

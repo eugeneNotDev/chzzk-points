@@ -339,7 +339,7 @@ function AdminBar() {
               type="button"
               aria-pressed={st.hits === n}
               disabled={running}
-              title={n === 1 ? `한 대 맞으면 잡혀요. 늑대가 풀린 뒤 ${st.rules?.guardSec ?? 30}초 동안은 한 대 버텨요.` : "두 대 맞으면 잡혀요. 마지막 1분은 한 대예요. 6분쯤 진행해요."}
+              title={n === 1 ? `한 대 맞으면 잡혀요. 늑대가 풀린 뒤 ${st.rules?.guardSec ?? 30}초 동안은 한 대 버텨요.` : "두 대 맞으면 잡혀요. 마지막 1분은 한 대예요. 5분쯤 진행해요."}
               onClick={() => send({ t: "admin", cmd: "hits", n })}
             >
               {n}대
@@ -402,7 +402,7 @@ function StatsStrip({ onGuide }: { onGuide: () => void }) {
   if (d.games + d.wolfGames === 0)
     return (
       <div className={`${styles.statsStrip} ${styles.statsNew}`}>
-        <span>처음이세요? 한 판은 {wolfState().hits === 2 ? 6 : 5}분 안팎이면 끝나요.</span>
+        <span>처음이세요? 한 판은 {wolfState().hits === 2 ? 5 : 4}분 안팎이면 끝나요.</span>
         <button type="button" onClick={onGuide}>
           하는 법 보기
         </button>
@@ -481,7 +481,7 @@ function Guide({ open, onClose }: { open: boolean; onClose: () => void }) {
   const k = useSettings().keys;
   const { rules, hits } = useWolf();
   const touch = useMemo(() => typeof matchMedia !== "undefined" && matchMedia("(pointer: coarse)").matches, []);
-  const min = Math.round((rules?.gameSec ?? 300) / 60);
+  const min = Math.round((rules?.gameSec ?? 240) / 60);
   const cut = rules?.taskCutSec ?? 4;
   const hideSec = rules?.lockerMaxSec ?? 12;
   const hideUses = rules?.lockerUses ?? 3;
@@ -1223,7 +1223,7 @@ function Hud({ role, total, cutFlash, mapName }: { role: "sheep" | "wolf" | null
   const release = snap.ph === "release";
   // 풀려나기 전엔 풀려날 때까지 남은 초, 그다음부턴 판 남은 시간
   const left = release ? snap.pu : snap.tl;
-  const full = release ? (st.rules?.releaseSec ?? 10) : (st.total ?? st.rules?.gameSec ?? 300);
+  const full = release ? (st.rules?.releaseSec ?? 10) : (st.total ?? st.rules?.gameSec ?? 240);
   const sec = Math.max(0, Math.ceil(left));
   const time = `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`;
   const sheep = snap.p.filter((r) => !(r[4] & 8));

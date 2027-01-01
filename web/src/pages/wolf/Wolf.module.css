@@ -2837,6 +2837,11 @@
   .game:not(.watchUi) .touch {
     padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
   }
+  /* 하단 메뉴와 맨 위로 버튼은 게임보다 늘 위에 그려져서(따로 떠 있는 층) 판 중엔 아예 숨김 — 조이스틱·버튼 대신 메뉴가 눌리던 문제 */
+  :global(body):has(.game:not(.watchUi)) :global(#root .cf-mb),
+  :global(body):has(.game:not(.watchUi)) :global(.u343) {
+    display: none;
+  }
 }
 /* 폰 가로 — 높이가 낮아서 화면 위 표시·버튼을 작게(캐릭터·시야를 가리지 않게) */
 @media (pointer: coarse) and (orientation: landscape) and (max-height: 520px) {
@@ -3361,11 +3366,11 @@
 }
 @media (pointer: coarse) and (orientation: portrait) and (max-width: 600px) {
   .game:not(.watchUi) .itemSlot {
-    top: 178px;
+    top: 212px;
     left: 12px;
   }
   .game:not(.watchUi) .testItems {
-    top: 240px;
+    top: 274px;
   }
 }
 
