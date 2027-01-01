@@ -25,7 +25,7 @@ export type Ev =
   | { e: "gone"; at: number; i: number }
   | { e: "win"; at: number; i: number };
 export type Draw = DrawPlan & { t0: number; first: boolean; picks: number[]; alive: number[]; seed: number };
-export type Result = { winner: string | null; practice: boolean; players: { id: string; name: string; place: number; bot: boolean }[] };
+export type Result = { winner: string | null; practice: boolean; players: { id: string; name: string; place: number; bot: boolean; look: Look }[] };
 
 export const DEFAULT_LOOK: Look = { body: 0, eyes: 0, outfit: 0, hair: 0, acc: -1, skin: -1, oc: 0, hc: 0, ac: 0 };
 const BOTS = ["졸린감자", "삐약이집사", "대나무숲", "토깽이", "여우비", "왕밤빵", "송곳니", "천사표", "라면국물", "귤까먹는중", "밤샘알바", "퇴근요정"];
@@ -444,7 +444,7 @@ export class BombGame {
     }
     this.result = {
       winner: w?.id ?? null, practice: this.practice,
-      players: this.list((p) => p.in).sort((a, b) => a.place - b.place).map((p) => ({ id: p.id, name: p.name, place: p.place, bot: p.bot })),
+      players: this.list((p) => p.in).sort((a, b) => a.place - b.place).map((p) => ({ id: p.id, name: p.name, place: p.place, bot: p.bot, look: p.look })),
     };
     this.phase = "end";
     this.until = this.t + R.endSec;
