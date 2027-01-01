@@ -3,7 +3,7 @@
 import { FRAME_H, FRAME_W, TILE } from "./sprites";
 export type Mask = { w: number; as: number; on: number; off: number; shook: boolean }; // w 늑대, as 흉내 내는 사람, on 쓰기 시작·off 벗기 시작(ms, 아직이면 Infinity)
 export const ON = 0.6,
-  OFF = 0.5; // 서버 maskOnSec·maskOffSec과 같게
+  OFF = 1; // 서버 maskOnSec·maskOffSec과 같게
 const R = (i: number) => {
   const v = Math.sin(i * 91.7 + 1.3) * 43758.5;
   return v - Math.floor(v);

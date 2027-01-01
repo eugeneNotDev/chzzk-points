@@ -3,6 +3,7 @@ import { useEffect, useRef, type CSSProperties } from "react";
 import { useBomb, type Result } from "../../lib/bomb";
 import { DEFAULT_LOOK, type Look } from "../../lib/wolf";
 import { sheetOf } from "./art";
+import { plain } from "./font";
 import styles from "./Bomb.module.css";
 
 type P = Result["players"][number];
@@ -33,7 +34,7 @@ function Rank({ p, me, n }: { p: P; me: boolean; n: number }) {
       {p.place === 1 && <i className={styles.shine} />}
       <b>{p.place}</b>
       <Bust look={p.look ?? DEFAULT_LOOK} />
-      <span>{p.name}</span>
+      <span className={plain(p.name) ? styles.plain : undefined}>{p.name}</span>
       <em>
         {me && <i>나</i>}
         {p.reward ? `+${p.reward}P` : p.place === 1 ? "우승" : ""}

@@ -472,6 +472,8 @@ export class BombEngine {
     const boomL = ba < 1 ? Math.exp(-ba * 3) : 0;
     const mine = my ? bombs.find((b) => b.h === my.i) : undefined;
     const meOut = my && !lobby ? booms.find((b) => b.out.includes(my.i)) : undefined, mo = meOut ? rt - meOut.at : 99;
+    // 같이 터졌으면 out 순서대로(터진 사람이 가장 낮은 등수)
+    const myPlace = meOut ? aliveN + booms.slice(booms.indexOf(meOut) + 1).reduce((n, b) => n + b.out.length, 0) + meOut.out.length - meOut.out.indexOf(my!.i) : 0;
     const ghostMe = !lobby && !won && !!my?.in && !pos.has(my.i) && this.last.size > 0;
 
     this.host.parentElement?.toggleAttribute("data-ghost", ghostMe || mo < 90);
@@ -483,7 +485,7 @@ export class BombEngine {
     const top = this.stage.boardRect.y - 9; // 전광판 위쪽이 안 잘리게
     const wideBox = this.obs ? fit(480, 270) : a < 1 ? fit(384, 250) : fit(430, lobby ? 274 : 266);
     const cx = this.obs ? 240 : STAGE_X, cy = this.obs ? 135 : a < 1 ? (lobby ? top - 52 + wideBox.h / 2 : 150) : top + wideBox.h / 2;
-    let vw = wideBox.w, fx = cx, fy = cy, near = 0;
+    let vw = wideBox.w, fx = cx, fy = cy, near = 0, lying = 0;
     const follow = !this.obs && !lobby && !won && my && (pos.get(my.i) ?? (mo < 2 ? this.last.get(my.i) : undefined));
     if (follow) {
       // 뽑는 동안은 모두 무대 전체 → 폭탄이 떨어지면 내 캐릭터로
@@ -509,6 +511,18 @@ export class BombEngine {
       fx = mix(fx, STAGE_X + (this.obs ? 9 : 0), q * (1 - near));
       fy -= 8 * q * (1 - near);
       for (const c of spinNow) if (c.lock && c.since < 0.35) vw /= 1 + 0.035 * (1 - c.since / 0.35);
+    }
+    // 폰을 눕혔을 때 — 무대 전체가 항상 보이게 고정. 조이스틱·단추는 무대 양옆 객석 자리, 글자는 무대 위쪽 띠에 들어감
+    if (TOUCH && !this.obs && !lobby && !won && my?.in && a > 1.45) {
+      const k = draw ? Math.max(draw.first ? 0 : 1 - smooth(da / 0.6), smooth((da - draw.go + 0.5) / 0.5)) : 1;
+      const y0 = proj(168, 0)[1] - 50, y1 = proj(168, 192)[1] + 9, x0 = proj(0, 192)[0], x1 = proj(336, 192)[0];
+      // 양옆에 손가락 자리(화면 120px씩)가 남을 만큼만 키움
+      const w = Math.max((y1 - y0) * a, ((x1 - x0) * this.cw) / Math.max(200, this.cw - 232));
+      vw = mix(vw, w, k);
+      fx = mix(fx, STAGE_X, k);
+      fy = mix(fy, y1 - w / a / 2, k);
+      near *= 1 - k;
+      lying = k; // 전광판이 반쯤 잘리니 꺼 둠
     }
     if (won && win) {
       const p = pos.get(win.i);
@@ -547,7 +561,7 @@ export class BombEngine {
 
     // ── 전광판 ──
     const [ca, cb] = this.theme(rt);
-    const seatShown = near < 0.97, dark = near > 0 ? 0.9 * near : 0;
+    const seatShown = near < 0.97, dark = Math.max(0.9 * near, 0.88 * lying);
     if (seatShown && clock - this.ledAt > (this.hq ? 1 / 30 : 1 / 15)) {
       this.ledAt = clock;
       const face = (i: number) => ({ name: nameOf(i), sheet: sheet(i) });
@@ -886,7 +900,7 @@ export class BombEngine {
       const px = Math.round(Math.max(11 * this.dpr, (me ? 25 : own ? 23 : 21) * unit * zoom * (this.obs ? 1.1 : 1))), c = this.label(nameOf(q.i), hold ? "#ffb4a2" : me ? "#a6f2ff" : own ? "#ffd860" : "#dfe5ff", px);
       g.drawImage(c, Math.round((q.X - v.ox) * Z - c.width / 2), Math.round((q.Y + 4 - v.oy) * Z));
     }
-    this.putHud({ rt, lobby, won, wa, draw: !!draw, da, bombs, booms, lb, ba, my, mine, mo, aliveN, gave, slip, ghostMe, pos, nameOf, near, v, peelReady: !!peelReady });
+    this.putHud({ rt, lobby, won, wa, draw: !!draw, da, bombs, booms, lb, ba, my, mine, mo, myPlace, aliveN, gave, slip, ghostMe, pos, nameOf, near, v, peelReady: !!peelReady });
   }
 
   // 판이 새로 뽑힐 때마다 바닥 색이 바뀜
@@ -1047,7 +1061,7 @@ export class BombEngine {
   }
 
   private putHud(o: {
-    rt: number; lobby: boolean; won: boolean; wa: number; draw: boolean; da: number; aliveN: number; ba: number; mo: number; near: number; v: View; ghostMe: boolean; peelReady: boolean;
+    rt: number; lobby: boolean; won: boolean; wa: number; draw: boolean; da: number; aliveN: number; ba: number; mo: number; myPlace: number; near: number; v: View; ghostMe: boolean; peelReady: boolean;
     bombs: { id: number; h: number; got?: { at: number }; tick: number; u: number }[]; booms: Ev[]; lb?: Extract<Ev, { e: "boom" }>; my?: BombPlayer; mine?: { id: number; tick: number; got?: { at: number } };
     gave: { at: number; j: number } | null; slip: { at: number; i: number } | null; pos: Map<number, Pos>; nameOf: (i: number) => string;
   }) {
@@ -1072,7 +1086,7 @@ export class BombEngine {
     if (inPlay) {
       if (mine) caps.main = { key: `mine-${mine.id}-${mine.got?.at}`, parts: [{ s: "내가 폭탄!", z: 62 }, { s: "아무나 부딪혀서 넘기세요", z: 31, thin: true }], tone: "red", at: "bottom", bomb: true, tick: Math.exp(-mine.tick * 9) };
       else if (o.gave && t(o.gave) < 1.25 && my && o.pos.has(my.i)) caps.main = { key: `gave-${o.gave.at}`, parts: [{ s: nameOf(o.gave.j), z: 52, c: "gold" }, { s: "님에게 넘겼어요!", z: 52 }], tone: "cyan", at: "bottom" };
-      if (o.mo > 0.55 && o.mo < 3.1) caps.main = { key: "dead", parts: [{ s: "탈락!", z: 104 }, { s: `${o.aliveN + 1}등`, z: 60, c: "gold" }], tone: "red", at: "middle" };
+      if (o.mo > 0.55 && o.mo < 3.1) caps.main = { key: "dead", parts: [{ s: "탈락!", z: 104 }, { s: `${o.myPlace}등`, z: 60, c: "gold" }], tone: "red", at: "middle" };
       else if (lb && o.ba > 0.35 && o.ba < 2.3 && !(o.mo < 3.1)) caps.top = { key: `out-${lb.at}`, parts: [{ s: lb.out.map(nameOf).join(", "), z: 42 }, { s: "탈락", z: 42, c: "red" }], tone: "dark", at: "top", small: true };
       else if (o.slip && t(o.slip) < 1.9) caps.top = { key: `slip-${o.slip.at}`, parts: [{ s: nameOf(o.slip.i), z: 46, c: "brown" }, { s: "미끄러짐!", z: 46 }], tone: "yellow", at: "top", small: true };
       else if (o.peelReady && (this.peelSince ||= rt) && rt - this.peelSince < 5) caps.top = { key: "peel", parts: [{ s: `바닥을 ${TOUCH ? "누르면" : "클릭하면"} 바나나를 던져요`, z: 38 }], tone: "dark", at: "top", small: true };

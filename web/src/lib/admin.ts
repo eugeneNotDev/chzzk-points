@@ -2,6 +2,7 @@
 // 서버가 관리자 세션(OWNER_CHANNEL_ID)을 확인하므로 여기선 화면만 담당.
 import { apiFetch } from "./auth";
 import { API } from "./config";
+import type { Level } from "./queries";
 
 export const adminCall = <T>(payload: Record<string, unknown>) => apiFetch<T>(API.admin, { body: payload });
 
@@ -33,6 +34,7 @@ export type UserDetail = Paged & {
   maxBalanceReached: number;
   balance: number;
   attendanceCount: number;
+  level: Level | null;
   log: LogEntry[];
   ownedTitles: OwnedTitle[];
 };

@@ -620,6 +620,12 @@ body {
     margin-bottom: 4px;
     font-weight: 700;
   }
+  .cf-tk-dark .cf-tk-code > span[data-tone="ok"] {
+    color: #8fe3a4;
+  }
+  .cf-tk-dark .cf-tk-code > span[data-tone="err"] {
+    color: #ff9aa2;
+  }
   .cf-tk-code input {
     width: 100%;
     height: 40px;
@@ -1792,13 +1798,14 @@ body {
     position: relative;
     height: 156px;
     margin: 20px 0 -46px;
-    padding: 0 0 0 42px;
+    padding: 14px 33% 14px 42px; /* 오른쪽은 뜯는 칸(화살표 자리) — 글자가 넘어가지 않게 */
     justify-content: flex-start;
     background: url(./img/tk-red.webp) 50% / 100% 100% no-repeat;
     box-shadow: none;
     color: #fff;
-    font: 400 clamp(26px, 3vw, 42px) / 1.15 var(--font-logo);
+    font: 400 clamp(21px, 2.3vw, 34px) / 1.15 var(--font-logo);
     white-space: normal;
+    word-break: keep-all;
     text-align: left;
     filter: drop-shadow(0 9px 10px rgba(0, 0, 0, 0.5));
     transform: rotate(-1deg);
@@ -2687,11 +2694,15 @@ body {
   .Life-module__choice:hover:not(:disabled) {
     transform: translateY(-2px);
   }
-  .Life-module__choice > :not(.Life-module__choiceKey) {
+  .Life-module__choice > .Life-module__choiceBody {
     flex: 1;
     min-width: 0;
   }
+  .Life-module__choiceBody {
+    padding-right: 20px; /* 긴 글이 절취선에 닿지 않게 */
+  }
   .Life-module__choiceText {
+    overflow-wrap: anywhere;
     font: 400 23px/1.2 var(--font-logo);
   }
   .Life-module__choice * {

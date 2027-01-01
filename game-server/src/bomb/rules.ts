@@ -15,7 +15,8 @@ export const BOMB = {
   touch: 18, // 이만큼 가까우면 폭탄이 넘어감
   blast: 23, // 터질 때 같이 휘말리는 거리
   stunSec: 0.42, // 받은 직후 거의 못 움직임
-  immuneSec: 1.3, // 넘긴 직후엔 다시 안 받음
+  holdLockSec: 1, // 받은 뒤 이만큼은 아무에게도 못 넘김(맞대고 있다가 바로 되돌리는 것 막음)
+  immuneSec: 3, // 넘긴 사람은 이만큼 다시 안 받음(도망갈 시간)
   fuseMin: 15,
   fuseMax: 30,
   twoBombsFrom: 8, // 이만큼 이상 남았으면 폭탄 2개

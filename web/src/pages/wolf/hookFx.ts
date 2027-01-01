@@ -122,11 +122,11 @@ export function drawAim(g: CanvasRenderingContext2D, h: Hook, now: number, len: 
     const a = 0.1 + 0.3 * s.u,
       f = Math.min(1, (L - x) / 26);
     g.fillStyle = `rgba(255,70,90,${a * f * 0.55})`;
-    g.fillRect(x, -7, 1, 14);
+    g.fillRect(x, -11, 1, 22); // 판정 폭(hookWidth)에 가깝게
     if ((((x - now / 7) % 16) + 16) % 16 >= 9) continue;
     g.fillStyle = `rgba(255,120,130,${a * f * 1.6})`;
-    g.fillRect(x, -8, 1, 1);
-    g.fillRect(x, 7, 1, 1);
+    g.fillRect(x, -12, 1, 1);
+    g.fillRect(x, 11, 1, 1);
   }
   g.restore();
 }

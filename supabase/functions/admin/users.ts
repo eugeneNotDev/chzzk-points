@@ -184,6 +184,7 @@ export async function getUserDetail(admin: ReturnType<typeof getAdminClient>, ch
     { data: logRows, error: logError, count: logTotalCount },
     { count: attendanceCount, error: attendanceError },
     { data: ownedRows, error: ownedError },
+    { data: level, error: levelError },
   ] = await Promise.all([
     admin
       .from("points_ledger")
@@ -197,7 +198,9 @@ export async function getUserDetail(admin: ReturnType<typeof getAdminClient>, ch
       .select("title_id, purchased_at, titles(id, name, color, kind)")
       .eq("channel_id", channelId)
       .order("purchased_at", { ascending: true }),
+    admin.rpc("level_state", { p_channel: channelId }),
   ]);
+  if (levelError) console.error("level_state 실패", levelError.message); // 레벨만 빼고 보여줌
   if (logError) throw new Error(`points_ledger 조회 실패: ${logError.message}`);
   if (attendanceError) throw new Error(`attendance 조회 실패: ${attendanceError.message}`);
   if (ownedError) throw new Error(`user_purchased_titles 조회 실패: ${ownedError.message}`);
@@ -235,6 +238,7 @@ export async function getUserDetail(admin: ReturnType<typeof getAdminClient>, ch
     maxBalanceReached: user.max_balance_reached,
     balance,
     attendanceCount: attendanceCount ?? 0,
+    level: level ?? null,
     log,
     ownedTitles,
     logTotalCount: logTotalCount ?? 0,

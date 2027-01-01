@@ -1035,14 +1035,53 @@
   }
 }
 @media (pointer: coarse) and (orientation: landscape) {
+  /* 눕힌 화면 — 무대는 가운데, 버튼과 이름은 양옆 객석 위, 자막은 맨 위 띠(engine.ts 카메라와 맞춤) */
+  .stageFull .alive {
+    left: calc(12px + env(safe-area-inset-left));
+    top: 10px;
+  }
   .stageFull .chips {
-    top: 12px;
+    left: calc(14px + env(safe-area-inset-left));
+    right: auto;
+    top: 48px;
+    flex-direction: column;
+    gap: 7px;
+    max-width: 132px;
+  }
+  .stageFull .chip {
+    padding-right: 12px;
+  }
+  .stageFull .chip > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .stageFull .cap[data-at="bottom"] {
-    bottom: 22px;
+    top: 6px;
+    bottom: auto;
   }
   .stageFull .cap[data-at="top"] {
-    top: 76px;
+    top: 54px;
+    translate: -50% 0;
+  }
+  .stageFull .capRow {
+    height: 36px;
+  }
+  .stageFull .cap[data-at="middle"] .capRow {
+    height: 64px;
+  }
+  .stageFull .stick {
+    left: calc(6px + env(safe-area-inset-left));
+    bottom: calc(34px + env(safe-area-inset-bottom));
+    width: 108px;
+    height: 108px;
+  }
+  .stageFull .stick span {
+    inset: 29px;
+  }
+  .stageFull .actionTouch {
+    right: calc(10px + env(safe-area-inset-right));
+    bottom: calc(40px + env(safe-area-inset-bottom));
+    width: 92px;
   }
 }
 @media (max-width: 760px) {
@@ -1108,4 +1147,12 @@
   .capBand::after {
     animation: none;
   }
+}
+/* 제목 글꼴에 없는 글자가 든 이름(font.ts) */
+.hud .plain,
+.rank .plain {
+  font-family: "Pretendard Variable", Pretendard, sans-serif;
+  font-weight: 900;
+  font-size: 0.92em;
+  letter-spacing: -0.02em;
 }

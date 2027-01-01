@@ -7,7 +7,7 @@ export type Player = {
   idx: number; id: string; name: string; look: Look; joined: boolean; bot: boolean; connected: boolean; awayAt: number;
   in: boolean; alive: boolean; x: number; y: number; dir: number; moving: boolean;
   want: { x: number; y: number } | null; budget: number; acted: boolean;
-  immune: number; stun: number; slip: number; slipSafe: number; dash: number; dashAt: number; peelAt: number; place: number;
+  immune: number; lock: number; stun: number; slip: number; slipSafe: number; dash: number; dashAt: number; peelAt: number; place: number;
   ai: { w: number; side: number; target: number; vx: number; vy: number };
 };
 type Bomb = { id: number; h: number; t0: number; fuse: number; ticks: number[]; next: number };
@@ -59,7 +59,7 @@ export class BombGame {
     }
     p = {
       idx: this.nextIdx++, id, name, look: { ...DEFAULT_LOOK }, joined: false, bot, connected: true, awayAt: 0, in: false, alive: false, x: R.w / 2, y: R.h / 2, dir: 3, moving: false,
-      want: null, budget: 0, acted: false, immune: 0, stun: 0, slip: 0, slipSafe: 0, dash: 0, dashAt: -99, peelAt: -99, place: 0, ai: { w: this.rnd() * 6.28, side: this.rnd() < 0.5 ? 1 : -1, target: -1, vx: 0, vy: 0 },
+      want: null, budget: 0, acted: false, immune: 0, lock: 0, stun: 0, slip: 0, slipSafe: 0, dash: 0, dashAt: -99, peelAt: -99, place: 0, ai: { w: this.rnd() * 6.28, side: this.rnd() < 0.5 ? 1 : -1, target: -1, vx: 0, vy: 0 },
     };
     this.players.set(id, p);
     return p;
@@ -127,7 +127,7 @@ export class BombGame {
       p.in = p.alive = joined.includes(p);
       p.place = 0;
       p.acted = false;
-      p.immune = p.stun = p.slip = p.slipSafe = p.dash = 0;
+      p.immune = p.lock = p.stun = p.slip = p.slipSafe = p.dash = 0;
       p.dashAt = p.peelAt = -99;
       p.want = null;
       p.moving = false;
@@ -332,7 +332,7 @@ export class BombGame {
   private passes() {
     for (const b of this.bombs) {
       const a = this.byIdx(b.h)!;
-      if (a.stun > this.t || a.slip > this.t) continue;
+      if (a.stun > this.t || a.lock > this.t || a.slip > this.t) continue;
       let best: Player | null = null, bd: number = R.touch;
       for (const q of this.alive) {
         if (q === a || q.immune > this.t || this.bombOf(q)) continue;
@@ -346,6 +346,7 @@ export class BombGame {
       b.h = best.idx;
       a.immune = this.t + R.immuneSec;
       best.stun = this.t + R.stunSec;
+      best.lock = this.t + R.holdLockSec;
       best.dash = 0;
       best.ai.target = -1;
       this.events.push({ e: "pass", at: this.t, b: b.id, i: a.idx, j: best.idx });
@@ -367,9 +368,10 @@ export class BombGame {
         near.sort((p, q) => Math.hypot(p.x - h.x, p.y - h.y) - Math.hypot(q.x - h.x, q.y - h.y));
         near.pop();
       }
-      const out = [h, ...near];
-      const place = this.alive.length - out.length + 1;
-      for (const p of out) this.kill(p, place);
+      // 공동 등수는 없음 — 터진 사람이 가장 낮고, 휘말린 사람은 폭탄에서 먼 순서로 높음
+      const dist = (p: Player) => Math.hypot(p.x - h.x, p.y - h.y);
+      const out = [h, ...near.sort((p, q) => dist(p) - dist(q))];
+      for (const p of out) this.kill(p, this.alive.length);
       this.booms++;
       this.events.push({ e: "boom", at: this.t, b: b.id, i: h.idx, x: h.x, y: h.y, out: out.map((p) => p.idx) });
       // 휘말린 사람이 다른 폭탄을 들고 있었으면 그 폭탄은 가까운 사람에게
@@ -393,6 +395,7 @@ export class BombGame {
     this.events.push({ e: "pass", at: this.t, b: b.id, i: b.h, j: q.idx });
     b.h = q.idx;
     q.stun = this.t + R.stunSec;
+    q.lock = this.t + R.holdLockSec;
   }
   private slips() {
     this.peels = this.peels.filter((q) => this.t < q.at + R.peelLifeSec);

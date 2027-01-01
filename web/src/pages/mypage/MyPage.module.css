@@ -20,6 +20,55 @@
 .whoText .muted {
   font-size: 13px;
 }
+.account {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+.switchSteps {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+}
+.switchSteps li {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 14px;
+  padding: 14px;
+  border: 1px solid var(--c-border);
+  border-radius: var(--r-md);
+  counter-increment: step;
+}
+.switchSteps li::before {
+  content: counter(step);
+  font: 400 34px/1 var(--font-num);
+  color: var(--c-text-3);
+}
+.switchSteps div {
+  display: grid;
+  gap: 3px;
+}
+.switchSteps span {
+  color: var(--c-text-2);
+  font-size: 14px;
+}
+.switchNote {
+  margin: 12px 0 0;
+  font-size: 13px;
+}
+@media (max-width: 480px) {
+  .switchSteps li {
+    grid-template-columns: auto 1fr;
+  }
+  .switchSteps li > :last-child {
+    grid-column: 1 / -1;
+  }
+}
 .name {
   font-size: 20px;
   font-weight: 800;

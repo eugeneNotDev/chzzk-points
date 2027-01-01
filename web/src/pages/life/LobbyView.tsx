@@ -77,7 +77,10 @@ export function LobbyView({ lobby, onStart, onResume, onReport, onDex }: {
           </div>
           {lobby.playing ? (
             <button type="button" className="btn btn-primary btn-lg btn-block" onClick={() => onResume(lobby.playing!)}>
-              {worldLabel(lobby.playing)} 우진 이어서 키우기 · {lobby.playing.age}세
+              <span>
+                {worldLabel(lobby.playing)} · {lobby.playing.age}세<br />
+                이어서 키우기
+              </span>
               <ArrowRight size={16} aria-hidden="true" />
             </button>
           ) : (

@@ -11,6 +11,7 @@ import { useCloset } from "../../lib/wolfCloset";
 import { Closet, useLook } from "../wolf/Closet";
 import { loadChars, type CharAssets } from "../wolf/sprites";
 import { BombEngine } from "./engine";
+import { preloadName } from "./font";
 import { HowTo } from "./HowTo";
 import { LastResult, ResultPanel } from "./Ranks";
 import { getSettings, setSettings, TOUCH, useSettings } from "./settings";
@@ -96,6 +97,8 @@ function StageView({ watch = false }: { watch?: boolean }) {
       engine.current = null;
     };
   }, [watch, set.quality]);
+  const names = st.players.map((p) => p.n).join("");
+  useEffect(() => preloadName(names), [names]);
   const box = useRef<HTMLElement>(null);
   // 폰에서 화면을 가득 채운 동안 뒤 페이지가 밀리지 않게
   useEffect(() => {

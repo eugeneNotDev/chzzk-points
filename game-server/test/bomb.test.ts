@@ -32,13 +32,14 @@ for (let s = 1; s <= 60; s++) {
   ok(r.g.phase === "end" && r.g.result, `${n}명 판이 끝남`);
   const pl = r.g.result!.players;
   ok(pl.length === n && pl.filter((p) => p.place === 1).length === 1, `${n}명: 우승자 한 명 (${pl.map((p) => p.place)})`);
-  ok(pl.every((p) => p.place >= 1 && p.place <= n), "등수 범위");
+  ok(pl.every((p, i) => p.place === i + 1), "등수는 겹치지 않고 1등부터 차례로");
   ok(r.maxB <= 2 && (n >= 8 ? r.maxB === 2 : r.maxB === 1), `${n}명 폭탄 수 ${r.maxB}`);
   const gets = new Map(r.evs.filter((e) => e.e === "get").map((e) => [(e as { b: number }).b, e.at]));
   for (const b of booms) { const f = b.at - gets.get((b as { b: number }).b)!; ok(f >= 14.99 && f <= 30.1, `15~30초 안에 터짐 ${f.toFixed(1)}`); }
   // 받은 직후 바로 되돌려주지 못함
   const ps = r.evs.filter((e) => e.e === "pass") as Extract<Ev, { e: "pass" }>[];
-  for (let i = 1; i < ps.length; i++) for (let k = i - 1; k >= 0 && ps[i].at - ps[k].at < 1.25; k--) if (ps[k].b === ps[i].b) ok(!(ps[i].j === ps[k].i) || booms.some((b) => Math.abs(b.at - ps[i].at) < 0.01), "방금 넘긴 사람에게 안 돌아감");
+  for (let i = 1; i < ps.length; i++) for (let k = i - 1; k >= 0 && ps[i].at - ps[k].at < BOMB.immuneSec - 0.05; k--) if (ps[k].b === ps[i].b) ok(!(ps[i].j === ps[k].i) || booms.some((b) => Math.abs(b.at - ps[i].at) < 0.01), "방금 넘긴 사람에게 안 돌아감");
+  for (let i = 1; i < ps.length; i++) { const l = ps.slice(0, i).filter((q) => q.b === ps[i].b).at(-1); if (l) ok(ps[i].at - l.at >= BOMB.holdLockSec - 0.01 || booms.some((b) => Math.abs(b.at - ps[i].at) < 0.01) || r.evs.some((e) => e.e === "gone"), "받자마자 못 넘김"); }
   if (n === 10) secs.push(r.sec);
 }
 secs.sort((a, b) => a - b); console.log(`10명 한 판 ${(secs[0] / 60).toFixed(1)}~${(secs[secs.length - 1] / 60).toFixed(1)}분, 중간 ${(secs[secs.length >> 1] / 60).toFixed(1)}분`);

@@ -1,5 +1,6 @@
 // 폭탄 돌리기 — 게임 위에 뜨는 글자들(자막 띠, 폭탄 든 사람, 생존 수, 화면 밖 폭탄, 대시·바나나 버튼).
 // 매 프레임 바뀌는 게 많아서 React 대신 직접 요소를 만들어 고침. 모양은 Bomb.module.css
+import { plain } from "./font";
 import styles from "./Bomb.module.css";
 
 export type Part = { s: string; z: number; c?: "gold" | "soft" | "red" | "brown"; thin?: boolean };
@@ -67,6 +68,7 @@ export class Hud {
         c.parts.forEach((p, i) => {
           const s = el("span", `${p.thin ? styles.capThin : ""} ${p.c ? styles[`c_${p.c}`] : ""}`, row);
           s.textContent = p.s;
+          if (!p.thin && plain(p.s)) s.classList.add(styles.plain);
           s.style.fontSize = `calc(${p.z} * var(--u))`;
           s.style.animationDelay = `${0.06 + i * 0.05}s`;
         });
@@ -91,6 +93,7 @@ export class Hud {
       if (q.key !== c.key) {
         q.key = c.key;
         q.name.textContent = c.name;
+        q.name.classList.toggle(styles.plain, plain(c.name));
         q.box.classList.toggle(styles.chipMe, c.me);
         q.box.getAnimations().forEach((a) => a.cancel());
         q.box.animate([{ scale: "0.8", filter: "brightness(2.2)" }, { scale: "1.06", offset: 0.5 }, { scale: "1", filter: "none" }], { duration: 420, easing: "ease-out" });

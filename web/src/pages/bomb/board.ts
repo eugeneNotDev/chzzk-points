@@ -1,4 +1,5 @@
 // 폭탄 돌리기 — 무대 뒤 전광판 그림(300×52 도트 기준). 글자는 Black Han Sans
+import { PLAIN, plain } from "./font";
 import { easeOut, back, hash, mk, mx, type RGB } from "./util";
 
 export const LED_W = 300, LED_H = 52;
@@ -38,15 +39,15 @@ export function createBoard(scale: number, dotted: boolean) {
     for (let y = scale - 1; y < dots.height; y += scale) g.fillRect(0, y, dots.width, 1);
     for (let x = scale - 1; x < dots.width; x += scale) g.fillRect(x, 0, 1, dots.height);
   }
-  const font = (z: number) => `400 ${z * 1.1}px ${LED_FONT}, sans-serif`;
+  const font = (z: number, s: string) => (plain(s) ? `900 ${z * 0.98}px ${PLAIN}` : `400 ${z * 1.1}px ${LED_FONT}, sans-serif`);
   const text = (s: string, x: number, y: number, z: number, c: RGB, al: CanvasTextAlign = "left") => {
-    L.font = font(z);
+    L.font = font(z, s);
     L.textAlign = al;
     L.fillStyle = mk(c);
     L.fillText(s, x, y);
   };
   const wid = (s: string, z: number) => {
-    L.font = font(z);
+    L.font = font(z, s);
     return L.measureText(s).width;
   };
   const fit = (s: string, max: number, z: number) => {
@@ -161,8 +162,9 @@ export function createBoard(scale: number, dotted: boolean) {
         face(f, fx, 2);
         const tx = fx + (wide ? 30 : 21), mw = xe - tx - (wide ? 8 : 3), sl = (1 - easeOut(f.age / 0.22)) * 40, YL: RGB = [255, 232, 120];
         if (wide && shout) {
-          const tail = "님에게 폭탄!", z = fit(f.name + tail, mw, 33), w1 = wid(f.name, z), X = tx + (mw - w1 - wid(tail, z)) / 2 + sl;
-          text(f.name + tail, X + 1.2, 39.2, z, [90, 6, 26]);
+          const tail = "님에게 폭탄!", z = Math.min(33, (33 * mw) / (wid(f.name, 33) + wid(tail, 33))), w1 = wid(f.name, z), X = tx + (mw - w1 - wid(tail, z)) / 2 + sl;
+          text(f.name, X + 1.2, 39.2, z, [90, 6, 26]);
+          text(tail, X + w1 + 1.2, 39.2, z, [90, 6, 26]);
           text(f.name, X, 38, z, YL);
           text(tail, X + w1, 38, z, WT);
         } else {

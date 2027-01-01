@@ -4,7 +4,7 @@ import { Modal } from "../../components/ui";
 import { Pagination } from "../../components/Pagination";
 import { TitleText } from "../../components/TitlePlate";
 import { apiFetch } from "../../lib/auth";
-import { API } from "../../lib/config";
+import { API, OWNER_CHANNEL_ID } from "../../lib/config";
 import { adminCall, fmtDateTime, num, type UserDetail } from "../../lib/admin";
 import { LogRow } from "./LogRow";
 import { useBalancesById } from "../../lib/balances";
@@ -54,6 +54,15 @@ export function UserDetailModal({ channelId, onClose, onChanged }: { channelId: 
                 <strong className="num">{num(d.maxBalanceReached)}P</strong>
                 <span>역대 최고 보유</span>
               </div>
+              {d.level && (
+                <div>
+                  <strong>레벨 {channelId === OWNER_CHANNEL_ID ? "알파" : d.level.level}</strong>
+                  <span className="num">
+                    {num(d.level.xp)}
+                    {d.level.to !== null && ` / ${num(d.level.to)}`} XP
+                  </span>
+                </div>
+              )}
               <div>
                 <strong className="num">{num(d.attendanceCount)}회</strong>
                 <span>출석체크</span>

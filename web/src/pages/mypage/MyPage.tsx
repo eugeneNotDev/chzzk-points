@@ -3,13 +3,14 @@ import { SkelInline } from "../../components/Skeleton";
 import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
+import { ArrowLeftRight, LogOut } from "lucide-react";
 import { AppInstallCard } from "../../components/AppInstallCard";
 import { Avatar } from "../../components/Avatar";
 import { Card } from "../../components/Card";
 import { TitleText } from "../../components/TitlePlate";
 import { SpecialTitleLine } from "../../components/TitleBadge";
-import { LoginNeeded, PageHead } from "../../components/ui";
-import { apiFetch, getChannelId, useAuth } from "../../lib/auth";
+import { LoginNeeded, Modal, PageHead } from "../../components/ui";
+import { apiFetch, getChannelId, logout, startLogin, useAuth } from "../../lib/auth";
 import { API } from "../../lib/config";
 import { useMe, useTitles, type Me } from "../../lib/queries";
 import styles from "./MyPage.module.css";
@@ -67,6 +68,7 @@ export default function MyPage() {
           <div className={styles.whoText}>
             <span className={styles.name}>{profile?.channelName || auth.channelName || <SkelInline w={110} h={20} />}</span>
             <span className="muted">치지직 계정으로 로그인됨</span>
+            <AccountButtons />
           </div>
         </div>
         <MyLevel level={profile ? (profile.level ?? null) : undefined} />
@@ -108,6 +110,45 @@ export default function MyPage() {
           <PointsLog />
         </div>
       </div>
+    </div>
+  );
+}
+
+// 계정 바꾸기·로그아웃 — 치지직 로그인은 그 브라우저에 로그인된 네이버 계정으로 바로 이어져서, 다른 계정을 쓰려면 네이버부터 로그아웃해야 함
+function AccountButtons() {
+  const { channelName } = useAuth();
+  const [open, setOpen] = useState(false);
+  return (
+    <div className={styles.account}>
+      <button type="button" className="btn btn-ghost btn-sm" onClick={() => setOpen(true)} aria-haspopup="dialog">
+        <ArrowLeftRight size={15} aria-hidden="true" /> 계정 바꾸기
+      </button>
+      <button type="button" className="btn btn-ghost btn-sm" onClick={logout}>
+        <LogOut size={15} aria-hidden="true" /> 로그아웃
+      </button>
+      <Modal open={open} onClose={() => setOpen(false)} title="계정 바꾸기" subtitle={channelName ? `지금 계정 · ${channelName}` : undefined}>
+        <ol className={styles.switchSteps}>
+          <li>
+            <div>
+              <b>네이버에서 로그아웃하기</b>
+              <span>새 창이 열리면 지금 계정을 로그아웃해 주세요.</span>
+            </div>
+            <a className="btn btn-ghost" href="https://www.naver.com" target="_blank" rel="noopener">
+              네이버 열기
+            </a>
+          </li>
+          <li>
+            <div>
+              <b>바꿀 계정으로 로그인하기</b>
+              <span>네이버에 다른 계정으로 로그인하면 팬보드로 돌아와요.</span>
+            </div>
+            <button type="button" className="btn btn-primary" onClick={startLogin}>
+              다시 로그인
+            </button>
+          </li>
+        </ol>
+        <p className={`muted ${styles.switchNote}`}>1번을 건너뛰면 지금 계정으로 다시 로그인돼요. 포인트와 레벨은 계정마다 따로 저장돼요.</p>
+      </Modal>
     </div>
   );
 }

@@ -1,7 +1,7 @@
 // 홈(베타, 팬카페 스타일) — 오늘 방송 + 이번 주 편성, 오늘 받을 포인트(티켓), 이번 달 랭킹, 공지.
-import { useState, type CSSProperties, type FormEvent } from "react";
-import { Link, useNavigate } from "react-router-dom";
-import { useQuery } from "@tanstack/react-query";
+import { type CSSProperties } from "react";
+import { Link } from "react-router-dom";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { EmojiTitle } from "../components/ui";
 import { LoadError } from "../components/LoadError";
 import { RankingList } from "../components/RankingList";
@@ -17,6 +17,8 @@ import { useBroadcastStatus } from "../lib/queries";
 import { useTableRefetch } from "../lib/realtime";
 import { todayGame } from "../lib/rotation";
 import { supabase } from "../lib/supabase";
+import { useAdminUserModal } from "../pages/admin/useAdminUserModal";
+import { useStreamCode } from "../pages/attendance/useStreamCode";
 import { Podium } from "../pages/Ranking";
 import { NewMonth } from "./NewMonth";
 import { Ticket } from "./Ticket";
@@ -115,24 +117,24 @@ function Onair() {
 }
 
 function CodeTicket() {
-  const [code, setCode] = useState("");
-  const nav = useNavigate();
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
-    // 카드 뽑기 코드도 있어서 받는 화면은 출석체크 한 곳으로 — 코드를 넘기면 거기서 바로 입력됨
-    nav("/attendance.html", { state: code.trim() ? { code: code.trim() } : null });
-  };
+  const { code, setCode, busy, result, submit, picker } = useStreamCode(false);
   return (
-    <form className="cf-tk cf-tk-dark" onSubmit={submit} autoComplete="off">
-      <label className="cf-tk-main cf-tk-code">
-        <span>방송 코드</span>
-        <input value={code} onChange={(e) => setCode(e.target.value)} placeholder="코드를 적어주세요" maxLength={30} />
-      </label>
-      <button type="submit" className="cf-tk-stub">
-        <b>받기</b>
-        <span>방송 화면의 코드</span>
-      </button>
-    </form>
+    <>
+      <form className="cf-tk cf-tk-dark" onSubmit={submit} autoComplete="off">
+        <label className="cf-tk-main cf-tk-code">
+          {/* 결과는 이름 자리에 바로 */}
+          <span role="status" data-tone={!result ? undefined : !result.ok ? "err" : result.neutral ? undefined : "ok"}>
+            {!result ? "방송 코드" : result.points != null ? `+${fmt(result.points)}P ${result.text}` : result.text}
+          </span>
+          <input value={code} onChange={(e) => setCode(e.target.value)} placeholder="코드를 적어주세요" aria-label="방송 코드" maxLength={20} autoCapitalize="characters" spellCheck={false} />
+        </label>
+        <button type="submit" className="cf-tk-stub" disabled={busy}>
+          <b>{busy ? "확인 중" : "받기"}</b>
+          <span>방송 화면의 코드</span>
+        </button>
+      </form>
+      {picker}
+    </>
   );
 }
 
@@ -164,6 +166,8 @@ function MonthRanking() {
   const q = useRanking(50);
   const s = useSeason();
   const { channelId } = useAuth();
+  const qc = useQueryClient();
+  const admin = useAdminUserModal(() => void qc.invalidateQueries({ queryKey: ["ranking"] }));
   useTableRefetch("ranking_pings", [["ranking"]], { event: "INSERT", minIntervalMs: 8000, settleMs: 800 });
   const rows = q.data ?? [];
   const mine = rows.findIndex((r) => isMyRankingRow(r, channelId));
@@ -178,8 +182,9 @@ function MonthRanking() {
       {q.isLoading && <SkeletonList rows={7} variant="rank" />}
       {q.isError && <LoadError what="랭킹" onRetry={() => q.refetch()} />}
       {q.data?.length === 0 && <NewMonth month={s.month} />}
-      {rows.length > 0 && <Podium rows={rows} />}
-      <RankingList rows={rows.slice(3, mine > 5 ? 6 : 7)} start={3} />
+      {rows.length > 0 && <Podium rows={rows} onAdminClick={admin.open} />}
+      <RankingList rows={rows.slice(3, mine > 5 ? 6 : 7)} start={3} onAdminClick={admin.open} />
+      {admin.element}
       {mine > 5 && (
         <Link to="/ranking.html" className="cf-mine">
           <b className="num">{mine + 1}</b>

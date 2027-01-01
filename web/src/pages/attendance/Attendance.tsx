@@ -3,7 +3,6 @@
 //  - 방송 코드: 방송에서 알려준 코드를 정해진 시간 안에 입력하면 포인트. 카드 뽑기 코드면 카드 고르는 팝업이 뜸(CardPickModal).
 import { SkelInline } from "../../components/Skeleton";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, ChevronLeft, ChevronRight, Ticket } from "lucide-react";
 import { Card } from "../../components/Card";
@@ -15,7 +14,7 @@ import { fmt, WEEK_KO } from "../../lib/format";
 import { supabase } from "../../lib/supabase";
 import { fireConfetti } from "../../lib/confetti";
 import { StreakFlame } from "./StreakFlame";
-import { CardPickModal, type PendingCard } from "./CardPickModal";
+import { useStreamCode } from "./useStreamCode";
 import styles from "./Attendance.module.css";
 
 type MonthData = {
@@ -34,14 +33,6 @@ type CheckinResult = MonthData & { pointsEarned: number; bonus: number; mileston
 
 const kstToday = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
 const pad = (n: number) => String(n).padStart(2, "0");
-
-const CODE_ERRORS: Record<string, string> = {
-  invalid_code: "없는 코드예요. 다시 확인해 주세요.",
-  expired: "이미 끝난 코드예요.",
-  sold_out: "아쉽지만 선착순 인원이 다 찼어요.",
-  already_redeemed: "이미 받은 코드예요.",
-  too_many_attempts: "틀린 코드를 너무 많이 입력했어요. 잠시 후 다시 시도해 주세요.",
-};
 
 export default function Attendance() {
   const { isLoggedIn, channelId } = useAuth();
@@ -331,74 +322,7 @@ function ProgressRow({ label, left, every, soon }: { label: string; left: number
 
 function CodeCard() {
   const { isLoggedIn } = useAuth();
-  const qc = useQueryClient();
-  const [code, setCode] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [result, setResult] = useState<{ ok: boolean; text: string; points?: number; neutral?: boolean; waiting?: boolean } | null>(null);
-  const [cardPick, setCardPick] = useState<PendingCard | null>(null);
-
-  useEffect(() => {
-    if (!isLoggedIn) {
-      setResult(null);
-      setCardPick(null);
-      return;
-    }
-    // 입력만 하고 안 고른 카드가 있으면 다시 띄움
-    let alive = true;
-    apiFetch<{ pending: PendingCard | null }>(API.streamCode, { body: { action: "pending" } })
-      .then((r) => {
-        if (alive && r.pending) setCardPick(r.pending);
-      })
-      .catch(() => {});
-    return () => {
-      alive = false;
-    };
-  }, [isLoggedIn]);
-
-  // 홈의 방송 코드 티켓에서 적고 넘어온 코드 — 한 번만 바로 입력하고 주소 기록에선 지움(뒤로 왔을 때 또 입력되지 않게)
-  const passed = (useLocation().state as { code?: string } | null)?.code;
-  const nav = useNavigate();
-  useEffect(() => {
-    if (!passed) return;
-    nav(".", { replace: true, state: null });
-    setCode(passed);
-    if (isLoggedIn) void submit(undefined, passed);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [passed]);
-
-  async function submit(e?: React.FormEvent, from = code) {
-    e?.preventDefault();
-    const c = from.trim();
-    if (!c) return setResult({ ok: false, text: "코드를 입력해 주세요." });
-    setBusy(true);
-    setResult(null);
-    try {
-      const data = await apiFetch<{ points?: number; rank: number; maxUses: number | null; balance: number; card?: boolean; codeId?: number; code?: string; cardCount?: number }>(
-        API.streamCode,
-        { body: { code: c } },
-      );
-      setCode("");
-      if (data.card && data.codeId && data.cardCount) {
-        setResult({ ok: true, neutral: true, waiting: true, text: "카드 뽑기 코드예요! 카드를 한 장 골라주세요." });
-        setCardPick({ codeId: data.codeId, code: data.code ?? c.toUpperCase(), cardCount: data.cardCount });
-        return;
-      }
-      // 포인트가 없는 응답(예전 이스터에그 코드 등)은 새 사이트에선 없는 코드로 취급
-      if (data.points == null) {
-        setResult({ ok: false, text: CODE_ERRORS.invalid_code });
-        return;
-      }
-      const rankText = data.maxUses ? `선착순 ${fmt(data.maxUses)}명 중 ${fmt(data.rank)}번째` : `${fmt(data.rank)}번째로 받았어요`;
-      setResult({ ok: true, points: data.points, text: `받았어요! ${rankText}` });
-      qc.invalidateQueries({ queryKey: ["me"] });
-    } catch (err) {
-      if (err instanceof ApiError && (err.status === 401 || err.status === 403)) return;
-      const k = err instanceof ApiError ? String(err.body.error ?? "") : "";
-      setResult({ ok: false, text: CODE_ERRORS[k] || "코드 입력에 실패했어요. 다시 시도해 주세요." });
-    } finally {
-      setBusy(false);
-    }
-  }
+  const { code, setCode, busy, result, submit, picker } = useStreamCode(true);
 
   return (
     <Card title={<span className={styles.codeTitle}><Ticket size={18} aria-hidden="true" /> 방송 코드</span>}>
@@ -431,19 +355,7 @@ function CodeCard() {
           <span>{result.text}</span>
         </div>
       )}
-      <CardPickModal
-        pending={cardPick}
-        onClose={() => {
-          setCardPick(null);
-          // 안 고르고 닫았으면 나중에 다시 고를 수 있다고 알려줌
-          setResult((r) => (r?.waiting ? { ok: true, neutral: true, text: "카드는 이 페이지에 다시 들어오면 고를 수 있어요." } : r));
-        }}
-        onPicked={(points) => {
-          setResult(points > 0 ? { ok: true, points, text: "카드 뽑기 당첨!" } : { ok: true, neutral: true, text: "꽝이에요. 다음 코드를 노려보세요." });
-          if (points > 0) qc.invalidateQueries({ queryKey: ["me"] });
-        }}
-      />
-
+      {picker}
     </Card>
   );
 }
