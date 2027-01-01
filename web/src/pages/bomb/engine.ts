@@ -912,7 +912,7 @@ export class BombEngine {
 
   // 객석은 카메라와 상관없이 한 장에 미리 그려 두고(초당 몇 번만) 매 프레임엔 붙이기만 함
   private drawCrowd(t: number, cheer: boolean, v: View) {
-    const X0 = -210, Y0 = 84, CW = 850, CH = 360, [c, g] = this.crowd, k = this.hq ? 1 : 0.6, top = 262;
+    const X0 = -210, Y0 = 56, CW = 850, CH = 388, [c, g] = this.crowd, k = 1, top = 262;
     // 무대 가까이만 보일 땐 객석이 화면에 없음
     if (v.ox > this.aisle[0] && v.ox + v.vw < this.aisle[1] && v.oy + v.vh < top) return;
     if (c.width !== Math.ceil(CW * k)) {
@@ -926,22 +926,27 @@ export class BombEngine {
       g.setTransform(1, 0, 0, 1, 0, 0);
       g.clearRect(0, 0, c.width, c.height);
       g.setTransform(k, 0, 0, k, -X0 * k, -Y0 * k);
-      g.imageSmoothingEnabled = true;
+      g.imageSmoothingEnabled = false;
       const C: RGB[] = [[90, 200, 255], [255, 90, 170], [255, 214, 90], [130, 255, 190]];
       for (const s of this.seats) {
         // 화면 밖 자리는 건너뜀(카메라가 조금 움직여도 비지 않게 넉넉히)
         if (s.x < v.ox - 70 || s.x > v.ox + v.vw + 70 || s.y < v.oy - 40 || s.y > v.oy + v.vh + 70) continue;
-        const r = hash(s.k), j = cheer ? Math.abs(Math.sin(t * 7 + r * 6)) * 4 : Math.max(0, Math.sin(t * 2.4 + r * 6)) * 1.3, z = s.row ? 1.35 : 1, y = s.y - j;
-        g.drawImage(fan(s.k), s.x - 10 * z, y - 20 * z, 20 * z, 22 * z);
+        const r = hash(s.k), j = cheer ? Math.abs(Math.sin(t * 7 + r * 6)) * 4 : Math.max(0, Math.sin(t * 2.4 + r * 6)) * 1.3, x = Math.round(s.x), y = Math.round(s.y - j), sh = fan(s.k);
+        // 양옆은 얼굴이 보이고, 앞줄은 뒷모습(옆모습은 귀만 보여서 양인지 모르겠음)
+        const d = s.row ? 1 : 3, side = hash(s.k + 3) < 0.5 ? -1 : 1;
+        if (sh) g.drawImage(sh, (d * 6 + (Math.floor(t * 5 + r * 6) % 6)) * 16, 0, 16, 32, x - 8, y - 24, 16, 32);
         if (r < (this.hq ? 0.42 : 0.66)) continue;
-        const a = Math.sin(t * (cheer ? 9 : 3.2) + r * 6.28) * (cheer ? 0.7 : 0.45), x0 = s.x + 5, y0 = y - 10, hx = x0 + Math.sin(a) * 9, hy = y0 - Math.cos(a) * 10, n = s.k % 4;
+        const a = Math.sin(t * (cheer ? 9 : 3.2) + r * 6.28) * (cheer ? 0.7 : 0.45), x0 = x + 7 * side, y0 = y - 5, hx = x0 + Math.sin(a) * 9, hy = y0 - Math.cos(a) * 14, n = s.k % 4;
+        // 들어 올린 손
+        g.fillStyle = "#8d83ad";
+        g.fillRect(Math.round(mix(x0, hx, 0.3)) - 1, Math.round(mix(y0, hy, 0.3)) - 1, 3, 3);
         g.globalAlpha = 0.28;
         g.drawImage(glowOf(C[n]), hx - 8, hy - 8, 16, 16);
         g.globalAlpha = 0.9;
         g.strokeStyle = STICKS[n];
-        g.lineWidth = 1.3;
+        g.lineWidth = 2;
         g.beginPath();
-        g.moveTo(mix(x0, hx, 0.35), mix(y0, hy, 0.35));
+        g.moveTo(mix(x0, hx, 0.42), mix(y0, hy, 0.42));
         g.lineTo(hx, hy);
         g.stroke();
         g.globalAlpha = 1;
@@ -949,7 +954,7 @@ export class BombEngine {
     }
     const G = this.g, s = this.cv.width / v.vw;
     G.setTransform(1, 0, 0, 1, 0, 0);
-    G.imageSmoothingEnabled = true;
+    G.imageSmoothingEnabled = false;
     G.drawImage(c, (X0 - v.ox) * s, (Y0 - v.oy) * s, CW * s, CH * s);
   }
 

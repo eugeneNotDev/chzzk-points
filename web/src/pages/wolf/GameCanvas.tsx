@@ -9,6 +9,7 @@ import { EMOTES, F, ITEM_INFO, ITEMS, live, SKILL_INFO, send, wolfState, type Ga
 import { animRect, characterSheet, frameRect, FRAME_H, FRAME_W, TILE, type Assets } from "./sprites";
 import { setBgm, setBgmNear } from "./bgm";
 import { BREAK_STAGES, breakFxDone, DOOR_V, drawBreakFx, drawBreakH, drawBreakV, drawDoorV, type BreakFx } from "./doorBreak";
+import { StuckCard, type Stuck, type StuckIcon } from "./StuckCard";
 import { drawAim, drawHook, drawHookBits, drawSpin, hookAt, hookGone, victimAt, type Hook } from "./hookFx";
 import { crackFrame, drawShreds, drawWool, maskAt, SPLIT, turnFrame, type Mask } from "./maskFx";
 import { drawBandage, drawMedFx, medAt, type Med } from "./medFx";
@@ -133,8 +134,11 @@ function makeMover(info: MapInfo) {
   return Object.assign(mover, { hit });
 }
 
-type Hint = { kind: "task" | "locker" | "inLocker" | "open" | "board" | "break" | "stuck" | "rescue" | "disarm" | "box" | "mask"; text: string } | null;
+type Hint = { kind: "task" | "locker" | "inLocker" | "open" | "board" | "break" | "stuck" | "rescue" | "disarm" | "box" | "mask"; text: string; stuck?: Stuck } | null;
 type SkillResult = "ok" | "fail" | null;
+
+const HOOKED: Stuck = { title: "갈고리에 걸렸어요!", sub: "늑대 쪽으로 끌려가요", icon: "hook", tone: "bad", end: null, dur: 1 };
+const FROZEN: Stuck = { title: "잠깐 못 움직여요", sub: "곧 다시 움직일 수 있어요", icon: "door", tone: "wait", end: null, dur: 1 };
 
 export function GameCanvas({ assets, onEvent }: Props) {
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -424,6 +428,7 @@ export function GameCanvas({ assets, onEvent }: Props) {
       hintKind.current = h?.kind ?? null;
       setHint(h);
     };
+    const stuckHint = (s: Stuck) => setHintOnce({ kind: "stuck", text: s.title + (s.end ?? ""), stuck: s });
     let shownTask: string | null = null;
     const setTaskOnce = (name: string | null) => {
       if (name === shownTask) return;
@@ -433,9 +438,17 @@ export function GameCanvas({ assets, onEvent }: Props) {
 
     let lastSprintAt = 0;
     let breakingUntil = 0;
+    let breakCard: Stuck | null = null;
     // 못 움직이는 이유(늑대 안내 문구) — 바나나·부적·소화기면 "문에 부딪혔어요" 대신 그 이유를 보여줌
-    let stunWhy = "";
+    let stunWhy: Stuck | null = null;
     let stunWhyUntil = 0;
+    // 알림판에 보일 시간은 실제 경직 시간(sec), 알림은 서버가 풀어 줄 때까지(조금 넉넉히) 유지
+    const stuckBy = (title: string, sub: string, icon: StuckIcon, tone: Stuck["tone"], sec: number) => {
+      const at = performance.now();
+      stunWhy = { title, sub, icon, tone, end: at + sec * 1000, dur: sec };
+      stunWhyUntil = at + sec * 1000 + 600;
+    };
+    let trapCard: Stuck | null = null;
     let itemKey = "";
     // 소화기 뿌린 자국(바라보는 쪽으로 퍼지는 하얀 연기) — 0.8초
     type Puff = { a: number; v: number; delay: number; size: number; drift: number };
@@ -619,8 +632,7 @@ export function GameCanvas({ assets, onEvent }: Props) {
             lunges.set(e.i, { at: now, ang });
             if (!e.hit) playSfx("swing", volAt(r[1] / 100, r[2] / 100, 0.8));
             if (!e.hit && e.i === povId) {
-              stunWhy = "헛손질! 잠깐 못 움직여요";
-              stunWhyUntil = now + 1800;
+              stuckBy("헛손질!", "잠깐 못 움직여요", "miss", "wait", rules?.whiffStunSec ?? 1.5);
             }
           }
         } else if (e.e === "catch") {
@@ -648,8 +660,7 @@ export function GameCanvas({ assets, onEvent }: Props) {
           bleedUntil.set(e.i, now + (rules?.bleedSec ?? 12) * 1000);
           if (e.i === st.you) sprint.current.until = hurtRunUntil = now + (rules?.hurtRunSec ?? 2) * 1000; // 서버도 같은 시간 동안 빨라짐
           if (e.w === povId) {
-            stunWhy = "한 대 맞혔어요!";
-            stunWhyUntil = now + 2000;
+            stuckBy("한 대 맞혔어요!", "숨 고르는 중이에요", "hit", "wait", rules?.hurtStunSec ?? 1.5);
           }
         }
         else if (e.e === "item") {
@@ -683,14 +694,12 @@ export function GameCanvas({ assets, onEvent }: Props) {
           if (e.i === st.you && e.k === "drink") sprint.current.readyAt = now;
         } else if (e.e === "exthit" && e.i === povId) {
           shakeUntil = now + 400;
-          stunWhy = "소화기를 맞았어요!";
-          stunWhyUntil = now + 2500;
+          stuckBy("소화기를 맞았어요!", "앞이 안 보여요", "ext", "bad", rules?.extStunSec ?? 1);
         } else if (e.e === "hook") {
           hook = { w: e.i, dir: e.d, sx: e.x / 100, sy: e.y / 100, t0: now, r: { wind: rules?.hookWindSec ?? 0.7, speed: rules?.hookSpeed ?? 17, range: rules?.hookRange ?? 5.5, stop: rules?.hookStopSec ?? 0.13, pull: rules?.hookPullSec ?? 0.36 }, hit: null, miss: null, heard: 0 };
           playSfx("hook-spin", nearVol(hook.sx, hook.sy, 14));
           if (e.i === povId) {
-            stunWhy = "갈고리 던지는 중…";
-            stunWhyUntil = now + 2000;
+            stuckBy("갈고리 던지는 중", "던진 방향은 못 바꿔요", "hook", "wait", hook.r.wind + hook.r.range / hook.r.speed);
           }
         } else if (e.e === "hookhit") {
           if (hook) {
@@ -704,8 +713,7 @@ export function GameCanvas({ assets, onEvent }: Props) {
             hook.miss = { at: now, len: e.d / 100 };
             if (hook.w === povId) {
               shakeUntil = now + 120;
-              stunWhy = "빗나갔어요! 잠깐 못 움직여요";
-              stunWhyUntil = now + 1300;
+              stuckBy("빗나갔어요!", "갈고리를 거두는 중이에요", "hook", "wait", rules?.hookMissSec ?? 1);
             }
           }
         } else if (e.e === "hookoff") {
@@ -715,8 +723,7 @@ export function GameCanvas({ assets, onEvent }: Props) {
           mask = { w: e.i, as: e.as, on: now, off: Infinity, shook: false };
           if (r) playSfx("mask-on", nearVol(r[1] / 100, r[2] / 100, 9)); // 가까이서만 들림
           if (e.i === povId) {
-            stunWhy = "탈 쓰는 중…";
-            stunWhyUntil = now + 900;
+            stuckBy("탈 쓰는 중", "곧 다른 사람 모습이 돼요", "mask", "wait", rules?.maskOnSec ?? 0.6);
           }
         } else if (e.e === "unmask") {
           const r = rowOf(e.i);
@@ -731,8 +738,7 @@ export function GameCanvas({ assets, onEvent }: Props) {
         } else if (e.e === "trap") {
           playSfx("trap-set", volAt(e.x / 100, e.y / 100));
           if (e.i === povId) {
-            stunWhy = "덫 까는 중…";
-            stunWhyUntil = now + 1200;
+            stuckBy("덫 까는 중", "다 깔 때까지 못 움직여요", "trap", "wait", rules?.trapPlaceSec ?? 1);
           }
         } else if (e.e === "search") {
           const l = info.lockers[e.l];
@@ -756,8 +762,7 @@ export function GameCanvas({ assets, onEvent }: Props) {
           playSfx("charm", r ? volAt(r[1] / 100, r[2] / 100) : 0.8);
           if (e.w === st.you || e.i === st.you) shakeUntil = now + 450;
           if (e.w === povId) {
-            stunWhy = "부적에 튕겨났어요!";
-            stunWhyUntil = now + 3000;
+            stuckBy("부적에 튕겨났어요!", "상대가 부적을 갖고 있었어요", "charm", "bad", rules?.charmStunSec ?? 1.5);
           }
         }
         if (e.e === "hide" && e.i === st.you) {
@@ -793,10 +798,13 @@ export function GameCanvas({ assets, onEvent }: Props) {
           if (e.i === st.you) {
             shakeUntil = now + 500;
             breakingUntil = 0;
-            stunWhyUntil = 0; // 문에 부딪힘(이유 문구 대신 기본 문구)
+            stuckBy("문에 부딪혔어요!", "잠깐 못 움직여요", "door", "bad", rules?.boardStunSec ?? 2);
           }
         } else if (e.e === "breaking") {
-          if (e.i === st.you) breakingUntil = now + (rules?.boardBreakSec ?? 2.5) * 1000;
+          if (e.i === st.you) {
+            breakingUntil = now + (rules?.boardBreakSec ?? 2.5) * 1000;
+            breakCard = { title: "문 부수는 중", sub: "다 부술 때까지 못 움직여요", icon: "hammer", tone: "wait", end: breakingUntil, dur: rules?.boardBreakSec ?? 2.5 };
+          }
           breaking.set(e.k, { i: e.i, at: now, until: now + (rules?.boardBreakSec ?? 2.5) * 1000, hitAt: 0, n: 0, stage: 0, dir: 1 });
         }
         onEventRef.current(e);
@@ -2203,12 +2211,15 @@ export function GameCanvas({ assets, onEvent }: Props) {
       }
       else if (!iAmWolf && me && trappedSet.has(me.idx)) {
         const tp = trappedSet.get(me.idx)!;
-        setHintOnce({ kind: "stuck", text: tp.prog > 0 ? "동료가 풀어 주는 중…" : `덫에 걸렸어요 · ${Math.ceil(tp.left)}초 뒤 빠져나와요` });
+        const help = tp.prog > 0, end = now + tp.left * 1000;
+        if (help) trapCard = trapCard?.icon === "help" ? trapCard : { title: "동료가 풀어 주는 중", sub: "조금만 기다리면 풀려나요", icon: "help", tone: "good", end: now + (1 - tp.prog) * (rules?.trapRescueSec ?? 1.5) * 1000, dur: rules?.trapRescueSec ?? 1.5 };
+        else if (trapCard?.icon !== "trap" || Math.abs((trapCard.end ?? 0) - end) > 900) trapCard = { title: "덫에 걸렸어요", sub: "동료가 오면 바로 풀려나요", icon: "trap", tone: "bad", end, dur: rules?.trapEscapeSec ?? 10 };
+        stuckHint(trapCard!);
       } else if (!iAmWolf && !iAmGhost && me && !myTask && [...trappedSet].some(([i, tp]) => i !== me!.idx && Math.hypot(tp.x - me!.x, tp.y - me!.y) <= (rules?.trapRescueDist ?? 1.3)))
         setHintOnce({ kind: "rescue", text: "덫 풀어 주기" });
-      else if (!iAmWolf && !iAmGhost && me && me.flags & F.stun) setHintOnce({ kind: "stuck", text: "갈고리에 걸렸어요!" });
+      else if (!iAmWolf && !iAmGhost && me && me.flags & F.stun) stuckHint(HOOKED);
       else if (iAmWolf && me && me.flags & F.stun)
-        setHintOnce({ kind: "stuck", text: now < breakingUntil ? "문 부수는 중…" : now < stunWhyUntil ? stunWhy : "문에 부딪혔어요!" });
+        stuckHint(now < breakingUntil && breakCard ? breakCard : now < stunWhyUntil && stunWhy ? stunWhy : FROZEN);
       else if (iAmWolf && snap.mk) setHintOnce({ kind: "mask", text: snap.mk[1] ? "탈 벗는 중…" : "탈 벗기" });
       else if (iAmWolf)
         setHintOnce(nearBoard >= 0 ? { kind: "break", text: "문 부수기" } : nearLocker >= 0 ? { kind: "open", text: "사물함 열어보기" } : null);
@@ -2309,16 +2320,15 @@ export function GameCanvas({ assets, onEvent }: Props) {
       </div>
 
       {/* 가까운 임무·사물함 안내 */}
-      {hint && !taskName && (
-        <div className={`${styles.hint} ${hint.kind === "open" || hint.kind === "break" || hint.kind === "mask" || hint.kind === "stuck" ? styles.hintWolf : ""}`} key={hint.kind + hint.text}>
-          {hint.kind !== "stuck" && (
-            <kbd className={styles.key}>
-              {(() => {
-                const hide = hint.kind === "locker" || hint.kind === "inLocker" || hint.kind === "open";
-                return TOUCH ? (hide ? "숨기" : "임무") : keyLabel(getSettings().keys.act);
-              })()}
-            </kbd>
-          )}
+      {hint?.stuck && !taskName && <StuckCard key={hint.stuck.title} s={hint.stuck} />}
+      {hint && !hint.stuck && !taskName && (
+        <div className={`${styles.hint} ${hint.kind === "open" || hint.kind === "break" || hint.kind === "mask" ? styles.hintWolf : ""}`} key={hint.kind + hint.text}>
+          <kbd className={styles.key}>
+            {(() => {
+              const hide = hint.kind === "locker" || hint.kind === "inLocker" || hint.kind === "open";
+              return TOUCH ? (hide ? "숨기" : "임무") : keyLabel(getSettings().keys.act);
+            })()}
+          </kbd>
           <div className={styles.hintText}>
             {hint.kind === "task" && <small>눌러서 임무 시작</small>}
             {hint.kind === "inLocker" && <small>{TOUCH ? "숨기를 누르면 나가요" : `${keyLabel(getSettings().keys.act)}를 누르면 나가요`}</small>}

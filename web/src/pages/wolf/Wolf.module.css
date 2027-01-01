@@ -1450,6 +1450,96 @@
 .hintWolf {
   border-color: rgba(255, 90, 100, 0.35);
 }
+/* 못 움직일 때 알림판(StuckCard.tsx) */
+.stuck {
+  --sc: 255, 190, 92;
+  position: absolute;
+  left: 50%;
+  bottom: 28px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  box-sizing: border-box;
+  min-width: min(340px, calc(100% - 32px));
+  max-width: calc(100% - 32px);
+  padding: 12px 20px 16px 14px;
+  border: 1px solid rgba(var(--sc), 0.45);
+  border-radius: 12px;
+  background:
+    linear-gradient(90deg, rgba(var(--sc), 0.2), rgba(var(--sc), 0.04) 60%),
+    linear-gradient(#1b1722, #0c0b12);
+  box-shadow: 0 12px 30px -8px rgba(0, 0, 0, 0.9);
+  color: #f1f4f6;
+  overflow: hidden;
+  pointer-events: none;
+  transform: translateX(-50%);
+  animation: stuckIn 0.18s var(--ease-out);
+}
+.stuck[data-tone="bad"] {
+  --sc: 255, 92, 104;
+}
+.stuck[data-tone="good"] {
+  --sc: 76, 224, 160;
+}
+.stuckIcon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  background: rgba(var(--sc), 0.16);
+  color: rgb(var(--sc));
+}
+.stuckText {
+  display: grid;
+  flex: 1;
+  gap: 3px;
+  min-width: 0;
+}
+.stuckText strong {
+  font-size: 18px;
+  font-weight: 800;
+  line-height: 1.2;
+}
+.stuckText small {
+  color: #b9bccb;
+  font-size: 13px;
+  line-height: 1.3;
+}
+.stuckTime {
+  flex: none;
+  min-width: 52px;
+  color: rgb(var(--sc));
+  font-size: 14px;
+  font-weight: 800;
+  text-align: right;
+}
+.stuckTime b {
+  margin-right: 2px;
+  font-size: 28px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+.stuckBar {
+  position: absolute;
+  inset: auto 0 0;
+  height: 4px;
+  background: rgba(255, 255, 255, 0.1);
+}
+.stuckBar i {
+  display: block;
+  height: 100%;
+  background: rgb(var(--sc));
+  transform-origin: left center;
+}
+@keyframes stuckIn {
+  from {
+    opacity: 0;
+    transform: translateX(-50%) translateY(8px);
+  }
+}
 .key {
   display: grid;
   place-items: center;
@@ -1682,6 +1772,7 @@
     display: none;
   }
   .hint,
+  .stuck,
   .task {
     bottom: 170px;
   }
@@ -2860,6 +2951,7 @@
   }
   /* 임무·안내는 아래 가운데(조이스틱과 버튼 사이)에 작게 */
   .game:not(.watchUi) .hint,
+  .game:not(.watchUi) .stuck,
   .game:not(.watchUi) .task {
     bottom: 10px;
     transform: translateX(-50%) scale(0.8);

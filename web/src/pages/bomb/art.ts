@@ -151,23 +151,19 @@ export function disc(g: CanvasRenderingContext2D, x: number, y: number, r: numbe
   }
 }
 
-// 객석 — 어두운 양 머리 윤곽(네루들). 몇 가지를 섞어 씀
-const FANS = [0, 1, 2, 3].map((v) => {
-  const [c, g] = newCanvas(20, 22);
-  const ink = (light: string, dark: string, up: number) => {
-    const d = (x: number, y: number, r: number, f: string) => disc(g, x, y - up, r, f);
-    for (const [x, y, r] of [[10, 8, 6], [5, 9, 4], [15, 9, 4], [7, 5, 4], [13, 5, 4], [10, 20, 8]]) d(x, y, r + (v & 1 ? 0.4 : 0), light);
-    d(10, 11, 4.4, dark);
-    if (v < 2) {
-      d(3, 11, 2, dark);
-      d(17, 11, 2, dark);
-    } else {
-      d(4, 4, 2, dark);
-      d(16, 4, 2, dark);
-    }
-  };
-  ink("#2a3054", "#11142a", 0.9);
-  ink("#191d38", "#0b0d1e", 0);
+// 객석의 네루들 — 옷장의 양털 후드를 입은 모습 그대로(어두운 조명 아래). 줄마다 밝기만 조금 다름
+const FAN_LOOKS: Look[] = [0, 1, 2, 3].map((body) => ({ body, eyes: 0, outfit: 135, hair: 0, acc: -1, skin: -1, oc: 0, hc: 0, ac: 0 }));
+const fans = new Map<number, HTMLCanvasElement>();
+export function fan(k: number): HTMLCanvasElement | null {
+  const n = Math.floor(hash(k) * 12) % 12, had = fans.get(n);
+  if (had) return had;
+  const sh = sheetOf(FAN_LOOKS[n % 4]);
+  if (!sh) return null;
+  const [c, g] = newCanvas(sh.width, 32);
+  g.drawImage(sh, 0, 0);
+  g.globalCompositeOperation = "source-atop";
+  g.fillStyle = `rgba(18,20,74,${0.46 + 0.09 * Math.floor(n / 4)})`;
+  g.fillRect(0, 0, c.width, 32);
+  fans.set(n, c);
   return c;
-});
-export const fan = (k: number) => FANS[Math.floor(hash(k) * FANS.length) % FANS.length];
+}

@@ -44,7 +44,7 @@ export type Rules = {
   boardDist?: number; boardBreakSec?: number; boardStunSec?: number; doorCooldown?: number;
   boxSec?: number; boxDist?: number; extRange?: number; extAngle?: number; extSec?: number; extSlowMul?: number; medSec?: number; medDist?: number;
   hookWindSec?: number; hookSpeed?: number; hookRange?: number; hookStopSec?: number; hookPullSec?: number; hookMissSec?: number; hookCooldown?: number;
-  maskOnSec?: number; maskOffSec?: number; maskCooldown?: number;
+  extStunSec?: number; maskOnSec?: number; maskOffSec?: number; maskCooldown?: number;
   winReward?: number; ghostReward?: number; taskReward?: number; taskRewardMax?: number; ghostTaskReward?: number; ghostTaskRewardMax?: number;
   questReward?: number;
   dangerRange?: number; dangerRangeRage?: number; wolfView?: number; catchDistY?: number; whiffStunSec?: number;
