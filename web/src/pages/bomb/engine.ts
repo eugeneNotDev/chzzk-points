@@ -1054,7 +1054,8 @@ export class BombEngine {
         );
       if (da >= draw.go - 0.44) this.once(`${k}g`, () => snd.fx("get", 0.9));
     }
-    if (lobby) snd.setMusic(null);
+    // 대기실 음악은 참가한 사람에게만(방송 화면은 소리를 켜 둔 경우에만 들림)
+    if (lobby) snd.setMusic(this.obs || this.self()?.j ? "lobby" : null);
     else if (won) snd.setMusic("ready");
     else if (draw && da >= draw.s) snd.setMusic(`draw-${draw.first ? "a" : "b"}${draw.picks.length > 1 ? 2 : 1}`, 0, da - draw.s);
     else if (active) snd.setMusic("play", clamp((hot - 0.25) / 0.6));

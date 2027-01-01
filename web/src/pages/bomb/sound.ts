@@ -1,10 +1,11 @@
 // 폭탄 돌리기 — 배경음악과 효과음(public/assets/audio/bomb, scripts/make-bomb-sound.py로 만든 것).
-// 음악: 대기·탈락 뒤(ready) → 뽑는 동안(draw, 한 번만) → 폭탄이 도는 동안(play 위에 다급할수록 rush가 겹침)
+// 음악: 참가한 사람의 대기실(lobby) → 대기·탈락 뒤(ready) → 뽑는 동안(draw, 한 번만) → 폭탄이 도는 동안(play 위에 다급할수록 rush가 겹침)
 import { getSettings, onSettings } from "./settings";
 
 const FX = ["tick", "pass", "get", "boom", "dash", "slip", "roll", "lock", "count", "alarm", "fall", "win", "peel"] as const;
 export type Fx = (typeof FX)[number];
 const LAP = (32 * 4 * 60) / 132 / 4; // 반복 조각 한 바퀴(초)
+const LOBBY = (24 * 4 * 60) / 132; // 대기실 곡 한 바퀴
 const FROM = 0.2; // 조각 앞뒤에 0.25초씩 여유가 있어서 이 안쪽만 반복하면 이음새가 안 들림
 
 let ctx: AudioContext | null = null;
@@ -41,7 +42,7 @@ function ensure() {
 function loadAll() {
   if (loading || !ctx) return;
   loading = true;
-  for (const n of [...FX, "bgm-ready", "bgm-play", "bgm-rush", "bgm-draw-a1", "bgm-draw-a2", "bgm-draw-b1", "bgm-draw-b2"])
+  for (const n of ["bgm-lobby", ...FX, "bgm-ready", "bgm-play", "bgm-rush", "bgm-draw-a1", "bgm-draw-a2", "bgm-draw-b1", "bgm-draw-b2"])
     void fetch(`/assets/audio/bomb/${n}.mp3`)
       .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status)))))
       .then((b) => ctx!.decodeAudioData(b))
@@ -82,7 +83,7 @@ function layer(name: string, loop: boolean, at: number, vol: number, offset = 0)
   if (loop) {
     src.loop = true;
     src.loopStart = FROM;
-    src.loopEnd = FROM + LAP;
+    src.loopEnd = FROM + (name === "bgm-lobby" ? LOBBY : LAP);
   }
   gain.gain.value = vol;
   src.connect(gain).connect(music!);
@@ -99,14 +100,14 @@ export function stopMusic(fade = 0.25) {
   now = null;
 }
 // 매 프레임 불러도 됨 — 바뀔 때만 갈아 끼움. offset: 뽑기 음악을 중간부터 틀 때(초)
-export function setMusic(key: "ready" | "play" | `draw-${"a" | "b"}${1 | 2}` | null, rush = 0, offset = 0) {
+export function setMusic(key: "lobby" | "ready" | "play" | `draw-${"a" | "b"}${1 | 2}` | null, rush = 0, offset = 0) {
   if (!ctx || ctx.state !== "running") return;
   if (now?.key !== key) {
     if (key && !buffers.has(`bgm-${key}`)) return;
     stopMusic(key === "play" ? 0.06 : 0.35);
     if (!key) return;
     const at = ctx.currentTime + 0.01;
-    const ls = key === "play" ? [layer("bgm-play", true, at, 1), layer("bgm-rush", true, at, 0)] : [layer(`bgm-${key}`, key === "ready", at, key === "ready" ? 0.8 : 1, offset)];
+    const ls = key === "play" ? [layer("bgm-play", true, at, 1), layer("bgm-rush", true, at, 0)] : [layer(`bgm-${key}`, key === "ready" || key === "lobby", at, key === "lobby" ? 0.7 : key === "ready" ? 0.8 : 1, offset)];
     now = { key, layers: ls.filter((l): l is Layer => !!l) };
   }
   if (key === "play" && now && now.layers.length === 2) {

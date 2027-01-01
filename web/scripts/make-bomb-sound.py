@@ -175,4 +175,47 @@ save("alarm", mixfx(1.3, *[(note(440 if i < 4 else 587, .12, 22), i * .167 if i 
 save("fall", mixfx(.9, *[(np.sin(6.283 * 70 * t(.2)) * np.exp(-t(.2) * 20) + .4 * nz(len(t(.2)), 200, 1800) * np.exp(-t(.2) * 30), i * .06, .5) for i in range(9)]), "64k")
 save("win", mixfx(2.6, *[(note(f, .9, 4), i * .11, .34) for i, f in enumerate((523, 659, 784, 1047))], *[(note(f, 1.9, 2.2), .46, .2) for f in (523, 659, 784, 1047)]))
 save("peel", mixfx(.5, (sweep(520, 1150, .22, 9), 0, .4), (wh(700, 3000, .4), 0, .22)), "64k")
+# 대기실 — 게임과 같은 가락을 느긋하게 푼 곡(24마디 43.6초: 살금살금 → 밝게 펴짐 → 북 빠지고 숨 고르기). 오래 들어도 덜 질리게 마디마다 조금씩 다름
+LCH = {"Am": (45, [57, 60, 64]), "F": (41, [57, 60, 65]), "E": (40, [56, 59, 64]), "G": (43, [55, 59, 62]), "C": (48, [55, 60, 64]), "Dm": (38, [57, 62, 65])}
+LPROG = "Am Am F E Am Am F E | F G C Am F G E E | Am G F E Dm Am E E".replace("| ", "").split()
+# (칸, 음) — 한 마디 16칸
+LMEL = [
+    [(0, 76), (3, 75), (4, 76), (10, 72)], [(2, 69), (4, 71), (6, 72), (12, 76)], [(0, 77), (3, 76), (4, 77), (10, 72)], [(2, 71), (4, 74), (6, 71), (10, 68)],
+    [(0, 76), (3, 75), (4, 76), (10, 79)], [(0, 81), (4, 79), (6, 76), (12, 72)], [(0, 77), (3, 76), (4, 74), (8, 72), (12, 69)], [(0, 71), (4, 68), (8, 71), (10, 74), (12, 76)],
+    [(0, 81), (6, 79), (8, 77), (12, 76)], [(0, 79), (6, 77), (8, 74), (12, 71)], [(0, 76), (4, 79), (6, 84), (12, 79)], [(0, 76), (6, 72), (8, 69)],
+    [(0, 81), (6, 79), (8, 77), (12, 81)], [(0, 83), (6, 81), (8, 79), (12, 74)], [(0, 76), (3, 75), (4, 76), (8, 80), (12, 83)], [(0, 88), (6, 83), (10, 80)],
+    [(4, 72), (8, 76)], [(4, 71), (8, 74)], [(4, 69), (8, 72), (14, 76)], [(0, 74), (6, 71), (8, 68)],
+    [(4, 74), (6, 77), (8, 81)], [(0, 79), (3, 78), (4, 79), (8, 76)], [(0, 71), (3, 70), (4, 71), (8, 74), (12, 76)], [(0, 80), (2, 76), (4, 74), (6, 71), (8, 68), (12, 71), (14, 74)],
+]
+LOBBY = 24 * 16 * S
+def bell(m, d):
+    q = t(d); f = hz(m)
+    return (np.sin(6.2832 * f * q) * np.exp(-q * 5) + .32 * np.sin(6.2832 * f * 4 * q) * np.exp(-q * 16) + .12 * np.sin(6.2832 * f * 9.2 * q) * np.exp(-q * 40)) * np.minimum(1, q / .002)
+def lobby(M, t0, v=1):
+    for bar in range(24):
+        x = t0 + bar * 16 * S; sec = bar // 8; r, c = LCH[LPROG[bar]]; still = sec == 2 and bar % 8 < 4
+        for i in range(16):
+            at = x + i * S + (S * .16 if i % 2 else 0)  # 살짝 흔들리는 박
+            if not still:
+                if i in ((0, 10) if bar % 2 else (0, 7, 10)): M.add('dr', K, at, .42 * v)
+                if i == 8 or (sec == 1 and i in (4, 12)): M.add('dr', CL, at, (.26 if i == 8 else .16) * v)
+            if i % 2 == 0: M.add('dr', H, at, (.13 if i % 4 else .07) * v, -.25)
+            if i == 14 and bar % 2: M.add('dr', HO, at, .12 * v, .2)
+            if bar % 8 == 7 and i >= 12: M.add('dr', SN, at, (.06 + .03 * (i - 12)) * v)
+            n = {0: 0, 3: 12, 6: 7, 8: 0, 11: 12, 14: 7}.get(i) if not still else {0: 0, 8: 7}.get(i)
+            if n is not None: M.add('ba', C(('lb', r - 12 + n, still), lambda: tone(r - 12 + n, S * (5 if still else 1.7), br=6, dec=2.5 if still else 5, n=10)), at, .44 * v)
+            if i in ((4, 12) if sec != 1 else (2, 6, 10, 14)):
+                for k, m in enumerate(c): M.add('me', C(('lp', m), lambda: tone(m + 12, S * 1.1, br=11, dec=13, n=9, det=.003)), at, .05 * v, (-.35, 0, .35)[k])
+            if sec: M.add('me', C(('la', c[(i * 2 + bar) % 3]), lambda: tone(c[(i * 2 + bar) % 3] + 24, S, odd=True, br=14, dec=18, n=5)), at, (.022 if i % 4 else .034) * v, .5 if i % 2 else -.5)
+        if still or sec == 1:
+            pad = C(('pd', LPROG[bar]), lambda: sum(tone(m, 16 * S, br=1.2, dec=.35, n=5, det=.004, att=.35, rel=.4) for m in c))
+            M.add('me', pad, x, (.035 if still else .018) * v)
+        for i, m in LMEL[bar]:
+            at = x + i * S + (S * .16 if i % 2 else 0)
+            M.add('me', C(('lm', m), lambda: bell(m, .9)), at, .115 * v, .06)
+            if sec == 1: M.add('me', C(('lh', m), lambda: tone(m - 12, S * 2.2, odd=True, br=9, dec=6, n=8, det=.003)), at, .05 * v, -.12)
+            if still: M.add('me', C(('lm', m), lambda: bell(m, .9)), at + 3 * S, .05 * v, -.45)  # 메아리
+M = Mix(LOBBY * 3)
+for k in range(3): lobby(M, k * LOBBY)
+o = finish(M, LOBBY * 3); save("bgm-lobby", o[int((LOBBY - PAD) * R):int((LOBBY * 2 + PAD) * R)] * .62)
 print("한 바퀴", LAP, "앞 여유", PAD)
