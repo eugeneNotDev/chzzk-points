@@ -16,8 +16,6 @@ import {
   ITEMS,
   live,
   MAP_SHORT,
-  saveLook,
-  savedLook,
   SKILL_INFO,
   SKILLS,
   spectate,
@@ -28,13 +26,12 @@ import {
   WOLF_HTTP,
   EMOTES,
   type GameEvent,
-  type Look,
   sendWolfPush,
 } from "../../lib/wolf";
 import { GameCanvas } from "./GameCanvas";
 import { loadAssets, MAP_IDS, readyAssets, type Assets } from "./sprites";
-import { useCloset, wearable } from "../../lib/wolfCloset";
-import { Closet } from "./Closet";
+import { useCloset } from "../../lib/wolfCloset";
+import { Closet, useLook } from "./Closet";
 import { Sprite } from "./LookSprite";
 import { previewBgm, setBgm, setBgmNear, stopBgm } from "./bgm";
 import { playSfx, setSfxSilent, unlockSfx } from "./sfx";
@@ -692,21 +689,10 @@ function Guide({ open, onClose }: { open: boolean; onClose: () => void }) {
 
 // 내 캐릭터 — 무대 오른쪽에 크게 세우고, 아래 "옷장" 버튼으로 꾸미기 창을 엶
 function MyLook({ assets, isWolf }: { assets: Assets; isWolf: boolean }) {
-  const [look, setLook] = useState<Look>(savedLook);
   const [open, setOpen] = useState(false);
   const admin = useWolf().admin;
   const closet = useCloset().data;
-  // 옷장에 없는 옷·색을 입고 있으면(예전에 골라 둔 옷 등) 기본으로 — 관리자는 전부 입을 수 있음
-  const owned = closet?.owned;
-  const lookRef = useRef(look);
-  lookRef.current = look;
-  useEffect(() => {
-    if (!owned || admin) return;
-    const l = lookRef.current, ok = wearable(l, new Set(owned), (p) => assets.chars.parts[p] ?? []);
-    if ((Object.keys(ok) as (keyof Look)[]).every((k) => (ok[k] ?? 0) === (l[k] ?? 0))) return;
-    setLook(ok);
-    saveLook(ok);
-  }, [owned, admin, assets]);
+  const [look, pick] = useLook(assets, admin);
   return (
     <div className={styles.myLook}>
       <div className={styles.stagePad}>
@@ -718,16 +704,7 @@ function MyLook({ assets, isWolf }: { assets: Assets; isWolf: boolean }) {
         옷장 열기
         {!!closet?.tickets && <small className={styles.closetFree}>무료 뽑기 {closet.tickets}</small>}
       </button>
-      <Closet
-        assets={assets}
-        open={open}
-        look={look}
-        onClose={() => setOpen(false)}
-        onPick={(next) => {
-          setLook(next);
-          saveLook(next);
-        }}
-      />
+      <Closet assets={assets} admin={admin} open={open} look={look} onClose={() => setOpen(false)} onPick={pick} />
     </div>
   );
 }

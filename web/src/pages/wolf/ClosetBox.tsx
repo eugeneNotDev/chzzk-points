@@ -10,7 +10,7 @@ import { BOX_COUNT, BOX_PRICE, CLOSET_ERROR, CLOSET_ITEMS, closetItem, closetKey
 import { drawStage, knocksOf, loadStage, OPEN_AT, REVEAL, STAGE_H, STAGE_W, WAIT_AT, type Prize } from "./boxStage";
 import { Thumb } from "./LookSprite";
 import { playSfx, unlockSfx } from "./sfx";
-import { hasHood, type Assets } from "./sprites";
+import { hasHood, type CharAssets } from "./sprites";
 import { Yarn } from "./Yarn";
 import s from "./Closet.module.css";
 
@@ -18,7 +18,7 @@ type Phase = "idle" | "wait" | "open" | "one" | "ten";
 type Run = { t0: number; prize: Prize | null; res: BoxResult | null; knocked: number; opened: boolean; many: boolean };
 const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-export function ClosetBox({ assets, open, look, state, onClose, onWear }: { assets: Assets; open: boolean; look: Look; state: ClosetState; onClose: () => void; onWear: (it: ClosetItem) => void }) {
+export function ClosetBox({ assets, open, look, state, onClose, onWear }: { assets: CharAssets; open: boolean; look: Look; state: ClosetState; onClose: () => void; onWear: (it: ClosetItem) => void }) {
   const ref = useRef<HTMLDialogElement>(null);
   const busy = useRef(false);
   const close = useRef(onClose);
@@ -45,7 +45,7 @@ export function ClosetBox({ assets, open, look, state, onClose, onWear }: { asse
   );
 }
 
-function Stage({ assets, look, state, busy, onClose, onWear }: { assets: Assets; look: Look; state: ClosetState; busy: { current: boolean }; onClose: () => void; onWear: (it: ClosetItem) => void }) {
+function Stage({ assets, look, state, busy, onClose, onWear }: { assets: CharAssets; look: Look; state: ClosetState; busy: { current: boolean }; onClose: () => void; onWear: (it: ClosetItem) => void }) {
   const qc = useQueryClient();
   const { channelId } = useAuth();
   const cv = useRef<HTMLCanvasElement>(null);
@@ -283,9 +283,9 @@ export function Collected({ n }: { n: number }) {
 }
 
 // 품목의 첫 색 번호
-export const firstIndex = (assets: Assets, it: ClosetItem) => Math.max(0, (assets.chars.parts[it.part] ?? []).findIndex((x) => x.s === it.s));
+export const firstIndex = (assets: CharAssets, it: ClosetItem) => Math.max(0, (assets.chars.parts[it.part] ?? []).findIndex((x) => x.s === it.s));
 // 그 품목만 갈아입은 모습 — 머리·옷을 볼 땐 액세서리에, 머리를 볼 땐 후드에 가리지 않게 벗김
-export const wearItem = (assets: Assets, look: Look, it: ClosetItem, index = firstIndex(assets, it)): Look =>
+export const wearItem = (assets: CharAssets, look: Look, it: ClosetItem, index = firstIndex(assets, it)): Look =>
   it.part === "skin" ? { ...look, skin: index } : it.part === "body" || it.part === "eyes" ? { ...look, skin: -1, [it.part]: index } : { ...look, skin: -1, acc: it.part === "acc" ? index : -1, ...(it.part === "hair" ? { hair: index, hc: 0, ...(hasHood(look) ? { outfit: 0, oc: 0 } : {}) } : it.part === "outfit" ? { outfit: index, oc: 0 } : { ac: 0 }) };
 
 function Odds({ open, onClose }: { open: boolean; onClose: () => void }) {

@@ -123,19 +123,24 @@ export const MAP_IDS = ["school", "hospital", "jail", "mansion"];
 // 맵마다 따로 받아 둠(판마다 맵이 바뀜). 캐릭터 목록은 하나를 같이 씀
 const cache = new Map<string, Promise<Assets>>();
 let charsP: Promise<CharIndex> | null = null;
+// 캐릭터 목록만(맵 그림 없이 옷장만 쓸 때)
+export type CharAssets = Pick<Assets, "chars">;
+export function loadChars(): Promise<CharIndex> {
+  if (!charsP) {
+    charsP = fetchJson<CharIndex>(`${WOLF_HTTP}/chars/index.json`);
+    charsP.catch(() => (charsP = null));
+  }
+  return charsP;
+}
 export function loadAssets(mapId = "school"): Promise<Assets> {
   let p = cache.get(mapId);
   if (!p) {
-    if (!charsP) {
-      charsP = fetchJson<CharIndex>(`${WOLF_HTTP}/chars/index.json`);
-      charsP.catch(() => (charsP = null));
-    }
     p = Promise.all([
       loadImage(`${WOLF_HTTP}/maps/${mapId}.png`),
       loadImage(`${WOLF_HTTP}/maps/${mapId}-objects.png`),
       loadImage(`${WOLF_HTTP}/maps/${mapId}-front.png`),
       fetchJson<MapInfo>(`${WOLF_HTTP}/maps/${mapId}.json`),
-      charsP,
+      loadChars(),
       loadImage(`${WOLF_HTTP}/maps/${mapId}-door-h.png`).catch(() => null),
       loadImage(`${WOLF_HTTP}/maps/${mapId}-door-v.png`).catch(() => null),
       loadImage(`${WOLF_HTTP}/maps/box.png`).catch(() => null),

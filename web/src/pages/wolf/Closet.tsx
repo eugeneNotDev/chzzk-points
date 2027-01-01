@@ -1,19 +1,19 @@
 // 옷장 — 왼쪽에 지금 모습과 고른 것, 오른쪽에 부위별 탭. 머리·옷·액세서리·스페셜은 상자에서 뽑거나 털실로 바꿔서 가짐.
 // 가진 건 누르면 바로 입고, 안 가진 건 미리 입어 봄. 색은 하나씩 포인트로 열고, 잠긴 색도 먼저 입어 볼 수 있음.
-import { useMemo, useState, type CSSProperties } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { Footprints, Lock, RotateCw, Undo2, X } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { ApiError, useAuth } from "../../lib/auth";
 import { confirmDialog } from "../../lib/dialog";
 import { fmt } from "../../lib/format";
 import { Modal } from "../../components/ui";
-import { DEFAULT_LOOK, useWolf, type Look } from "../../lib/wolf";
-import { BOX_PRICE, buyColor, CLOSET_ERROR, CLOSET_ITEMS, closetKey, COLOR_PRICE, colorId, countItems, dyeId, PART_NAME, swapItem, TIERS, tierOf, useCloset, type ClosetItem, type ClosetState, type ItemPart, type Tier } from "../../lib/wolfCloset";
+import { DEFAULT_LOOK, savedLook, saveLook, type Look } from "../../lib/wolf";
+import { BOX_PRICE, buyColor, CLOSET_ERROR, CLOSET_ITEMS, closetKey, COLOR_PRICE, colorId, countItems, dyeId, PART_NAME, swapItem, TIERS, tierOf, useCloset, wearable, type ClosetItem, type ClosetState, type ItemPart, type Tier } from "../../lib/wolfCloset";
 import { BOX_URL, ROOM_URL } from "./boxStage";
 import { ClosetBox, Collected, firstIndex, wearItem } from "./ClosetBox";
 import { Sprite, Thumb } from "./LookSprite";
 import { playSfx, unlockSfx } from "./sfx";
-import { DYES, hasHood, type Assets } from "./sprites";
+import { DYES, hasHood, type CharAssets } from "./sprites";
 import { Yarn } from "./Yarn";
 import styles from "./Wolf.module.css";
 import s from "./Closet.module.css";
@@ -33,7 +33,26 @@ const TABS: { key: Tab; label: string }[] = [
 const isItemTab = (t: Tab): t is ItemPart => t !== "color";
 const NONE: ReadonlySet<string> = new Set();
 
-export function Closet({ assets, open, look, onClose, onPick }: { assets: Assets; open: boolean; look: Look; onClose: () => void; onPick: (l: Look) => void }) {
+// 지금 입은 모습 — 옷장에 없는 옷·색을 입고 있으면(예전에 골라 둔 옷 등) 기본으로 바꿈. 관리자는 전부 입을 수 있음
+export function useLook(assets: CharAssets | null, admin: boolean, onSaved?: (l: Look) => void) {
+  const [look, setLook] = useState<Look>(savedLook);
+  const owned = useCloset().data?.owned;
+  const pick = (l: Look) => {
+    setLook(l);
+    saveLook(l);
+    onSaved?.(l);
+  };
+  const now = useRef({ look, pick });
+  now.current = { look, pick };
+  useEffect(() => {
+    if (!owned || !assets || admin) return;
+    const l = now.current.look, ok = wearable(l, new Set(owned), (p) => assets.chars.parts[p] ?? []);
+    if (!(Object.keys(ok) as (keyof Look)[]).every((k) => (ok[k] ?? 0) === (l[k] ?? 0))) now.current.pick(ok);
+  }, [owned, admin, assets]);
+  return [look, pick] as const;
+}
+
+export function Closet({ assets, admin, open, look, onClose, onPick }: { assets: CharAssets; admin: boolean; open: boolean; look: Look; onClose: () => void; onPick: (l: Look) => void }) {
   const [tab, setTab] = useState<Tab>("hair");
   const [dir, setDir] = useState(3);
   const [walk, setWalk] = useState(false);
@@ -42,7 +61,6 @@ export function Closet({ assets, open, look, onClose, onPick }: { assets: Assets
   const [tryColor, setTryColor] = useState<TryColor | null>(null);
   const [swapping, setSwapping] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const admin = useWolf().admin;
   const { channelId } = useAuth();
   const qc = useQueryClient();
   const q = useCloset();
@@ -375,7 +393,7 @@ const COLOR_PARTS: { p: "hair" | "outfit" | "acc"; label: string; key: "hc" | "o
   { p: "acc", label: "액세서리", key: "ac" },
 ];
 function ClosetColors({ assets, look, owned, sel, hasColor, itemColor, onPick }: {
-  assets: Assets; look: Look; owned: ReadonlySet<string>; sel: string | null;
+  assets: CharAssets; look: Look; owned: ReadonlySet<string>; sel: string | null;
   hasColor: (it: ClosetItem, i: number) => boolean; itemColor: (it: ClosetItem, i: number) => TryColor; onPick: (c: TryColor, open: boolean) => void;
 }) {
   return (

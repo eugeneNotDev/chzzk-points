@@ -3,11 +3,13 @@
 // 주소 뒤에 ?watch=1&key=열쇠를 붙이면 방송 화면(OBS 1920×1080, 로그인 없이).
 import { useEffect, useRef, useState, type PointerEvent as RPointerEvent } from "react";
 import { Settings as Gear, Shirt, Volume2, VolumeX } from "lucide-react";
-import { Link } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { LoginNeeded, Modal, PageHead } from "../../components/ui";
 import { useAuth } from "../../lib/auth";
 import { connect, disconnect, send, useBomb } from "../../lib/bomb";
+import { useCloset } from "../../lib/wolfCloset";
+import { Closet, useLook } from "../wolf/Closet";
+import { loadChars, type CharAssets } from "../wolf/sprites";
 import { BombEngine } from "./engine";
 import { HowTo } from "./HowTo";
 import { LastResult, ResultPanel } from "./Ranks";
@@ -140,12 +142,7 @@ function StageView({ watch = false }: { watch?: boolean }) {
       {!watch && !(playing && TOUCH) && (
         <>
           <div className={styles.tools}>
-            {!playing && (
-              <Link to="/wolf.html" className={styles.tool}>
-                <Shirt size={17} aria-hidden="true" />
-                옷장
-              </Link>
-            )}
+            {!playing && <ClosetButton />}
             <button
               type="button"
               className={styles.tool}
@@ -192,6 +189,31 @@ function StageView({ watch = false }: { watch?: boolean }) {
       )}
       <SettingsDialog open={gear} onClose={() => setGear(false)} />
     </section>
+  );
+}
+
+// 옷장 — 늑대와 양떼와 같은 옷장을 이 화면에서 바로 엶. 갈아입으면 무대 위 내 캐릭터도 바로 바뀜
+function ClosetButton() {
+  const admin = useBomb().admin, tickets = useCloset().data?.tickets;
+  const [assets, setAssets] = useState<CharAssets | null>(null);
+  const [open, setOpen] = useState(false);
+  const [look, pick] = useLook(assets, admin, (l) => send({ t: "look", look: l }));
+  useEffect(() => {
+    let on = true;
+    loadChars().then((chars) => on && setAssets({ chars })).catch(() => undefined);
+    return () => {
+      on = false;
+    };
+  }, []);
+  return (
+    <>
+      <button type="button" className={styles.tool} disabled={!assets} onClick={() => setOpen(true)}>
+        <Shirt size={17} aria-hidden="true" />
+        옷장
+        {!!tickets && <small className={styles.toolFree}>무료 뽑기 {tickets}</small>}
+      </button>
+      {assets && <Closet assets={assets} admin={admin} open={open} look={look} onClose={() => setOpen(false)} onPick={pick} />}
+    </>
   );
 }
 

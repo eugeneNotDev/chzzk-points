@@ -789,12 +789,39 @@ vskin = recol(pale, lambda r, g, b: (r, g, b) if dark(r, g, b) else tuple(int(a 
 vsuit = suit([(48, 44, 70), (62, 58, 86), (78, 74, 104)], [(40, 38, 60), (54, 50, 74)])
 fangs = st({3: T(".....KwwwwK.....\n......r..r......".replace("K", ".").replace("wwww", "w..w").replace("r", "."), 22, vp), 0: T("...........w....", 22, vp)})
 
+# ── 8비트 선글라스 ──
+SG = {"B": (16, 15, 22), "w": (255, 255, 255)}
+GL = {
+    3: T("""
+BBBBBBBBBBBBBBBB
+.BwBwBBBBwBwBBB.
+.BBwBwB..BwBwBB.
+..BBBB....BBBB..""", 19, SG),
+    0: T("""
+...BBBBBBBBBBBBB
+........BwBwBBB.
+........BBwBwB..
+.........BBBB...""", 19, SG),
+}
+
+
+def f_shades(r, i, d):
+    if d not in GL:
+        return None  # 뒤에선 안 보임
+    im = GL[d]
+    if r == 0 and i in (2, 3):  # 가만히 서 있으면 모서리가 번쩍
+        s = (214, 226, 255)
+        im = edit(im, [((13, 19), (255, 255, 255))] + ([((12, 19), s), ((14, 19), s), ((13, 18), s), ((13, 20), s)] if i == 2 else []))
+    return im, 0, 0
+
+
 ACC = [
     ("왕관", "#ffd65c", f_crown),
     ("천사 고리", "#ffe882", f_halo),
     ("병아리", "#ffe268", f_chick),
     ("토끼 귀", "#ffb0c6", f_bunny),
     ("양 뿔", "#e2c08c", lambda r, i, d: (RM[d], 0, 0)),
+    ("8비트 선글라스", "#1a1820", f_shades),
 ]
 SKIN = [
     ("여우 후드", [f_tail(False), ("sheet", pale), ("sheet", eye), ("sheet", orange), fbelly, shade(17, 8), st(FX), f_tail(True)]),

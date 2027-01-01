@@ -208,13 +208,14 @@ const SCENES: { title: string; text: string; loop: number; draw: (g: G, t: numbe
 function Scene({ i }: { i: number }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
-    const c = ref.current!, g = c.getContext("2d")!, s = SCENES[i], me = savedLook(), still = matchMedia("(prefers-reduced-motion: reduce)").matches, born = performance.now();
-    let on = true;
+    const c = ref.current!, g = c.getContext("2d")!, s = SCENES[i], still = matchMedia("(prefers-reduced-motion: reduce)").matches, born = performance.now();
+    let on = true, n = 0, me = savedLook();
     // 화면에 보일 때만 움직임
     const io = new IntersectionObserver(([e]) => (on = e.isIntersecting));
     io.observe(c);
     const paint = () => {
       if (!on) return;
+      if (n++ % 24 === 0) me = savedLook(); // 옷장에서 갈아입으면 따라 바뀌게
       g.setTransform(K, 0, 0, K, 0, 0);
       g.imageSmoothingEnabled = false;
       s.draw(g, still ? 0.8 : ((performance.now() - born) / 1000) % s.loop, me);

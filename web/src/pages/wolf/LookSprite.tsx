@@ -1,12 +1,12 @@
 // 늑대와 양떼 — 대기실·결과창·옷장에서 쓰는 캐릭터 그림(CSS 배경으로 그림).
 import type { CSSProperties } from "react";
 import type { Look } from "../../lib/wolf";
-import { characterSheetUrl, hasHood, partUrl, SHEET_H, SHEET_W, thumbSheetUrl, useCharLoads, wornParts, type AnyPart, type Assets } from "./sprites";
+import { characterSheetUrl, hasHood, partUrl, SHEET_H, SHEET_W, thumbSheetUrl, useCharLoads, wornParts, type AnyPart, type CharAssets } from "./sprites";
 import styles from "./Wolf.module.css";
 
 // 옷장 칸 그림 — 부위마다 "앞을 보고 선 첫 칸"만 모은 작은 그림을 겹쳐서 보여줌(파일 다섯 장으로 모든 칸을 그림).
 // 옷·머리는 고른 물들이기 색을 입힌 묶음을 씀. 스페셜 외형 칸은 그 그림 하나만
-export function Thumb({ assets, look, scale, focus }: { assets: Assets; look: Look; scale: number; focus: AnyPart }) {
+export function Thumb({ assets, look, scale, focus }: { assets: CharAssets; look: Look; scale: number; focus: AnyPart }) {
   useCharLoads();
   const cols = assets.chars.cols;
   // 보여 줄 높이(도트) — 액세서리·스페셜은 토끼 귀나 두건처럼 위로 솟은 게 있어서 더 위부터
