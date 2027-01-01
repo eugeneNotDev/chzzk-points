@@ -256,6 +256,7 @@
   display: none !important;
 }
 .redEdge {
+  will-change: opacity;
   position: absolute;
   inset: 0;
   opacity: 0;
@@ -305,7 +306,7 @@
   z-index: -1;
   transform: skewX(-11deg);
   background: linear-gradient(rgba(44, 34, 84, 0.95), rgba(18, 14, 48, 0.95));
-  border-bottom: max(2px, calc(4 * var(--u))) solid color-mix(in srgb, #fff0c8 calc(var(--tick, 0) * 100%), #ff6e50);
+  border-bottom: max(2px, calc(4 * var(--u))) solid #ff6e50;
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
 }
 .chipMe::before {
@@ -317,9 +318,20 @@
 .chipBomb {
   width: 1.55em;
   height: 1.7em;
+  position: relative;
   background: var(--bomb) center / contain no-repeat;
   image-rendering: pixelated;
-  filter: brightness(calc(1 + var(--tick, 0) * 1.6)) drop-shadow(0 0 calc(var(--tick, 0) * 10px) #ff6a3a);
+}
+/* 째깍 — 번쩍이는 그림을 겹쳐 두고 투명도만 바꿈(필터로 하면 폰에서 매번 다시 칠해서 느림) */
+.chipBomb::after,
+.arrow i::after,
+.capRow > .capBomb::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--bomb-lit) center / contain no-repeat;
+  image-rendering: pixelated;
+  opacity: var(--tick, 0);
 }
 
 .cap {
@@ -382,7 +394,7 @@
   background:
     linear-gradient(rgba(255, 255, 255, 0.17) 30%, transparent 30%),
     linear-gradient(var(--c0), var(--c1));
-  box-shadow: 0 0 calc((28 + 40 * var(--tick, 0)) * var(--u)) color-mix(in srgb, var(--c0) 75%, transparent);
+  box-shadow: 0 0 calc(36 * var(--u)) color-mix(in srgb, var(--c0) 70%, transparent);
   animation: capOpen 0.2s cubic-bezier(0.2, 0.8, 0.3, 1);
 }
 /* 아래 빗금과 지나가는 빛 */
@@ -398,9 +410,8 @@
   content: "";
   position: absolute;
   inset: 0;
-  background: linear-gradient(90deg, transparent 42%, rgba(255, 255, 255, 0.32) 50%, transparent 58%) no-repeat, rgba(255, 246, 214, calc(var(--tick, 0) * 0.42));
-  background-size: 300% 100%, auto;
-  animation: capShine 2.4s linear infinite;
+  background: rgba(255, 246, 214, 0.42);
+  opacity: var(--tick, 0);
 }
 .capRow {
   display: flex;
@@ -445,8 +456,8 @@
   height: calc(92 * var(--u));
   margin-left: calc(-22 * var(--u));
   background: var(--bomb) center / contain no-repeat;
+  position: relative;
   image-rendering: pixelated;
-  filter: brightness(calc(1 + var(--tick, 0) * 1.5)) drop-shadow(0 0 calc(var(--tick, 0) * 14px) #ffb060);
 }
 .capOut {
   opacity: 0;
@@ -479,14 +490,6 @@
     transform: translateX(36.8px);
   }
 }
-@keyframes capShine {
-  from {
-    background-position: 130% 0, 0 0;
-  }
-  to {
-    background-position: -60% 0, 0 0;
-  }
-}
 
 .arrow {
   position: absolute;
@@ -510,7 +513,6 @@
   translate: -50% -56%;
   background: var(--bomb) center / contain no-repeat;
   image-rendering: pixelated;
-  filter: brightness(calc(1 + var(--tick, 0) * 1.6));
 }
 .arrow span {
   position: absolute;

@@ -20,6 +20,7 @@ export type Stage3Frame = {
   booms: { x: number; y: number; age: number }[];
   spots: { x: number; y: number; a: number }[];
   win: { x: number; y: number; k: number } | null;
+  bloom: boolean; // 번짐을 넣을지(느린 기기에선 뺌)
   base: number; // 이미 줄어든 단계
   falls: { r: number; age: number }[]; // 지금 줄어드는 단계
 };
@@ -28,7 +29,13 @@ const wz = (y: number) => y / TS - AY;
 
 const HEAD = `uniform float t,ledP,br,dim;uniform sampler2D led;uniform vec4 bomb[${BOOMS}];uniform vec4 boom[${BOOMS}];uniform vec3 ca,cb,win;uniform vec3 spot[2];varying vec3 wp;
 float h2(vec2 p){p=mod(p,289.);return fract(sin(dot(p,vec2(12.71,31.17)))*4375.85453);} float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y);}
-vec3 refl(vec3 w,float rough){float d=w.z+6.0;float v=d*.30;if(v<0.||v>1.6)return vec3(0);vec3 s=vec3(0);for(int i=-2;i<=2;i++)for(int j=-1;j<=1;j++){vec2 q=vec2((w.x+float(i)*1.4*rough*(0.4+v))/14.+.5,v*.8+float(j)*.12);if(q.x>0.&&q.x<1.&&q.y>0.&&q.y<1.)s+=texture2D(led,q).rgb;}return s/15.*exp(-d*.34)*1.5;}`;
+
+#ifdef LQ
+vec3 refl(vec3 w,float rough){float d=w.z+6.0;return mix(ca,cb,.5)*step(0.,d)*exp(-d*.45)*(1.-smoothstep(5.5,7.5,abs(w.x)))*.55;}
+#else
+vec3 refl(vec3 w,float rough){float d=w.z+6.0;float v=d*.30;if(v<0.||v>1.2)return vec3(0);float o=1.6*rough*(.4+v)/14.;vec2 q=vec2(w.x/14.+.5,v*.8);vec3 s=texture2D(led,q,5.).rgb*.5+(texture2D(led,q-vec2(o,0.),5.).rgb+texture2D(led,q+vec2(o,0.),5.).rgb)*.25;float m=smoothstep(-.06,.06,q.x)*(1.-smoothstep(.94,1.06,q.x))*(1.-smoothstep(.85,1.,q.y));return s*m*exp(-d*.34)*1.5;}
+#endif
+`;
 const VS = `varying vec3 wp;void main(){vec4 p=modelMatrix*vec4(position,1.);wp=p.xyz;gl_Position=projectionMatrix*viewMatrix*p;}`;
 const GROUND = `void main(){vec2 p=wp.xz;float n=ns(p*1.7)*.6+ns(p*6.)*.4;vec3 c=vec3(.020,.024,.052)*(.8+.5*n);vec2 g=abs(fract(p/2.)-.5);c*=1.-.35*smoothstep(.488,.497,max(g.x,g.y));
 c+=refl(wp,.55)*(.55+.5*n)*ledP;float ex=max(abs(p.x)-7.5,0.),ez=max(abs(p.y)-4.5,0.);float d=length(vec2(ex,ez));c+=mix(ca,cb,.5)*exp(-d*1.15)*.42*(.7+.5*n);
@@ -111,7 +118,7 @@ export function createStage(canvas: HTMLCanvasElement, led: HTMLCanvasElement, h
     t: { value: 0 }, led: { value: lT }, ledP: { value: 1 }, bomb: { value: vec4s() }, boom: { value: vec4s(99) }, ca: { value: new T3.Color() }, cb: { value: new T3.Color() },
     win: { value: new T3.Vector3() }, br: { value: 23 / TS }, dim: { value: 1 }, spot: { value: [new T3.Vector3(), new T3.Vector3()] },
   };
-  const SM = (fragmentShader: string, vertexShader = VS) => keep(new T3.ShaderMaterial({ uniforms: U, vertexShader, fragmentShader: HEAD + fragmentShader }));
+  const SM = (fragmentShader: string, vertexShader = VS) => keep(new T3.ShaderMaterial({ uniforms: U, vertexShader, defines: hq ? {} : { LQ: 1 }, fragmentShader: HEAD + fragmentShader }));
   const plane = (w: number, h: number, m: T3.Material, x: number, y: number, z: number, flat = true) => {
     const a = new T3.Mesh(keep(new T3.PlaneGeometry(w, h)), m);
     if (flat) a.rotation.x = -Math.PI / 2;
@@ -352,7 +359,7 @@ export function createStage(canvas: HTMLCanvasElement, led: HTMLCanvasElement, h
       board.visible = f.led;
       const v = f.view;
       cam2.setViewOffset(W, H, 47 + v.ox, -31 + v.oy, v.vw, v.vh);
-      if (!main) {
+      if (!main || !f.bloom) {
         rn.setRenderTarget(null);
         rn.render(S3, cam2);
         return;

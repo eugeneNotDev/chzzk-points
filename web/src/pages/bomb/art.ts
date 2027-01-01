@@ -6,7 +6,15 @@ import { hash, mk, newCanvas, type RGB } from "./util";
 export const ROW = { idle: 0, walk: 1, hurt: 3 } as const;
 // 캐릭터 그림은 2배로 저장돼 있어서 원래 도트 크기(한 칸 16×32)로 줄여 둠
 const small = new WeakMap<HTMLCanvasElement, HTMLCanvasElement>();
+const byLook = new WeakMap<Look, HTMLCanvasElement>();
 export function sheetOf(look: Look): HTMLCanvasElement | null {
+  const had = byLook.get(look);
+  if (had) return had;
+  const c = makeSheet(look);
+  if (c) byLook.set(look, c);
+  return c;
+}
+function makeSheet(look: Look): HTMLCanvasElement | null {
   const big = characterSheet(look, true);
   if (!big) return null;
   let c = small.get(big);

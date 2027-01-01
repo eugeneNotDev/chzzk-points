@@ -12,6 +12,7 @@ import { clamp, easeOut, hash, mix, mk, mx, newCanvas, smooth, type RGB } from "
 const TAU = Math.PI * 2;
 const THEMES: [RGB, RGB][] = [[[24, 70, 210], [30, 170, 230]], [[96, 36, 214], [226, 50, 170]], [[30, 96, 220], [90, 70, 240]], [[18, 120, 190], [60, 60, 230]]];
 const CONFETTI: RGB[] = [[255, 96, 112], [255, 210, 74], [92, 216, 154], [92, 184, 255], [200, 140, 255], [255, 255, 255]];
+const STICKS = ["rgb(131,214,255)", "rgb(255,131,191)", "rgb(255,224,131)", "rgb(161,255,206)"]; // 응원봉 색
 const STAGE_X = 193; // 무대 한가운데의 화면 도트 x
 type Pos = { x: number; y: number; dir: number; moving: boolean; flags: number };
 type Trail = { t: number; x: number; y: number }[];
@@ -40,8 +41,11 @@ export class BombEngine {
   private g: CanvasRenderingContext2D;
   private crowd = newCanvas(4, 4);
   private crowdAt = -1;
+  private aisle = [-1e9, 1e9]; // 왼쪽·오른쪽 객석 사이
   private seats: { x: number; y: number; k: number; row: number }[] = [];
-  private one = newCanvas(16, 32);
+  private one = newCanvas(16 * 24, 32); // 사람마다 한 칸씩 — 조명 입힌 캐릭터를 한 장에 모아 그림
+  private smoothed = new Map<number, { x: number; y: number }>();
+  private ticks = new Map<number, { at: number; u: number }>();
   private hud: Hud;
   private ro: ResizeObserver;
   private raf = 0;
@@ -53,7 +57,13 @@ export class BombEngine {
   private view: View = { ox: 0, oy: 0, vw: 480, vh: 270 };
   private delay = 0.12;
   private lastFrame = 0;
-  private slow = 0;
+  // 기기가 못 따라오면 3D 해상도를 한 단계씩 낮춤(캐릭터·글자는 또렷하게 그대로)
+  private tier = 0;
+  private gaps: number[] = [];
+  private before = 0; // 단계를 낮추기 전 프레임 간격
+  private noGain = 0;
+  private settled = false;
+  private lastRaf = 0;
   private ledAt = -1;
   // 내 캐릭터
   private me: { x: number; y: number; dir: number; moving: boolean } | null = null;
@@ -75,6 +85,7 @@ export class BombEngine {
   private labels = new Map<string, HTMLCanvasElement>();
   private spins: { key: number; list: Spin[] } = { key: -1, list: [] };
   private played = 0;
+  private heard = 0; // live.ticks 앞에서부터 이미 소리를 걸어 둔 개수
   private marks = new Set<string>();
   private born = performance.now();
 
@@ -92,6 +103,7 @@ export class BombEngine {
           this.seats.push({ x, y, k: q, row: 0 });
         }
     for (let r = 0; r < 9; r++) for (let i = 0; i < 46; i++) this.seats.push({ x: -200 + i * 18 + hash(i + r * 50) * 7, y: 291 + r * 17, k: 2000 + i + r * 50, row: 1 });
+    for (const q of this.seats) if (!q.row) this.aisle = q.x < STAGE_X ? [Math.max(this.aisle[0], q.x + 14), this.aisle[1]] : [this.aisle[0], Math.min(this.aisle[1], q.x - 14)];
     this.seats.sort((a, b) => a.row - b.row || a.y - b.y);
     this.ro = new ResizeObserver(() => this.resize());
     this.ro.observe(host);
@@ -135,11 +147,15 @@ export class BombEngine {
   private applySize() {
     this.resized = false;
     const w = Math.round(this.cw * this.dpr), h = Math.round(this.ch * this.dpr);
+    this.sizeStage();
     if (this.cv.width === w && this.cv.height === h) return;
     this.cv.width = w;
     this.cv.height = h;
-    this.stage.resize(w, h);
     this.labels.clear();
+  }
+  private sizeStage() {
+    const k = (this.hq ? [1, 0.8, 0.62, 0.48] : [0.8, 0.66, 0.54, 0.44])[this.tier], w = Math.min(this.cw * this.dpr, this.hq ? 1600 : 1000) * k;
+    this.stage.resize(Math.round(w), Math.round((w * this.ch) / this.cw));
   }
 
   // ── 조작 ──
@@ -234,7 +250,9 @@ export class BombEngine {
     const dx = this.vec.x * k * v * dt, dy = this.vec.y * k * v * dt;
     m.x += dx;
     m.y += dy;
-    const ring = Math.max(s.ring, ...live.log.map((e) => (e.e === "ring" ? e.r : 0))), ry = Math.min(ring, 2) * R.tile;
+    let ring = s.ring;
+    for (const e of live.log) if (e.e === "ring" && e.r > ring) ring = e.r;
+    const ry = Math.min(ring, 2) * R.tile;
     const x0 = ring * R.tile + 8, y0 = ry + 14, x1 = R.w - ring * R.tile - 8, y1 = R.h - ry - 3, push = 110 * dt;
     if (m.x < x0) m.x = Math.min(x0, Math.max(m.x, sx - 20) + push);
     if (m.x > x1) m.x = Math.max(x1, Math.min(m.x, sx + 20) - push);
@@ -311,18 +329,39 @@ export class BombEngine {
 
   private frame = (now: number) => {
     this.raf = requestAnimationFrame(this.frame);
-    const dt = Math.min(0.05, (now - this.lastFrame) / 1000 || 0.016);
+    this.watchSpeed(now);
+    // 120Hz 화면에서도 60번만, 폰 대기실은 30번만 그림(뜨거워져서 느려지지 않게)
+    const gap = !this.hq && bombState().phase === "lobby" ? 31 : 15;
+    if (now - this.lastFrame < gap) return;
+    const dt = Math.min(0.1, (now - this.lastFrame) / 1000 || 0.016);
     this.lastFrame = now;
     if (this.resized) this.applySize();
     this.draw(now / 1000, dt);
-    // 기기가 못 따라오면 해상도를 한 단계씩 낮춤
-    this.slow = dt > 0.026 ? this.slow + 1 : Math.max(0, this.slow - 0.5);
-    if (this.slow > 90 && this.dpr > 0.7) {
-      this.slow = 0;
-      this.dpr *= 0.8;
-      this.resized = true;
-    }
   };
+  private watchSpeed(now: number) {
+    const gap = now - this.lastRaf;
+    this.lastRaf = now;
+    if (this.settled || gap > 1500 || (!this.hq && bombState().phase === "lobby")) return;
+    this.gaps.push(gap);
+    const use = this.gaps.slice(Math.min(10, this.gaps.length >> 2)), sum = use.reduce((a, b) => a + b, 0);
+    if (this.gaps.length < 40 && (sum < 1500 || use.length < 5)) return; // 아주 느리면 마흔 번을 안 기다림
+    const avg = sum / use.length;
+    this.gaps = [];
+    if (this.before && avg > this.before * 0.93) this.noGain++;
+    else this.noGain = 0;
+    // 낮춰도 안 빨라지면(절전 모드처럼 원래 30번만 그리는 기기) 화질만 나빠지니 되돌리고 그만둠
+    if (this.noGain >= 2) {
+      this.tier = Math.max(0, this.tier - 2);
+      this.settled = true;
+    } else if (avg > (this.obs ? 42 : 21) && this.tier < 3) {
+      this.before = avg;
+      this.tier++;
+    } else {
+      this.before = 0;
+      return;
+    }
+    this.resized = true;
+  }
 
   private draw(clock: number, dt: number) {
     const s = bombState(), R = s.rules, g = this.g, { proj } = this.stage;
@@ -331,7 +370,10 @@ export class BombEngine {
       this.last.clear();
       this.trails.clear();
       this.marks.clear();
+      this.ticks.clear();
+      this.smoothed.clear();
       this.played = 0;
+      this.heard = 0;
       this.dashAt = this.peelAt = -99;
     }
     this.drive(dt);
@@ -346,7 +388,7 @@ export class BombEngine {
 
     // ── 지금까지 일어난 일 정리 ──
     const log: Ev[] = lobby ? [] : live.log;
-    const booms: Extract<Ev, { e: "boom" }>[] = [], lastTick = new Map<number, { at: number; u: number }>(), lastGet = new Map<number, { at: number; e: "get" | "pass"; i: number; from: number }>();
+    const booms: Extract<Ev, { e: "boom" }>[] = [], lastTick = this.ticks, lastGet = new Map<number, { at: number; e: "get" | "pass"; i: number; from: number }>();
     const rings: { r: number; at: number }[] = [];
     let win: { at: number; i: number } | null = null, slip: { at: number; i: number } | null = null, gave: { at: number; j: number } | null = null, outN = 0;
     for (const e of log) {
@@ -356,7 +398,6 @@ export class BombEngine {
         booms.push(e);
         outN += e.out.length;
       } else if (e.e === "gone") outN++;
-      else if (e.e === "tick") lastTick.set(e.b, e);
       else if (e.e === "get") lastGet.set(e.b, { at: e.at, e: "get", i: e.i, from: -1 });
       else if (e.e === "pass") {
         lastGet.set(e.b, { at: e.at, e: "pass", i: e.j, from: e.i });
@@ -365,6 +406,11 @@ export class BombEngine {
       else if (e.e === "slip") slip = e;
       else if (e.e === "dash" && e.i === my?.i) this.dashAt = Math.max(this.dashAt, e.at);
       else if (e.e === "peel" && e.i === my?.i) this.peelAt = e.at;
+    }
+    while (live.ticks.length && live.ticks[0].at <= rt) {
+      const k = live.ticks.shift()!;
+      lastTick.set(k.b, k);
+      this.heard = Math.max(0, this.heard - 1);
     }
     const lb = booms[booms.length - 1], ba = lb ? rt - lb.at : 99, wa = win ? rt - win.at : -1, won = wa >= 0;
     const aliveN = Math.max(1, s.players.filter((p) => p.in).length - outN);
@@ -390,6 +436,19 @@ export class BombEngine {
       });
       for (const id of this.joinedAt.keys()) if (!here.some((p) => p.id === id)) this.joinedAt.delete(id);
     } else if (this.me && my && pos.has(my.i) && s.phase !== "draw") pos.set(my.i, { ...this.me, flags: pos.get(my.i)!.flags });
+    // 다른 사람은 살짝 부드럽게 따라가게 — 통신이 고르지 않은 사람이 뚝뚝 끊겨 보이지 않게
+    if (!lobby && s.phase !== "draw")
+      for (const [i, p] of pos) {
+        if (i === my?.i && this.me) continue;
+        const q = this.smoothed.get(i), k = 1 - Math.exp(-dt * 24);
+        if (q && Math.hypot(p.x - q.x, p.y - q.y) < 60) {
+          q.x += (p.x - q.x) * k;
+          q.y += (p.y - q.y) * k;
+          p.x = q.x;
+          p.y = q.y;
+        } else this.smoothed.set(i, { x: p.x, y: p.y });
+      }
+    else this.smoothed.clear();
     // 이미 탈락 처리된 사람은 늦게 온 상태에 남아 있어도 안 보임
     for (const b of booms) for (const i of b.out) pos.delete(i);
     for (const [i, p] of pos) {
@@ -487,8 +546,9 @@ export class BombEngine {
     const Z = (this.cv.width / vw);
 
     // ── 전광판 ──
+    const [ca, cb] = this.theme(rt);
     const seatShown = near < 0.97, dark = near > 0 ? 0.9 * near : 0;
-    if (seatShown && clock - this.ledAt > (this.hq ? 1 / 45 : 1 / 24)) {
+    if (seatShown && clock - this.ledAt > (this.hq ? 1 / 30 : 1 / 15)) {
       this.ledAt = clock;
       const face = (i: number) => ({ name: nameOf(i), sheet: sheet(i) });
       let show: BoardState["show"];
@@ -501,7 +561,7 @@ export class BombEngine {
       else if (draw && spinNow) show = { k: "faces", faces: spinNow.map((c) => ({ ...face(c.i), age: c.lock ? Math.min(c.since, 0.9) : 9, tick: Math.exp(-c.age * 7) * 0.55, u: 0.2, spin: !c.lock })) };
       else if (lb && ba < (active ? 1.9 : 2.75)) show = { k: "out", names: lb.out.map(nameOf).join(", ") };
       else show = { k: "faces", faces: bombs.map((b) => ({ ...face(b.h), age: b.got ? rt - b.got.at + (b.got.e === "get" ? 0.5 : 0) : 9, tick: Math.exp(-b.tick * 8), u: b.u, spin: false })) };
-      this.board.draw({ t: clock, ca: this.theme(rt)[0], hot, tick: Math.exp(-tk * 6), active, alive: aliveN, dark, show });
+      this.board.draw({ t: clock, ca, hot, tick: Math.exp(-tk * 6), active, alive: aliveN, dark, show });
       this.stage.ledChanged();
     }
 
@@ -512,12 +572,12 @@ export class BombEngine {
       return p ? [{ x: p.x, y: p.y, a: c.lock ? 1 + 0.5 * Math.exp(-c.since * 5) : 0.8 + 0.35 * Math.exp(-c.age * 9) }] : [];
     });
     const wp = win && pos.get(win.i), base = Math.max(0, lobby ? 0 : s.players.filter((p) => p.in).length <= 6 ? 1 : 0, ...rings.filter((q) => rt - q.at > 3).map((q) => q.r));
-    const [ca, cb] = this.theme(rt);
-    this.stage.render({
+        this.stage.render({
       t: clock, view: v, ca, cb, led: seatShown, dim: draw?.first && da < 1.2 ? mix(0.35, 1, clamp((da - 0.3) / 0.6)) : 1, dark: darkK, hot, tick: Math.exp(-tk * 5), boom: boomL, active,
       bombs: bombs.slice(0, 2).map((b) => ({ ...pos.get(b.h)!, e: Math.exp(-b.tick * mix(4.5, 8, b.u)) })),
       booms: booms.slice(-2).map((b) => ({ x: b.x, y: b.y, age: rt - b.at })),
       spots, win: won && wp ? { x: wp.x, y: wp.y, k: clamp(wa * 3) } : null,
+      bloom: this.tier < 2,
       base: lobby && !s.players.some((p) => p.in) ? 0 : base, falls: rings.filter((q) => rt >= q.at && rt - q.at <= 3).map((q) => ({ r: q.r, age: rt - q.at })),
     });
 
@@ -528,6 +588,14 @@ export class BombEngine {
     const cheer = ba < 1.6 || won;
     this.drawCrowd(clock, cheer, v);
     g.setTransform(Z, 0, 0, Z, -v.ox * Z, -v.oy * Z);
+    // 전광판은 3D 해상도를 낮춰도 글자가 또렷하게 여기서 덮어 그림
+    if (seatShown) {
+      const b = this.stage.boardRect;
+      g.imageSmoothingEnabled = true;
+      g.imageSmoothingQuality = "high";
+      g.drawImage(this.board.canvas, b.x, b.y, b.w, b.h);
+      g.imageSmoothingQuality = "low";
+    }
     g.imageSmoothingEnabled = false;
     const glow = (x: number, y: number, r: number, c: RGB, k: number) => {
       if (k <= 0.01) return;
@@ -599,6 +667,36 @@ export class BombEngine {
       }
       g.globalAlpha = 1;
     }
+    // 무대 조명에 맞춰 어둡게, 폭탄 쪽은 붉게 — 한 장에 다 그려 두고 아래에서 잘라 붙임(가벼운 모드는 바로 그림)
+    const slot = new Map<number, number>();
+    if (this.hq) {
+      sg.globalCompositeOperation = "source-over";
+      sg.clearRect(0, 0, sc.width, 32);
+      let n = 0;
+      for (const [i, p] of order) {
+        const sh = sheet(i);
+        if (!sh || p.flags & F.slip || n >= 24) continue;
+        const X = n * 16;
+        slot.set(i, X);
+        n++;
+        sg.globalCompositeOperation = "source-over";
+        sg.drawImage(sh, frameOf(i, p) * 16, (p.moving && !won ? ROW.walk : ROW.idle) * 32, 16, 32, X, 0, 16, 32);
+        sg.globalCompositeOperation = "source-atop";
+        const lit = darkK > 0 && spots.some((q) => Math.hypot(q.x - p.x, q.y - p.y) < 14);
+        sg.fillStyle = `rgba(7,9,38,${won ? 0.05 : lit ? 0 : 0.14 + 0.54 * darkK})`;
+        sg.fillRect(X, 0, 16, 32);
+        for (const l of lights) {
+          const dx = l.x - p.x, dy = l.y - p.y, d = Math.hypot(dx, dy), R0 = l.big ? 210 : 92;
+          if (d > R0) continue;
+          const k = (1 - d / R0) ** 1.4 * (0.25 + 0.6 * l.e), ux = (dx / (d || 1)) * 8;
+          const q = d < 3 ? sg.createLinearGradient(0, 4, 0, 28) : sg.createLinearGradient(X + 8 + ux, 0, X + 8 - ux, 0);
+          q.addColorStop(0, `rgba(255,${d < 3 ? 96 : 128},${d < 3 ? 48 : 64},${clamp(k * (d < 3 ? 0.42 : 1.1))})`);
+          q.addColorStop(d < 3 ? 1 : 0.55, "rgba(255,80,45,0)");
+          sg.fillStyle = q;
+          sg.fillRect(X, 0, 16, 32);
+        }
+      }
+    }
     const tags: { i: number; X: number; Y: number }[] = [];
     for (const [i, p] of order) {
       const sh = sheet(i), [X, Y] = proj(p.x, p.y), fr = frameOf(i, p), ry = (p.moving && !won ? ROW.walk : ROW.idle) * 32, hold = bombs.find((b) => b.h === i), id = byIdx.get(i);
@@ -648,24 +746,16 @@ export class BombEngine {
       } else {
         const edge = hold ? "#ff4634" : i === my?.i && !this.obs ? "#68e8ff" : i === owner?.i ? "#ffce54" : null, ey = Y + jy - 30;
         if (edge) for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) g.drawImage(flat(sh, edge), fr * 16, ry, 16, 32, X - 8 + dx, ey + dy, 16, 32);
-        // 무대 조명에 맞춰 어둡게, 폭탄 쪽은 붉게
-        sg.globalCompositeOperation = "copy";
-        sg.drawImage(sh, fr * 16, ry, 16, 32, 0, 0, 16, 32);
-        sg.globalCompositeOperation = "source-atop";
-        const lit = darkK > 0 && spots.some((q) => Math.hypot(q.x - p.x, q.y - p.y) < 14);
-        sg.fillStyle = `rgba(7,9,38,${won ? 0.05 : lit ? 0 : 0.14 + 0.54 * darkK})`;
-        sg.fillRect(0, 0, 16, 32);
-        for (const l of lights) {
-          const dx = l.x - p.x, dy = l.y - p.y, d = Math.hypot(dx, dy), R0 = l.big ? 210 : 92;
-          if (d > R0) continue;
-          const k = (1 - d / R0) ** 1.4 * (0.25 + 0.6 * l.e), ux = (dx / (d || 1)) * 8;
-          const q = d < 3 ? sg.createLinearGradient(0, 4, 0, 28) : sg.createLinearGradient(8 + ux, 0, 8 - ux, 0);
-          q.addColorStop(0, `rgba(255,${d < 3 ? 96 : 128},${d < 3 ? 48 : 64},${clamp(k * (d < 3 ? 0.42 : 1.1))})`);
-          q.addColorStop(d < 3 ? 1 : 0.55, "rgba(255,80,45,0)");
-          sg.fillStyle = q;
-          sg.fillRect(0, 0, 16, 32);
+        const at = slot.get(i);
+        if (at !== undefined) g.drawImage(sc, at, 0, 16, 32, X - 8, ey, 16, 32);
+        else {
+          g.drawImage(sh, fr * 16, ry, 16, 32, X - 8, ey, 16, 32);
+          if (darkK > 0.05 && !spots.some((q) => Math.hypot(q.x - p.x, q.y - p.y) < 14)) {
+            g.globalAlpha = 0.62 * darkK;
+            g.drawImage(flat(sh, "#070926"), fr * 16, ry, 16, 32, X - 8, ey, 16, 32);
+            g.globalAlpha = 1;
+          }
         }
-        g.drawImage(sc, 0, 0, 16, 32, X - 8, ey, 16, 32);
         if (hold) {
           const e = Math.exp(-hold.tick * 9);
           if (e > 0.12) {
@@ -806,32 +896,35 @@ export class BombEngine {
     return bombState().phase === "lobby" ? THEMES[0] : [mx(a[0], b[0], u), mx(a[1], b[1], u)];
   }
 
+  // 객석은 카메라와 상관없이 한 장에 미리 그려 두고(초당 몇 번만) 매 프레임엔 붙이기만 함
   private drawCrowd(t: number, cheer: boolean, v: View) {
-    const [c, g] = this.crowd, k = this.hq ? 1 : 0.75, w = Math.ceil(v.vw * k), h = Math.ceil(v.vh * k), tick = Math.floor(t * (cheer ? 24 : 12));
-    if (c.width !== w + 8 || c.height !== h + 8) {
-      c.width = w + 8;
-      c.height = h + 8;
+    const X0 = -210, Y0 = 84, CW = 850, CH = 360, [c, g] = this.crowd, k = this.hq ? 1 : 0.6, top = 262;
+    // 무대 가까이만 보일 땐 객석이 화면에 없음
+    if (v.ox > this.aisle[0] && v.ox + v.vw < this.aisle[1] && v.oy + v.vh < top) return;
+    if (c.width !== Math.ceil(CW * k)) {
+      c.width = Math.ceil(CW * k);
+      c.height = Math.ceil(CH * k);
       this.crowdAt = -1;
     }
-    // 객석은 초당 12번만 새로 그리고, 카메라가 움직이면 다시 그림
-    const key = tick + v.ox * 3 + v.oy * 7;
-    if (Math.abs(key - this.crowdAt) > 0.02) {
-      this.crowdAt = key;
+    const tick = Math.floor(t * (this.hq ? (cheer ? 20 : 10) : cheer ? 9 : 4));
+    if (tick !== this.crowdAt) {
+      this.crowdAt = tick;
       g.setTransform(1, 0, 0, 1, 0, 0);
       g.clearRect(0, 0, c.width, c.height);
-      g.setTransform(k, 0, 0, k, -v.ox * k, -v.oy * k);
+      g.setTransform(k, 0, 0, k, -X0 * k, -Y0 * k);
       g.imageSmoothingEnabled = true;
       const C: RGB[] = [[90, 200, 255], [255, 90, 170], [255, 214, 90], [130, 255, 190]];
       for (const s of this.seats) {
-        if (s.x < v.ox - 20 || s.x > v.ox + v.vw + 20 || s.y < v.oy - 10 || s.y > v.oy + v.vh + 40) continue;
+        // 화면 밖 자리는 건너뜀(카메라가 조금 움직여도 비지 않게 넉넉히)
+        if (s.x < v.ox - 70 || s.x > v.ox + v.vw + 70 || s.y < v.oy - 40 || s.y > v.oy + v.vh + 70) continue;
         const r = hash(s.k), j = cheer ? Math.abs(Math.sin(t * 7 + r * 6)) * 4 : Math.max(0, Math.sin(t * 2.4 + r * 6)) * 1.3, z = s.row ? 1.35 : 1, y = s.y - j;
         g.drawImage(fan(s.k), s.x - 10 * z, y - 20 * z, 20 * z, 22 * z);
-        if (r < 0.42) continue;
-        const a = Math.sin(t * (cheer ? 9 : 3.2) + r * 6.28) * (cheer ? 0.7 : 0.45), x0 = s.x + 5, y0 = y - 10, hx = x0 + Math.sin(a) * 9, hy = y0 - Math.cos(a) * 10, col = C[s.k % 4];
+        if (r < (this.hq ? 0.42 : 0.66)) continue;
+        const a = Math.sin(t * (cheer ? 9 : 3.2) + r * 6.28) * (cheer ? 0.7 : 0.45), x0 = s.x + 5, y0 = y - 10, hx = x0 + Math.sin(a) * 9, hy = y0 - Math.cos(a) * 10, n = s.k % 4;
         g.globalAlpha = 0.28;
-        g.drawImage(glowOf(col), hx - 8, hy - 8, 16, 16);
+        g.drawImage(glowOf(C[n]), hx - 8, hy - 8, 16, 16);
         g.globalAlpha = 0.9;
-        g.strokeStyle = mk(mx(col, [255, 255, 255], 0.25));
+        g.strokeStyle = STICKS[n];
         g.lineWidth = 1.3;
         g.beginPath();
         g.moveTo(mix(x0, hx, 0.35), mix(y0, hy, 0.35));
@@ -840,10 +933,10 @@ export class BombEngine {
         g.globalAlpha = 1;
       }
     }
-    const G = this.g, s = this.cv.width / v.vw / k;
+    const G = this.g, s = this.cv.width / v.vw;
     G.setTransform(1, 0, 0, 1, 0, 0);
     G.imageSmoothingEnabled = true;
-    G.drawImage(c, 0, 0, c.width * s, c.height * s);
+    G.drawImage(c, (X0 - v.ox) * s, (Y0 - v.oy) * s, CW * s, CH * s);
   }
 
   private explosion(e: Extract<Ev, { e: "boom" }>, a: number, glow: (x: number, y: number, r: number, c: RGB, k: number) => void, sheet: (i: number) => HTMLCanvasElement | null, proj: (x: number, y: number) => [number, number]) {
@@ -1012,17 +1105,15 @@ export class BombEngine {
   private sounds(rt: number, log: Ev[], draw: { first: boolean; picks: number[]; t0: number; bd: number; q: number; s: number; l: number[]; go: number } | null, da: number, active: boolean, hot: number, lobby: boolean, won: boolean, pos: Map<number, Pos>) {
     const late = (at: number) => rt - at > 0.5; // 중간에 들어온 사람에게 지난 소리를 몰아 내지 않게
     const pan = (i: number) => ((pos.get(i) ?? this.last.get(i))?.x ?? 168) / 168 - 1;
+    // 째깍은 미리 와서 제 시각에 딱 맞춰 냄
+    for (; this.heard < live.ticks.length; this.heard++) {
+      const e = live.ticks[this.heard];
+      if (late(e.at)) continue;
+      const h = live.snaps[live.snaps.length - 1]?.b.find((b) => b[0] === e.b)?.[1];
+      snd.fx("tick", 0.2 + 0.35 * e.u + (h !== undefined && h === this.self()?.i ? 0.2 : 0), { rate: 1 + 0.7 * e.u, pan: h === undefined ? 0 : pan(h) * 0.6, delay: e.at - rt });
+    }
     while (this.played < log.length) {
       const e = log[this.played];
-      if (e.e === "tick") {
-        // 째깍은 미리 와서 제 시각에 딱 맞춰 냄
-        if (!late(e.at)) {
-          const h = live.snaps[live.snaps.length - 1]?.b.find((b) => b[0] === e.b)?.[1];
-          snd.fx("tick", 0.2 + 0.35 * e.u + (h !== undefined && h === this.self()?.i ? 0.2 : 0), { rate: 1 + 0.7 * e.u, pan: h === undefined ? 0 : pan(h) * 0.6, delay: e.at - rt });
-        }
-        this.played++;
-        continue;
-      }
       if (e.at > rt) break;
       this.played++;
       if (late(e.at)) continue;

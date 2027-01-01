@@ -67,7 +67,8 @@ function set(patch: Partial<State>) {
 // 화면이 직접 읽는 값
 export const live = {
   snaps: [] as Snap[],
-  log: [] as Ev[], // 이번 판에 일어난 일 전부(다음 판이 시작되면 비움)
+  log: [] as Ev[], // 이번 판에 일어난 일(째깍 빼고, 다음 판이 시작되면 비움)
+  ticks: [] as Extract<Ev, { e: "tick" }>[], // 아직 안 쓴 째깍 — 화면이 쓰고 나면 지움
   game: 0, // 판이 바뀔 때마다 1씩
   raws: [] as number[],
   base: 0, // 서버 초 → 내 시각(ms). 가장 빨리 온 것 기준
@@ -155,6 +156,7 @@ function onMessage(data: string) {
       const draw = m.draw as Draw | null;
       if (draw?.first && state.draw?.t0 !== draw.t0) {
         live.log = [];
+        live.ticks = [];
         live.snaps = [];
         live.game++;
       }
@@ -169,7 +171,11 @@ function onMessage(data: string) {
       noteArrival(s.at);
       live.snaps.push(s);
       if (live.snaps.length > 40) live.snaps.shift();
-      if (s.ev.length) live.log.push(...s.ev);
+      for (const e of s.ev) {
+        if (e.e === "tick") live.ticks.push(e);
+        else live.log.push(e);
+      }
+      if (live.ticks.length > 200) live.ticks.splice(0, 100);
       if (s.ph !== state.phase && s.ph !== "draw") set({ phase: s.ph });
       break;
     }

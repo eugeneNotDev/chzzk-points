@@ -4,6 +4,11 @@ import styles from "./Bomb.module.css";
 
 export type Part = { s: string; z: number; c?: "gold" | "soft" | "red" | "brown"; thin?: boolean };
 export type Cap = { key: string; parts: Part[]; tone: "red" | "cyan" | "yellow" | "dark"; at: string; bomb?: boolean; tick?: number; small?: boolean };
+// 값이 눈에 띄게 달라졌을 때만 고침
+const setVar = (e: HTMLElement, k: string, v: string) => {
+  if (e.style.getPropertyValue(k) !== v) e.style.setProperty(k, v);
+};
+const level = (v: number) => (Math.round(v * 8) / 8).toString();
 const el = (tag: string, cls: string, parent?: HTMLElement) => {
   const e = document.createElement(tag);
   e.className = cls;
@@ -67,7 +72,7 @@ export class Hud {
         });
         this.caps.set(slot, (cur = { key: c.key, box }));
       }
-      if (c.tick !== undefined) cur.box.style.setProperty("--tick", c.tick.toFixed(2));
+      if (c.tick !== undefined) setVar(cur.box, "--tick", level(c.tick));
     }
   }
   setAlive(n: number | null) {
@@ -90,7 +95,7 @@ export class Hud {
         q.box.getAnimations().forEach((a) => a.cancel());
         q.box.animate([{ scale: "0.8", filter: "brightness(2.2)" }, { scale: "1.06", offset: 0.5 }, { scale: "1", filter: "none" }], { duration: 420, easing: "ease-out" });
       }
-      q.box.style.setProperty("--tick", c.tick.toFixed(2));
+      setVar(q.box, "--tick", level(c.tick));
     });
   }
   setArrows(list: { x: number; y: number; a: number; tick: number }[]) {
@@ -104,11 +109,12 @@ export class Hud {
       }
       q.style.transform = `translate(${c.x}px, ${c.y}px)`;
       q.style.setProperty("--a", `${c.a}rad`);
-      q.style.setProperty("--tick", c.tick.toFixed(2));
+      setVar(q, "--tick", level(c.tick));
     });
   }
   setRed(k: number) {
-    this.red.style.opacity = k.toFixed(2);
+    const v = (Math.round(k * 12) / 12).toFixed(2);
+    if (this.red.style.opacity !== v) this.red.style.opacity = v;
   }
   // cool: 남은 쿨타임 비율(0이면 쓸 수 있음), left: 가운데에 보일 남은 초
   setAction(mode: "dash" | "peel" | null, cool = 0, left = "", key = "") {
@@ -122,7 +128,7 @@ export class Hud {
     if (this.actionText.textContent !== label) this.actionText.textContent = label;
     if (this.actionKey.textContent !== key) this.actionKey.textContent = key;
     this.action.classList.toggle(styles.actionReady, cool <= 0);
-    this.action.style.setProperty("--p", (1 - cool).toFixed(3));
+    setVar(this.action, "--p", (Math.round((1 - cool) * 60) / 60).toFixed(3));
   }
   dispose() {
     this.root.remove();
