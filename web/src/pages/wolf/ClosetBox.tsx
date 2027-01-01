@@ -10,7 +10,7 @@ import { BOX_COUNT, BOX_PRICE, CLOSET_ERROR, CLOSET_ITEMS, closetItem, closetKey
 import { drawStage, knocksOf, loadStage, OPEN_AT, REVEAL, STAGE_H, STAGE_W, WAIT_AT, type Prize } from "./boxStage";
 import { Thumb } from "./LookSprite";
 import { playSfx, unlockSfx } from "./sfx";
-import type { Assets } from "./sprites";
+import { hasHood, type Assets } from "./sprites";
 import { Yarn } from "./Yarn";
 import s from "./Closet.module.css";
 
@@ -284,9 +284,9 @@ export function Collected({ n }: { n: number }) {
 
 // 품목의 첫 색 번호
 export const firstIndex = (assets: Assets, it: ClosetItem) => Math.max(0, (assets.chars.parts[it.part] ?? []).findIndex((x) => x.s === it.s));
-// 그 품목만 갈아입은 모습 — 머리·옷을 볼 땐 액세서리에 가리지 않게 벗김
+// 그 품목만 갈아입은 모습 — 머리·옷을 볼 땐 액세서리에, 머리를 볼 땐 후드에 가리지 않게 벗김
 export const wearItem = (assets: Assets, look: Look, it: ClosetItem, index = firstIndex(assets, it)): Look =>
-  it.part === "skin" ? { ...look, skin: index } : it.part === "body" || it.part === "eyes" ? { ...look, skin: -1, [it.part]: index } : { ...look, skin: -1, acc: it.part === "acc" ? index : -1, ...(it.part === "hair" ? { hair: index, hc: 0 } : it.part === "outfit" ? { outfit: index, oc: 0 } : { ac: 0 }) };
+  it.part === "skin" ? { ...look, skin: index } : it.part === "body" || it.part === "eyes" ? { ...look, skin: -1, [it.part]: index } : { ...look, skin: -1, acc: it.part === "acc" ? index : -1, ...(it.part === "hair" ? { hair: index, hc: 0, ...(hasHood(look) ? { outfit: 0, oc: 0 } : {}) } : it.part === "outfit" ? { outfit: index, oc: 0 } : { ac: 0 }) };
 
 function Odds({ open, onClose }: { open: boolean; onClose: () => void }) {
   return (

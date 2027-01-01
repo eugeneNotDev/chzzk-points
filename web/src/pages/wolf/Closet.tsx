@@ -13,7 +13,7 @@ import { BOX_URL, ROOM_URL } from "./boxStage";
 import { ClosetBox, Collected, firstIndex, wearItem } from "./ClosetBox";
 import { Sprite, Thumb } from "./LookSprite";
 import { playSfx, unlockSfx } from "./sfx";
-import { DYES, type Assets } from "./sprites";
+import { DYES, hasHood, type Assets } from "./sprites";
 import { Yarn } from "./Yarn";
 import styles from "./Wolf.module.css";
 import s from "./Closet.module.css";
@@ -235,6 +235,7 @@ export function Closet({ assets, open, look, onClose, onPick }: { assets: Assets
             </div>
           ) : (
             <div className={s.scroll} key={tab}>
+              {tab === "hair" && hasHood(look) && <p className={styles.skinNote}>후드를 입고 있어서 머리 모양은 가려져요.<br />다른 옷으로 갈아입으면 보여요.</p>}
               {(tab === "body" || tab === "eyes" ? ["all" as const] : ([2, 1, 0, -1] as (-1 | Tier)[])).map((t) => {
                 // 피부·눈은 몇 가지 안 돼서 등급을 안 나누고 한 번에
                 const list = CLOSET_ITEMS.filter((i) => i.part === tab && (t === "all" || i.tier === t)).sort((a, b) => Number(has(b)) - Number(has(a)) || a.tier - b.tier);
@@ -261,7 +262,7 @@ export function Closet({ assets, open, look, onClose, onPick }: { assets: Assets
                               aria-label={`${PART_NAME[it.part]} ${it.name}${mine ? (on ? " (입는 중)" : "") : ` (없음, 털실 ${TIERS[it.tier].cost}개)`}`}
                               onClick={() => choose(it)}
                             >
-                              <span className={it.part === "eyes" ? s.picEyes : it.part === "hair" ? s.picHead : it.part === "skin" ? s.picTall : s.pic}>
+                              <span className={it.part === "eyes" ? s.picEyes : it.part === "hair" ? s.picHead : it.part === "skin" || (it.part === "outfit" && hasHood(wearItem(assets, look, it))) ? s.picTall : s.pic}>
                                 <Thumb assets={assets} look={it.part === "eyes" || it.part === "body" ? { ...wearItem(assets, look, it), acc: -1 } : wearItem(assets, look, it)} focus={it.part} scale={it.part === "eyes" ? 4 : 2} />
                               </span>
                               <span className={s.name}>{it.name}</span>

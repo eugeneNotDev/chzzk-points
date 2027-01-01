@@ -2,7 +2,7 @@
 // 덜컹거리다가 마지막 몇 번은 등급 색 빛이 먼저 새어 나옴 → 열리면 빛기둥과 함께 나온 옷을 입은 모습이 솟아오름.
 import type { ItemPart, Tier } from "../../lib/wolfCloset";
 import { WOLF_HTTP, type Look } from "../../lib/wolf";
-import { dyeImage, thumbUrl, type AnyPart } from "./sprites";
+import { dyeImage, hasHood, thumbUrl, type AnyPart } from "./sprites";
 
 export const STAGE_W = 200;
 export const STAGE_H = 120;
@@ -83,9 +83,11 @@ function drawWorn(g: CanvasRenderingContext2D, a: Art, me: Look, p: Prize, x: nu
   put("body", p.part === "body" ? p.index : me.body);
   put("eyes", p.part === "eyes" ? p.index : me.eyes);
   if (p.part === "outfit") put("outfit", p.index);
+  else if (p.part === "hair" && hasHood(me)) put("outfit", 0);
   else put("outfit", me.outfit, me.oc);
+  // 후드를 쓴 모습이면 머리는 안 그림(머리가 나왔을 땐 후드를 벗고 보여 줌)
   if (p.part === "hair") put("hair", p.index);
-  else put("hair", me.hair, me.hc);
+  else if (!hasHood(p.part === "outfit" ? { ...me, outfit: p.index } : me)) put("hair", me.hair, me.hc);
   if (p.part === "acc") put("acc", p.index);
 }
 

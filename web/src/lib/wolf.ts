@@ -333,7 +333,9 @@ export function savedLook(): Look {
     if (v && typeof v === "object") {
       const n = (x: unknown, d: number) => (Number.isInteger(x) ? (x as number) : d);
       // 범위 밖이면 서버가 기본값으로 바꿔 줌
-      return { body: n(v.body, 0), eyes: n(v.eyes, 0), outfit: n(v.outfit, 0), hair: n(v.hair, 0), acc: n(v.acc, -1), skin: n(v.skin, -1), oc: n(v.oc, 0), hc: n(v.hc, 0), ac: n(v.ac, 0) };
+      const look: Look = { body: n(v.body, 0), eyes: n(v.eyes, 0), outfit: n(v.outfit, 0), hair: n(v.hair, 0), acc: n(v.acc, -1), skin: n(v.skin, -1), oc: n(v.oc, 0), hc: n(v.hc, 0), ac: n(v.ac, 0) };
+      // 스페셜이던 후드 4종(45~48)은 옷(132~135)으로 옮김 — 입고 있던 사람은 그대로 입은 채로
+      return look.skin >= 45 && look.skin <= 48 ? { ...look, skin: -1, outfit: look.skin + 87, oc: 0 } : look;
     }
   } catch {
     /* 기본값 */

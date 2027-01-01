@@ -26,6 +26,11 @@ export type AnyPart = Part | "skin";
 // 부위별 목록: s 모양 번호, v 색 번호, c 대표색(옷장 색 칸), n 이름(액세서리·스페셜)
 export type CharIndex = { cols: number; parts: Record<Part, { s: number; v: number; c: string; n?: string }[]> & { skin?: { s: number; v: number; c: string; n?: string }[] } };
 
+// 머리까지 덮는 옷(늑대 가죽 망토·여우·판다·양털 후드) — 입으면 머리 모양은 안 그림
+export const hasHood = (look: Look) => (look.skin ?? -1) < 0 && look.outfit >= 132 && look.outfit <= 135;
+// 겹쳐 그릴 부위 — 그리는 순서대로
+export const wornParts = (look: Look) => PARTS.filter((p) => !(p === "acc" && look.acc < 0) && !(p === "hair" && hasHood(look)));
+
 // 물들이기 — 옷·머리·액세서리의 명암은 그대로 두고 색만 새로 입힘(외곽선은 그대로). 0번은 원래 색.
 // 순서는 게임 서버(src/looks.ts DYE_COUNT)와 같은 개수여야 함
 export const DYES: { name: string; rgb: [number, number, number] | null }[] = [
@@ -197,7 +202,7 @@ export function characterSheet(look: Look, gentle = false): HTMLCanvasElement | 
   if (gentle && performance.now() - composedAt < 40) return null;
   const imgs: (HTMLImageElement | HTMLCanvasElement)[] = [];
   let waiting = false;
-  const layers: [AnyPart, number][] = skin >= 0 ? [["skin", skin]] : PARTS.filter((p) => !(p === "acc" && look.acc < 0)).map((p) => [p, look[p]]);
+  const layers: [AnyPart, number][] = skin >= 0 ? [["skin", skin]] : wornParts(look).map((p) => [p, look[p]]);
   for (const [p, n] of layers) {
     const img = partImage(p, n);
     if (img === "error") continue; // 없는 부위는 빼고 그림

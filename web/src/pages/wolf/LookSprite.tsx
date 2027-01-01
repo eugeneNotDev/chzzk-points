@@ -1,7 +1,7 @@
 // 늑대와 양떼 — 대기실·결과창·옷장에서 쓰는 캐릭터 그림(CSS 배경으로 그림).
 import type { CSSProperties } from "react";
 import type { Look } from "../../lib/wolf";
-import { characterSheetUrl, partUrl, PARTS, SHEET_H, SHEET_W, thumbSheetUrl, useCharLoads, type AnyPart, type Assets } from "./sprites";
+import { characterSheetUrl, hasHood, partUrl, SHEET_H, SHEET_W, thumbSheetUrl, useCharLoads, wornParts, type AnyPart, type Assets } from "./sprites";
 import styles from "./Wolf.module.css";
 
 // 옷장 칸 그림 — 부위마다 "앞을 보고 선 첫 칸"만 모은 작은 그림을 겹쳐서 보여줌(파일 다섯 장으로 모든 칸을 그림).
@@ -10,9 +10,10 @@ export function Thumb({ assets, look, scale, focus }: { assets: Assets; look: Lo
   useCharLoads();
   const cols = assets.chars.cols;
   // 보여 줄 높이(도트) — 액세서리·스페셜은 토끼 귀나 두건처럼 위로 솟은 게 있어서 더 위부터
-  const top = focus === "acc" ? 0 : focus === "skin" ? 8 : 14, tall = focus === "skin" ? 54 : 50;
+  const whole = focus === "skin" || (focus === "outfit" && hasHood(look)); // 머리 끝까지 다 보여 줄 것
+  const top = focus === "acc" ? 0 : whole ? 8 : 14, tall = whole ? 54 : 50;
   const skinOn = focus === "skin" ? look.skin >= 0 : false;
-  const layers: AnyPart[] = skinOn ? ["skin"] : PARTS.filter((p) => !(p === "acc" && look.acc < 0)).reverse(); // 위에 올 것부터(CSS 배경 순서)
+  const layers: AnyPart[] = skinOn ? ["skin"] : wornParts(look).reverse(); // 위에 올 것부터(CSS 배경 순서)
   const count = (p: AnyPart) => (p === "skin" ? (assets.chars.parts.skin?.length ?? 1) : assets.chars.parts[p].length);
   const pos = (p: AnyPart) => {
     const i = look[p];
@@ -42,7 +43,7 @@ export function Sprite({ look, scale, dir = 3, walk = false, still = false }: { 
   useCharLoads();
   // 물들이기·스페셜 외형까지 합친 한 장(다 받기 전엔 부위 그림을 그냥 겹쳐서)
   const merged = characterSheetUrl(look);
-  const layers = PARTS.filter((p) => !(p === "acc" && look.acc < 0)).reverse();
+  const layers = wornParts(look).reverse();
   return (
     <span
       className={`${styles.sprite} ${still ? styles.spriteStill : ""}`}
