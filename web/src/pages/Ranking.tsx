@@ -174,7 +174,7 @@ function HowScore() {
           </span>
         </li>
         <li>
-          <b className={styles.howZero}>−</b> 상점·우진 키우기에 쓴 포인트는 점수에서 빠져요
+          <b className={styles.howZero}>−</b> 우진 키우기에 쓴 포인트는 점수에서 빠져요 (상점·옷장은 상관없어요)
         </li>
       </ul>
       <p className={styles.howNote}>
