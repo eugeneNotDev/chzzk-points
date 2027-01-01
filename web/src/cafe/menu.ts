@@ -26,6 +26,7 @@ export const CAFE_MENU: { title: string; items: { path: string; label: string; d
     items: [
       { path: "minigame.html", label: "오늘의 미니게임", desc: "매일 한 게임씩 교체" },
       { path: "wolf.html", label: "늑대와 양떼", desc: "함께하는 술래잡기" },
+      { path: "bomb.html", label: "폭탄 돌리기", desc: "터지기 전에 넘기기" },
       { path: "life.html", label: "우진 키우기", desc: "인생 시뮬레이션" },
       { path: "taboo.html", label: "금지어 저챗", desc: "유진이 말하면 신고" },
       { path: "luck.html", label: "운세", desc: "징표 세 개로 보는 운세" },

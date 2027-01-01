@@ -7,6 +7,7 @@ import { WOLF_ENABLED } from "./lib/wolf";
 import { TABOO_ENABLED } from "./lib/taboo";
 import { MEET_ENABLED } from "./lib/meet";
 import { LUCK_ENABLED } from "./lib/luck";
+import { BOMB_ENABLED } from "./lib/bomb";
 import { AWARD_ENABLED } from "./lib/award";
 import { CAFE } from "./cafe/on";
 import { instantLazy } from "./lib/instantLazy";
@@ -29,6 +30,8 @@ const LOADERS: Record<string, Loader> = {
   ...(LIFE_ENABLED ? { "life.html": () => import("./pages/life/Life") } : {}),
   // 늑대와 양떼 — lib/wolf.ts WOLF_ENABLED가 켜져 있을 때
   ...(WOLF_ENABLED ? { "wolf.html": () => import("./pages/wolf/Wolf") } : {}),
+  // 폭탄 돌리기 — 베타 빌드에서만(lib/bomb.ts BOMB_ENABLED)
+  ...(BOMB_ENABLED ? { "bomb.html": () => import("./pages/bomb/Bomb") } : {}),
   // 금지어 저챗 — 베타 빌드에서만(lib/taboo.ts TABOO_ENABLED)
   ...(TABOO_ENABLED ? { "taboo.html": () => import("./pages/taboo/Taboo") } : {}),
   // 스케줄 회의 — 베타 빌드에서만(lib/meet.ts MEET_ENABLED)
