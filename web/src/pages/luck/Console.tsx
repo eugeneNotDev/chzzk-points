@@ -50,8 +50,16 @@ export function Console({ pub, st }: { pub: Pub; st: OwnerState }) {
               </div>
               <div className={styles.two}>
                 <div>
-                  <h3>나눠서 말할 때</h3>
-                  {r.pairs.map((p) => <p key={p.names}><small>{p.names}</small>{p.say}</p>)}
+                  <h3>가운데 징표로 보면</h3>
+                  <p><small>{r.center.name}</small>{r.center.say}</p>
+                </div>
+                <div>
+                  <h3>시간 순서로 보면</h3>
+                  {r.time.map((p) => <p key={p.name}><small>{p.name}</small>{p.say}</p>)}
+                </div>
+                <div>
+                  <h3>조언해줄 때</h3>
+                  {r.advice.map((p) => <p key={p.name}><small>{p.name}</small>{p.say}</p>)}
                 </div>
                 <div>
                   <h3>말로 물어보세요</h3>

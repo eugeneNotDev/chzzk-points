@@ -1,5 +1,8 @@
 // 운세 물건 36개(레노먼드 카드 36장의 뜻이 바탕). 순서가 곧 번호라 바꾸지 말 것.
+// 다른 방식의 풀이 문장은 more.ts에 같은 순서로 있음.
 // subj: 주어(전체/연애/일/돈), mid: 이어지는 말, end: 끝맺는 말, tone: 좋음 1 / 보통 0 / 주의 -1, hang: 사슬에 매달린 물건(흔들림)
+import { MORE } from "./more";
+
 export type Item = { name: string; img: string; hang: boolean; tone: number; key: string; line: string; subj: string[]; mid: string; end: string; ask: string };
 export const ITEMS: Item[] = [
   { name: "기수", img: "horseman", hang: false, tone: 1, key: "소식, 방문, 빠른 움직임", line: "말을 탄 사람이 소식을 들고 와요. 곧, 빠르게 움직인다는 뜻이에요.", subj: ["새로 들어오는 소식", "먼저 다가오는 사람", "새로 들어온 제안", "곧 들어올 돈"], mid: "빠르게 움직이면서", end: "생각보다 금방 찾아와요", ask: "요즘 기다리는 소식 있으세요?" },
@@ -53,14 +56,36 @@ const split = (s: string): [string, string] => {
   const i = s.indexOf(". ");
   return i < 0 ? [s, ""] : [s.slice(0, i), s.slice(i + 2)];
 };
+// 가운데 징표 풀이 뒤에 붙는 말 — 양옆 징표가 좋은지 무거운지로 정함
+const sides = (a: number, c: number) =>
+  a < c ? "시작은 조금 무거워도 뒤로 갈수록 가벼워져요."
+  : a > c ? "시작은 수월한데 뒤로 갈수록 신경 쓸 게 생겨요."
+  : a > 0 ? "양옆 징표도 좋아서 힘이 더 실려요."
+  : a < 0 ? "양옆 징표가 무거우니 하나씩 차근차근 보는 게 좋아요."
+  : "양옆 징표가 잔잔해서 큰 기복 없이 흘러가요.";
 export function read(ids: number[], topic: number) {
   const [a, b, c] = ids.map((i) => ITEMS[i]);
   const [end, tip] = split(c.end);
+  const [ma, mb, mc] = ids.map((i) => MORE[i]);
+  // 조심할 것은 제일 무거운 징표, 해볼 것은 남은 둘 중 제일 좋은 징표에서(같으면 뒤쪽 징표)
+  const byTone = [2, 1, 0].sort((x, y) => ITEMS[ids[x]].tone - ITEMS[ids[y]].tone);
+  const best = Math.max(ITEMS[ids[byTone[1]]].tone, ITEMS[ids[byTone[2]]].tone);
+  const care = ids[byTone[0]];
+  const act = ids[byTone.slice(1).find((x) => ITEMS[ids[x]].tone === best)!];
   const v = a.tone + b.tone + c.tone * 2;
   return {
     say: `${eun(a.subj[topic])} ${b.mid}, 결국 ${end}.`,
     tip: tip && `${tip}.`,
     mood: v >= 2 ? "good" : v <= -2 ? "bad" : "soso",
-    pairs: [[a, b], [b, c]].map(([x, y]) => ({ names: `${x.name}, ${y.name}`, say: `${eun(x.subj[topic])} ${split(y.end)[0]}.` })),
+    center: { name: b.name, say: `${mb.core[topic]} ${sides(a.tone, c.tone)}` },
+    time: [
+      { name: a.name, say: `그동안은 ${ma.was}.` },
+      { name: b.name, say: `지금은 ${mb.now}.` },
+      { name: c.name, say: `앞으로는 ${mc.next}.` },
+    ],
+    advice: [
+      { name: ITEMS[act].name, say: `${MORE[act].act}.` },
+      { name: ITEMS[care].name, say: `${MORE[care].care}.` },
+    ],
   } as const;
 }
