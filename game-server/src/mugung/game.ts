@@ -49,6 +49,7 @@ export class MugungGame {
   private nextIdx = 1;
   private sylAt = 0;
   private queued = 0;
+  private holding = false;
   private startAt = 0;
   private shotAt = -99;
   private passed = 0;
@@ -78,6 +79,7 @@ export class MugungGame {
     const p = this.players.get(id);
     if (!p) return;
     p.connected = false;
+    if (this.isShooter(id)) this.holding = false;
     p.awayAt = this.t;
     p.moving = false;
     if (!this.running && !p.joined) this.players.delete(id);
@@ -153,6 +155,7 @@ export class MugungGame {
     this.result = null;
     this.strikes = this.passed = this.outs = this.syl = 0;
     this.shotAt = -99;
+    this.holding = false;
     this.ownerAway = 0;
     this.aim = [0, -0.03, 0];
     this.startAt = this.t + R.introSec;
@@ -185,6 +188,10 @@ export class MugungGame {
   // 한 글자 외치기(눈 감은 동안) — 미리 두 번까지 눌러 둘 수 있음
   tap(id: string) {
     if (this.isShooter(id) && this.phase === "shut") this.queued = Math.min(2, this.queued + 1);
+  }
+  // 꾹 누르고 있는 동안 가장 빠른 속도로 쭉 외침
+  hold(id: string, on: boolean) {
+    if (this.isShooter(id)) this.holding = on;
   }
   close(id: string) {
     if (this.isShooter(id) && this.phase === "open" && this.t - this.since >= R.openMin) this.shut();
@@ -317,7 +324,7 @@ export class MugungGame {
     if (this.phase === "shut") {
       if (this.botShooter) this.chant();
       const gap = this.t - this.sylAt;
-      if ((this.queued > 0 && gap >= R.sylMin) || gap >= R.sylMax) {
+      if (((this.queued > 0 || this.holding) && gap >= R.sylMin) || gap >= R.sylMax) {
         this.queued = Math.max(0, this.queued - 1);
         this.sylAt = this.t;
         this.syl++;

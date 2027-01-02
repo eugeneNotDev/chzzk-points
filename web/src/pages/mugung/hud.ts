@@ -510,7 +510,7 @@ export class Hud {
       this.big("무궁화 꽃이 피었습니다", w / 2, H * 0.3, 84, "#ffe6b4", "rgba(255,120,60,.85)", 34);
       g.globalAlpha = a * clamp((h.u - 1.1) / 0.4);
       this.text("눈을 뜬 뒤 움직인 네루만 쏘세요. 안 움직인 네루를 3번 맞히면 져요.", w / 2, H * 0.3 + 92, F(700, 24), "#fff", "center", 0.95);
-      this.keyRow(H * 0.3 + 152, [{ keys: ["Space"], label: "한 글자씩 외치기" }, { keys: ["오른쪽 클릭"], label: "조준경" }, { keys: ["왼쪽 클릭"], label: "쏘기" }, { keys: ["Shift"], label: "숨 참기" }, { keys: ["휠"], label: "배율" }]);
+      this.keyRow(H * 0.3 + 152, [{ keys: ["Space"], label: "외치기(꾹 누르면 쭉)" }, { keys: ["오른쪽 클릭"], label: "조준경" }, { keys: ["왼쪽 클릭"], label: "쏘기" }, { keys: ["Shift"], label: "숨 참기" }, { keys: ["휠"], label: "배율" }]);
       g.globalAlpha = 1;
     }
     if (h.phase === "shut" && h.eye < 0.5) {
@@ -531,7 +531,7 @@ export class Hud {
       this.box(w / 2 - 84, H * 0.65 + 6, 168, 38, "#2a1216", 7);
       this.box(w / 2 - 84, ky, 168, 36, dn > 0.3 ? "#ffb59a" : "#6b3335", 7);
       this.text("SPACE", w / 2, ky + 19, F(800, 15), dn > 0.3 ? "#3a1010" : "#ffd8c8", "center", 0);
-      this.text("누를 때마다 한 글자", w / 2, H * 0.65 + 66, F(600, 15), "rgba(255,206,190,.85)", "center", 0);
+      this.text("톡 누르면 한 글자, 꾹 누르면 쭉", w / 2, H * 0.65 + 66, F(600, 15), "rgba(255,206,190,.85)", "center", 0);
       // 발소리: 소리 나는 쪽이 솟고, 가까울수록 높고 밝음
       const N = 128;
       for (let j = 0; j < N; j++) {

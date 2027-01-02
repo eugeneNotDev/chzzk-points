@@ -13,6 +13,7 @@ export class MugungRoom extends PartyRoom<MugungGame> {
     if (m.t === "pos") g.pos(id, n("d"), n("x"), n("b"), n("u"), m.r === true);
     else if (m.t === "fall") g.fall(id);
     else if (m.t === "tap") g.tap(id);
+    else if (m.t === "hold") g.hold(id, m.on === true);
     else if (m.t === "close") g.close(id);
     else if (m.t === "aim") g.look(id, n("y"), n("p"), m.s === true);
     else if (m.t === "shot") g.shoot(id, n("y"), n("p"), n("i"));

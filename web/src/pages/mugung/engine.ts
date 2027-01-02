@@ -55,6 +55,8 @@ export class MugungEngine {
   private hold = 0;
   private firedAt = -99;
   private pressAt = -99;
+  private spaceAt = 0; // 스페이스를 누르고 있으면 누른 시각
+  private chanting = false; // 꾹 눌러서 쭉 외치는 중(서버에 알린 상태)
   private aimSent = 0;
   private shutAt = -99; // 눈을 감은 시각(눈꺼풀)
   private openAt = -99;
@@ -148,6 +150,7 @@ export class MugungEngine {
     this.keys = { left: false, right: false, go: false, run: false };
     this.touches.clear();
     this.holding = false;
+    this.spaceAt = 0;
     if (getAim().hold) this.scoped = false;
   };
   private onKey = (e: KeyboardEvent) => {
@@ -157,7 +160,10 @@ export class MugungEngine {
     if (this.shooting) {
       if (e.code === "Space") {
         e.preventDefault();
-        if (down && !e.repeat) this.space();
+        if (down && !e.repeat) {
+          this.spaceAt = performance.now() / 1000;
+          this.space();
+        } else if (!down) this.spaceAt = 0;
       } else if (e.key === "Shift") this.holding = down;
       return;
     }
@@ -348,6 +354,8 @@ export class MugungEngine {
       this.breath = 1;
       this.firedAt = this.shutAt = this.openAt = -99;
       this.wasPhase = "";
+      this.spaceAt = 0;
+      this.chanting = false;
     }
     this.drive(dt, now);
     this.delay += (clamp((live.clock.late + 62) / 1000, 0.1, 0.32) - this.delay) * Math.min(1, dt * 1.5);
@@ -534,6 +542,10 @@ export class MugungEngine {
   // ═══ 술래(유진) 화면 ═══
   private shooter(now: number, dt: number, c: Common, pos: Map<number, Seen>, name: (i: number) => string, last: Shot | undefined, rt: number, ph: string) {
     const R = mugungState().rules!, snap = this.snap!, open = ph === "open", op = now - this.openAt, sh = now - this.shutAt, v = this.view;
+    // 스페이스를 0.3초 넘게 누르고 있으면 쭉 외침 — 톡 누르면 한 글자
+    const long = this.spaceAt > 0 && now - this.spaceAt > 0.3;
+    if (long !== this.chanting) send({ t: "hold", on: (this.chanting = long) });
+    if (long) this.pressAt = now;
     const want = open && this.scoped && op > 0.25;
     this.ads = clamp(this.ads + dt * (want ? 1 / 0.34 : -1 / 0.24));
     this.breath = clamp(this.breath + dt * (this.holding && this.ads > 0.9 && this.breath > 0 ? -0.3 : 0.22));

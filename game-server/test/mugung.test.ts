@@ -50,6 +50,14 @@ console.log("끝난 이유", count, `· 한 판 중간 ${mid(secs)}초(최대 ${
   for (const q of [a, b, c, d]) ok(Object.values(g.statsOf(q.id)).every((v) => Number.isInteger(v) && v >= 0 && v <= 10000) && Object.keys(g.statsOf(q.id)).length <= 20, "업적 기록은 정수(party-reward 검사와 같게)");
   upTo("lobby", 20);
 }
+// 꾹 누르면 쭉, 떼면 멈춤
+{
+  const g = new MugungGame(seeded(5)); g.noReward = "owner"; g.join("owner", "유진"); for (const n of ["a", "b"]) g.join(n, n).joined = true; g.start();
+  while (g.phase !== "shut") g.tick(DT); const go = (s: number) => { for (let i = 0; i < s / DT - 0.01; i++) g.tick(DT); };
+  g.hold("a", true); go(1); ok(g.syl <= 1, "네루는 못 외침"); g.hold("owner", true); const n = g.syl; go(1); ok(g.syl - n >= 4, `꾹 누르면 쭉 ${g.syl - n}글자`);
+  g.hold("owner", false); const m = g.syl; go(1); ok(g.syl <= m + 1, "떼면 멈춤"); g.hold("owner", true); go(2); ok(g.phase === "open", "끝까지 누르면 눈을 뜸"); go(3); ok(g.phase === "open", "누르고 있어도 눈은 저절로 안 감김");
+  g.disconnect("owner"); g.join("owner", "유진"); while (g.phase === "open") g.tick(DT); go(1); ok(g.syl <= 1, "끊겼다 오면 안 눌린 상태");
+}
 // 결승선 통과와 시간 끝
 {
   const g = new MugungGame(seeded(9)); g.noReward = "owner"; g.join("owner", "유진"); const [a, b] = ["a", "b"].map((n) => { const p = g.join(n, n); p.joined = true; return p; }); g.start();
