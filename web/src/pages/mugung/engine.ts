@@ -70,7 +70,7 @@ export class MugungEngine {
     this.ro = new ResizeObserver(() => this.resize());
     this.ro.observe(host);
     this.resize();
-    void document.fonts.load('900 40px "Noto Serif KR"', "무궁화꽃이피었습니다멈춰!움직이면탈락통과네루승리유진");
+    void document.fonts.load('900 40px "Noto Serif KR"', "무궁화꽃이피었습니다멈춰!움직이면탈락통과네루승리유진").then(() => this.hud.fontsReady());
     window.addEventListener("keydown", this.onKey);
     window.addEventListener("keyup", this.onKey);
     window.addEventListener("blur", this.release);
@@ -301,7 +301,7 @@ export class MugungEngine {
     }
     if (now - this.sentAt > 1 / 21) {
       this.sentAt = now;
-      send({ t: "pos", d: Math.round(m.d * 1000) / 1000, x: Math.round(m.x * 1000) / 1000, b: Math.round(m.b * 100) / 100, u: Math.round(u * 100) / 100, r: m.v > R.walk + 0.3 });
+      send({ t: "pos", d: Math.round(m.d * 1000) / 1000, x: Math.round(m.x * 1000) / 1000, b: Math.round(m.b * 100) / 100, u: Math.round(m.movedAt * 1000) / 1000, r: m.v > R.walk + 0.3 });
     }
   }
 

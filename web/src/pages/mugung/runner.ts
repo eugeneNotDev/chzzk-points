@@ -18,6 +18,7 @@ export class Runner {
   b = 0; // 기울기 -1~1 (+가 화면 오른쪽)
   running = false;
   moving = false;
+  movedAt = 0; // 멈춰! 뒤 마지막으로 움직인 시간 — 이걸로 판정받음(보내는 시각으로 하면 제때 멈춰도 걸림)
   fallT = 0; // 넘어져 있는 남은 시간
   private bv = 0;
   private was = false; // 지난번에 눈을 뜨고 있었는지
@@ -36,12 +37,13 @@ export class Runner {
     if (want > this.v) this.v = Math.min(want, this.v + 15 * dt);
     else this.v = Math.max(want, this.v - brake * dt);
     if (this.v > R.walk + 0.2) this.running = true;
-    else if (this.v < 0.05) this.running = false;
+    else if (this.v < 0.05 || want > 0) this.running = false; // 걷기로 바꿔서 느려졌으면 그때부턴 안 미끄러짐
     this.d = Math.max(-0.01, this.d - this.v * dt);
     // 화면 오른쪽이 x의 - 방향(결승선을 보고 달리므로)
     const lean = Number(k.right) - Number(k.left);
     if (!open && !this.fallT) this.x = clamp(this.x - lean * R.side * dt, -R.half, R.half);
     this.moving = Math.hypot(this.x - ox, this.d - od) > 0.004;
+    if (this.moving || !open) this.movedAt = open ? u : 0;
     let fell = false;
     if (open) {
       if (!this.was) {

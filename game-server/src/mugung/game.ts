@@ -229,7 +229,7 @@ export class MugungGame {
     p.place = 0;
   }
 
-  // ── 네루 조작 ── u: 그 사람 화면에서 "멈춰!"를 본 뒤 지난 시간. 인터넷이 느린 사람이 손해 보지 않게 그 시간으로 판정하되, 0.5초까지만 봐줌
+  // ── 네루 조작 ── u: 그 사람 화면에서 "멈춰!"를 본 뒤 마지막으로 움직인 시간. 인터넷이 느린 사람이 손해 보지 않게 그 시간으로 판정하되, 0.5초까지만 봐줌
   pos(id: string, d: number, x: number, b: number, u: number, run: boolean) {
     const p = this.players.get(id);
     if (!p?.in || p.out || p.done || ![d, x, b].every(Number.isFinite)) return;

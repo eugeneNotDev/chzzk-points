@@ -1,6 +1,7 @@
 // 무궁화 꽃이 피었습니다 — 3D 화면. 세트장(set.ts) 위에 네루들(도트 캐릭터)·술래·총·털뭉치를 놓고, 일부러 작은 해상도로 그려서 도트처럼 보이게 함.
 // 네루 시점(drawRunner)은 달리는 사람 등 뒤에서, 술래 시점(drawShooter)은 눈꺼풀·조준경까지 겹친 1인칭.
 import * as T from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { ROW, sheetOf } from "../bomb/art";
 import { easeOut, hash, mix, newCanvas, smooth } from "../bomb/util";
 import type { Look } from "../../lib/wolf";
@@ -108,6 +109,21 @@ function smallSheet(look: Look) {
   return c;
 }
 
+// 안 움직이는 부품들을 재료별로 한 덩어리로 합침 — 술래가 든 총은 부품이 백 개가 넘어서 따로 그리면 폰이 느려짐
+function fuse(G: T.Group) {
+  const by = new Map<T.Material, T.BufferGeometry[]>(), old = new Set<T.BufferGeometry>();
+  G.updateMatrixWorld(true);
+  G.traverse((o) => {
+    if (!(o instanceof T.Mesh)) return;
+    const g = (o.geometry as T.BufferGeometry).index ? (o.geometry as T.BufferGeometry).toNonIndexed() : (o.geometry as T.BufferGeometry).clone(), m = o.material as T.Material;
+    old.add(o.geometry);
+    by.set(m, [...(by.get(m) ?? []), g.applyMatrix4(o.matrixWorld)]);
+  });
+  G.clear();
+  for (const g of old) g.dispose();
+  for (const [m, list] of by) G.add(new T.Mesh(mergeGeometries(list), m));
+}
+
 class Actor {
   mesh: T.Mesh<T.PlaneGeometry, T.MeshLambertMaterial>;
   private depth: T.MeshDepthMaterial;
@@ -164,6 +180,7 @@ export class View {
   private actors = new Map<number, { a: Actor; wool: T.Mesh }>();
   private woolMat = new T.MeshLambertMaterial({ map: WOOL(), alphaTest: 0.5, side: T.DoubleSide, emissive: 0x555560 });
   private woolGeo = new T.PlaneGeometry(1.1, 0.76);
+  private warm = new T.Mesh(this.woolGeo, this.woolMat);
   private blobs: T.InstancedMesh;
   private bits: T.InstancedMesh[] = [];
   private cone: T.Mesh<T.CylinderGeometry, T.ShaderMaterial>;
@@ -210,6 +227,7 @@ export class View {
     // 술래
     this.tag = new Actor(new T.PlaneGeometry(1.7, 3.4).translate(0, 1.6, 0), hq);
     this.set.front.add(this.tag.mesh, this.far.G);
+    fuse(this.far.G);
     this.far.G.scale.setScalar(0.0225);
     const edge = new T.MeshBasicMaterial({ color: 0x3a3658 }), skin = new T.MeshLambertMaterial({ color: 0xffcfb4 });
     for (const [x, y, z, w] of [[0, -5.2, -24, 10], [1, -9, 10, 10]])
@@ -253,6 +271,15 @@ export class View {
       m.setColorAt(0, new T.Color(1, 1, 1));
       this.bits.push(m);
       S.add(m);
+    }
+    // 처음 쏘거나 눈을 뜨는 순간 멈칫하지 않게 그림 재료를 미리 준비함
+    S.add(this.warm);
+    this.rn.compile(S, this.cam);
+    this.warm.removeFromParent();
+    this.rn.compile(this.gs, this.gc);
+    for (const m of [this.lens, this.grade]) {
+      this.quad.material = m;
+      this.rn.compile(this.qs, this.qc);
     }
   }
 

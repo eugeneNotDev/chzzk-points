@@ -44,6 +44,7 @@ export class Hud {
   private LH = 720;
   private tall = false; // 세로 화면
   private bars = 0; // 위아래 검은 띠가 내려온 정도
+  private widths = new Map<string, number>(); // 글자 폭은 재는 게 느려서 기억해 둠
   private plain = false; // 폰: 번지는 그림자가 느려서 어두운 테두리로 대신함
   constructor(private cv: HTMLCanvasElement) {
     this.g = cv.getContext("2d")!;
@@ -66,6 +67,10 @@ export class Hud {
   }
   clear() {
     this.begin();
+  }
+  // 글꼴이 늦게 받아지면 폭을 다시 잼
+  fontsReady() {
+    this.widths.clear();
   }
 
   // ── 손으로 누르는 단추(폰) ──
@@ -107,8 +112,13 @@ export class Hud {
     this.off();
   }
   private width(s: string, f: string) {
+    const key = f + s, old = this.widths.get(key);
+    if (old !== undefined) return old;
+    if (this.widths.size > 400) this.widths.clear();
     this.g.font = f;
-    return this.g.measureText(s).width;
+    const w = this.g.measureText(s).width;
+    this.widths.set(key, w);
+    return w;
   }
   private glow(c: string, b: number, always = false) {
     if (this.plain && !always) return;
