@@ -7,6 +7,7 @@
 // 서버 함수나 게임 서버만 배포하면 화면 파일이 그대로라 버전도 그대로 → 쓸데없이 새로고침하지 않음.
 import { toast } from "./dialog";
 import { bombState } from "./bomb";
+import { mugungState } from "./mugung";
 import { wolfJustOpened, wolfState } from "./wolf";
 
 const CHECK_MS = 2 * 60_000;
@@ -42,6 +43,7 @@ function busy() {
   if (Date.now() - lastTouch < TOUCH_MS) return true;
   if (KEEP.test(location.pathname)) return true;
   if (location.pathname.endsWith("/bomb.html") && bombState().phase !== "lobby") return true;
+  if (location.pathname.endsWith("/mugung.html") && mugungState().phase !== "lobby") return true;
   if (location.pathname.endsWith("/wolf.html") && wolfState().phase !== "lobby") return true;
   // 닫힌 알림창은 안 보이게만 해 둔 채로 늘 남아 있어서(inert) 빼고 봄
   if (document.querySelector("dialog[open], [role=dialog]:not([inert])")) return true;

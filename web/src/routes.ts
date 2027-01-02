@@ -8,6 +8,7 @@ import { TABOO_ENABLED } from "./lib/taboo";
 import { MEET_ENABLED } from "./lib/meet";
 import { LUCK_ENABLED } from "./lib/luck";
 import { BOMB_ENABLED } from "./lib/bomb";
+import { MUGUNG_ENABLED } from "./lib/mugung";
 import { AWARD_ENABLED } from "./lib/award";
 import { CAFE } from "./cafe/on";
 import { instantLazy } from "./lib/instantLazy";
@@ -32,6 +33,8 @@ const LOADERS: Record<string, Loader> = {
   ...(WOLF_ENABLED ? { "wolf.html": () => import("./pages/wolf/Wolf") } : {}),
   // 폭탄 돌리기 — 여닫는 스위치는 lib/bomb.ts BOMB_ENABLED
   ...(BOMB_ENABLED ? { "bomb.html": () => import("./pages/bomb/Bomb") } : {}),
+  // 무궁화 꽃이 피었습니다 — 여닫는 스위치는 lib/mugung.ts MUGUNG_ENABLED
+  ...(MUGUNG_ENABLED ? { "mugung.html": () => import("./pages/mugung/Mugung") } : {}),
   // 금지어 저챗 — 베타 빌드에서만(lib/taboo.ts TABOO_ENABLED)
   ...(TABOO_ENABLED ? { "taboo.html": () => import("./pages/taboo/Taboo") } : {}),
   // 스케줄 회의 — 베타 빌드에서만(lib/meet.ts MEET_ENABLED)

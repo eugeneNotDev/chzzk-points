@@ -121,7 +121,10 @@ verify_jwt = false
 [functions.wolf-reward]
 verify_jwt = false
 
-[functions.bomb-reward]
+[functions.party-reward]
+verify_jwt = false
+
+[functions.party-stats]
 verify_jwt = false
 
 [functions.wolf-stats]

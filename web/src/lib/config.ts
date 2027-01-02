@@ -39,6 +39,7 @@ export const API = {
   luck: `${FUNCTIONS_BASE_URL}/luck`,
   award: `${FUNCTIONS_BASE_URL}/award`,
   wolfStats: `${FUNCTIONS_BASE_URL}/wolf-stats`,
+  partyStats: `${FUNCTIONS_BASE_URL}/party-stats`,
   wolfCloset: `${FUNCTIONS_BASE_URL}/wolf-closet`,
   songs: `${FUNCTIONS_BASE_URL}/songs`,
   drawings: `${FUNCTIONS_BASE_URL}/drawings`,

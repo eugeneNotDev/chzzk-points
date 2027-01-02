@@ -1,7 +1,7 @@
 // 폭탄 돌리기 — 판정 전부. 시간은 tick이 더해 가는 초(this.t)만 씀(테스트에서 그대로 돌려 볼 수 있게).
+import { BOT_NAMES, botLook, DEFAULT_LOOK, type Look, type Stats } from "../party";
 import { BOMB as R, drawPlan, ringRect, tickTimes, type DrawPlan } from "./rules";
 
-export type Look = { body: number; eyes: number; outfit: number; hair: number; acc: number; skin: number; oc: number; hc: number; ac: number };
 export type Phase = "lobby" | "draw" | "play" | "break" | "end";
 export type Player = {
   idx: number; id: string; name: string; look: Look; joined: boolean; bot: boolean; connected: boolean; awayAt: number;
@@ -9,9 +9,13 @@ export type Player = {
   want: { x: number; y: number } | null; budget: number; acted: boolean;
   immune: number; lock: number; stun: number; slip: number; slipSafe: number; dash: number; dashAt: number; peelAt: number; place: number;
   ai: { w: number; side: number; target: number; vx: number; vy: number };
+  st: Tally; gotAt: number; gaveAt: number; peelBy: number; slipAt: number;
 };
-type Bomb = { id: number; h: number; t0: number; fuse: number; ticks: number[]; next: number };
-type Peel = { id: number; x: number; y: number; at: number };
+// 업적용 기록 — 넘긴 횟수·받은 횟수·받고 2초 안에 넘긴 횟수·넘긴 폭탄이 3초 안에 터진 횟수·바나나로 미끄러뜨린 횟수·미끄러뜨린 사람이 5초 안에 터진 횟수·내가 미끄러진 횟수·휘말려 탈락·맨 처음 탈락
+export type Tally = { pass: number; get: number; quick: number; hot: number; peel: number; trap: number; slip: number; caught: number; first: number };
+const tally = (): Tally => ({ pass: 0, get: 0, quick: 0, hot: 0, peel: 0, trap: 0, slip: 0, caught: 0, first: 0 });
+type Bomb = { id: number; h: number; from: number; t0: number; fuse: number; ticks: number[]; next: number };
+type Peel = { id: number; by: number; x: number; y: number; at: number };
 // at: 그 일이 일어나는 시각(서버 초) — 화면은 이 시각에 맞춰 보여 줌
 export type Ev =
   | { e: "pass"; at: number; b: number; i: number; j: number }
@@ -27,8 +31,6 @@ export type Ev =
 export type Draw = DrawPlan & { t0: number; first: boolean; picks: number[]; alive: number[]; seed: number };
 export type Result = { winner: string | null; practice: boolean; players: { id: string; name: string; place: number; bot: boolean; look: Look; reward: number }[] };
 
-export const DEFAULT_LOOK: Look = { body: 0, eyes: 0, outfit: 0, hair: 0, acc: -1, skin: -1, oc: 0, hc: 0, ac: 0 };
-const BOTS = ["졸린감자", "삐약이집사", "대나무숲", "토깽이", "여우비", "왕밤빵", "송곳니", "천사표", "라면국물", "귤까먹는중", "밤샘알바", "퇴근요정"];
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 
 export class BombGame {
@@ -60,6 +62,7 @@ export class BombGame {
     p = {
       idx: this.nextIdx++, id, name, look: { ...DEFAULT_LOOK }, joined: false, bot, connected: true, awayAt: 0, in: false, alive: false, x: R.w / 2, y: R.h / 2, dir: 3, moving: false,
       want: null, budget: 0, acted: false, immune: 0, lock: 0, stun: 0, slip: 0, slipSafe: 0, dash: 0, dashAt: -99, peelAt: -99, place: 0, ai: { w: this.rnd() * 6.28, side: this.rnd() < 0.5 ? 1 : -1, target: -1, vx: 0, vy: 0 },
+      st: tally(), gotAt: -99, gaveAt: -99, peelBy: -1, slipAt: -99,
     };
     this.players.set(id, p);
     return p;
@@ -112,9 +115,9 @@ export class BombGame {
       if (me) me.joined = true;
       for (let i = 0; this.list((p) => p.joined).length < 10; i++) {
         const used = new Set(this.list(() => true).map((p) => p.name));
-        const b = this.join(`bot-${i}`, BOTS.find((n) => !used.has(n)) ?? `봇 ${i + 1}`, true);
+        const b = this.join(`bot-${i}`, BOT_NAMES.find((n) => !used.has(n)) ?? `봇 ${i + 1}`, true);
         b.joined = true;
-        b.look = this.botLook(i);
+        b.look = botLook(i);
       }
     }
     const joined = this.list((p) => p.joined && p.connected);
@@ -128,7 +131,9 @@ export class BombGame {
       p.place = 0;
       p.acted = false;
       p.immune = p.lock = p.stun = p.slip = p.slipSafe = p.dash = 0;
-      p.dashAt = p.peelAt = -99;
+      p.dashAt = p.peelAt = p.gotAt = p.gaveAt = p.slipAt = -99;
+      p.st = tally();
+      p.peelBy = -1;
       p.want = null;
       p.moving = false;
       p.dir = 3;
@@ -158,11 +163,6 @@ export class BombGame {
   }
   private clearBots() {
     for (const [id, p] of this.players) if (p.bot) this.players.delete(id);
-  }
-  // 연습 상대 옷 — 번호는 chars/index.json에 있는 범위 안에서만
-  private botLook(i: number): Look {
-    const hood = [132, 133, 134, 135];
-    return { ...DEFAULT_LOOK, body: i % 4, hair: (i * 23 + 9) % 150, outfit: i % 3 === 0 ? hood[(i / 3) % 4 | 0] : (i * 31 + 7) % 130, oc: i % 5 === 4 ? 1 + (i % 11) : 0 };
   }
   // 서로 겹치지 않게 흩어 세움
   private placeAll(ps: Player[]) {
@@ -220,8 +220,10 @@ export class BombGame {
       // 뽑는 사이 나간 사람이면 다른 사람에게
       if (!p?.alive) p = this.alive.find((q) => !this.bombs.some((b) => b.h === q.idx));
       if (!p) return;
-      const b: Bomb = { id: this.nextId++, h: p.idx, t0: this.t, fuse: fs[k], ticks: tickTimes(fs[k]), next: 0 };
+      const b: Bomb = { id: this.nextId++, h: p.idx, from: -1, t0: this.t, fuse: fs[k], ticks: tickTimes(fs[k]), next: 0 };
       this.bombs.push(b);
+      p.gotAt = this.t;
+      p.st.get++;
       this.events.push({ e: "get", at: this.t, b: b.id, i: p.idx });
     });
     this.phase = "play";
@@ -262,7 +264,7 @@ export class BombGame {
     const p = this.players.get(id);
     if (!p?.in || p.alive || !this.canMove() || this.t - p.peelAt < R.peelCooldown || !Number.isFinite(x) || !Number.isFinite(y)) return;
     const [x0, y0, x1, y1] = this.bounds();
-    const q = { id: this.nextId++, x: clamp(x, x0, x1), y: clamp(y, y0, y1), at: this.t + R.peelFlySec };
+    const q = { id: this.nextId++, by: p.idx, x: clamp(x, x0, x1), y: clamp(y, y0, y1), at: this.t + R.peelFlySec };
     p.peelAt = this.t;
     this.peels.push(q);
     this.events.push({ e: "peel", at: this.t, i: p.idx, x: q.x, y: q.y });
@@ -344,6 +346,11 @@ export class BombGame {
       }
       if (!best) continue;
       b.h = best.idx;
+      b.from = a.idx;
+      a.st.pass++;
+      if (this.t - a.gotAt < 2) a.st.quick++;
+      a.gaveAt = best.gotAt = this.t;
+      best.st.get++;
       a.immune = this.t + R.immuneSec;
       best.stun = this.t + R.stunSec;
       best.lock = this.t + R.holdLockSec;
@@ -371,6 +378,11 @@ export class BombGame {
       // 공동 등수는 없음 — 터진 사람이 가장 낮고, 휘말린 사람은 폭탄에서 먼 순서로 높음
       const dist = (p: Player) => Math.hypot(p.x - h.x, p.y - h.y);
       const out = [h, ...near.sort((p, q) => dist(p) - dist(q))];
+      const giver = this.byIdx(b.from), thrower = this.byIdx(h.peelBy);
+      if (giver && this.t - giver.gaveAt < 3) giver.st.hot++;
+      if (thrower && this.t - h.slipAt < 5) thrower.st.trap++;
+      if (!this.booms) h.st.first = 1;
+      for (const p of near) p.st.caught = 1;
       for (const p of out) this.kill(p, this.alive.length);
       this.booms++;
       this.events.push({ e: "boom", at: this.t, b: b.id, i: h.idx, x: h.x, y: h.y, out: out.map((p) => p.idx) });
@@ -394,6 +406,9 @@ export class BombGame {
     }
     this.events.push({ e: "pass", at: this.t, b: b.id, i: b.h, j: q.idx });
     b.h = q.idx;
+    b.from = -1;
+    q.gotAt = this.t;
+    q.st.get++;
     q.stun = this.t + R.stunSec;
     q.lock = this.t + R.holdLockSec;
   }
@@ -409,6 +424,11 @@ export class BombGame {
       const p = this.alive.find((a) => a.slipSafe <= this.t && Math.hypot(a.x - q.x, a.y - q.y) < R.peelDist);
       if (!p) continue;
       p.slip = this.t + R.slipSec;
+      p.slipAt = this.t;
+      p.peelBy = q.by;
+      p.st.slip++;
+      const by = this.byIdx(q.by);
+      if (by) by.st.peel++;
       p.slipSafe = this.t + R.slipSec + 1.5;
       p.dash = 0;
       this.peels = this.peels.filter((x) => x !== q);
@@ -461,6 +481,11 @@ export class BombGame {
     if (this.practice || p.bot || p.id === this.noReward || !p.acted) return 0;
     const podium = this.list((q) => q.in).length >= R.podiumFrom || p.place === 1;
     return (podium && R.rewards[p.place - 1]) || R.joinReward;
+  }
+
+  statsOf(id: string): Stats {
+    const p = this.players.get(id);
+    return p ? { ...p.st, n: this.list((q) => q.in).length } : {};
   }
 
   // ── 연습 상대 ──

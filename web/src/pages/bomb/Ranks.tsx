@@ -4,12 +4,14 @@ import { useBomb, type Result } from "../../lib/bomb";
 import { DEFAULT_LOOK, type Look } from "../../lib/wolf";
 import { sheetOf } from "./art";
 import { plain } from "./font";
+import { NewAchievements } from "../wolf/Achieve";
+import { BOMB_ACH } from "./goals";
 import styles from "./Bomb.module.css";
 
 type P = Result["players"][number];
 
 // 허리까지 나온 내 캐릭터(옷장 모습 그대로, 숨 쉬듯 움직임)
-function Bust({ look }: { look: Look }) {
+export function Bust({ look, className = styles.bust }: { look: Look; className?: string }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const g = ref.current!.getContext("2d")!;
@@ -25,7 +27,7 @@ function Bust({ look }: { look: Look }) {
     const id = setInterval(draw, 135);
     return () => clearInterval(id);
   }, [look]);
-  return <canvas ref={ref} width={16} height={23} className={styles.bust} aria-hidden="true" />;
+  return <canvas ref={ref} width={16} height={23} className={className} aria-hidden="true" />;
 }
 
 function Rank({ p, me, n }: { p: P; me: boolean; n: number }) {
@@ -54,6 +56,11 @@ export function ResultPanel() {
           <Rank key={p.id} p={p} me={p.id === st.myId} n={list.length - 1 - i} />
         ))}
       </ol>
+      {st.fresh.length > 0 && (
+        <div className={styles.fresh}>
+          <NewAchievements ids={st.fresh} list={BOMB_ACH} />
+        </div>
+      )}
     </div>
   );
 }

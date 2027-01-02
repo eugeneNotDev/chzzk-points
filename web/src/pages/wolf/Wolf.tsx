@@ -35,7 +35,8 @@ import { Closet, useLook } from "./Closet";
 import { Sprite } from "./LookSprite";
 import { previewBgm, setBgm, setBgmNear, stopBgm } from "./bgm";
 import { playSfx, setSfxSilent, unlockSfx } from "./sfx";
-import { AchieveDialog, NewAchievements, QuestCard } from "./Goals";
+import { AchieveDialog, NewAchievements } from "./Achieve";
+import { ACHIEVEMENTS, QuestCard } from "./Goals";
 import { ACTIONS, actionOf, canVibrate, DEFAULT_SETTINGS, getSettings, heartVibrate, keyLabel, setSettings, useSettings, type Action } from "./settings";
 import "@fontsource/hahmlet/800.css"; // 관전 대기 화면 제목 글꼴(함렛)
 import styles from "./Wolf.module.css";
@@ -471,7 +472,7 @@ function AchieveButton({ className }: { className: string }) {
         <Trophy size={16} aria-hidden="true" />
         <span>업적</span>
       </button>
-      <AchieveDialog open={open} onClose={() => setOpen(false)} ach={data?.ach} />
+      <AchieveDialog open={open} onClose={() => setOpen(false)} list={ACHIEVEMENTS} ach={data?.ach} />
     </>
   );
 }
@@ -752,7 +753,7 @@ function ResultBox() {
           </div>
         ) : null}
       </header>
-      <NewAchievements ids={st.newAch} />
+      <NewAchievements ids={st.newAch} list={ACHIEVEMENTS} />
       <ul className={styles.resultGrid}>
         {sorted.map((p) => {
           const look = looks.get(p.id);

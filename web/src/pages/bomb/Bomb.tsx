@@ -2,30 +2,23 @@
 // 대기실부터 게임까지 무대 하나(engine.ts)로 이어짐: 참가하면 무대 위에 내 캐릭터가 올라서고, 시작하면 그 자리에서 바로 판이 열림.
 // 주소 뒤에 ?watch=1&key=열쇠를 붙이면 방송 화면(OBS 1920×1080, 로그인 없이).
 import { useEffect, useRef, useState, type PointerEvent as RPointerEvent } from "react";
-import { Settings as Gear, Shirt, Volume2, VolumeX } from "lucide-react";
+import { Settings as Gear, Volume2, VolumeX } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { LoginNeeded, Modal, PageHead } from "../../components/ui";
 import { useAuth } from "../../lib/auth";
 import { connect, disconnect, send, useBomb } from "../../lib/bomb";
-import { useCloset } from "../../lib/wolfCloset";
-import { Closet, useLook } from "../wolf/Closet";
-import { loadChars, type CharAssets } from "../wolf/sprites";
+import { LINK_ERROR } from "../../lib/party";
+import { PartyAchieve } from "../wolf/Achieve";
+import { PartyCloset } from "../wolf/PartyCloset";
 import { BombEngine } from "./engine";
 import { preloadName } from "./font";
+import { BOMB_ACH } from "./goals";
 import { HowTo } from "./HowTo";
 import { LastResult, ResultPanel } from "./Ranks";
 import { getSettings, setSettings, TOUCH, useSettings } from "./settings";
 import { setSilent, unlock } from "./sound";
 import "@fontsource/black-han-sans";
 import styles from "./Bomb.module.css";
-
-const ERROR: Record<string, string> = {
-  unauthorized: "로그인 정보를 확인하지 못했어요. 다시 로그인해 주세요.",
-  banned: "이용이 제한된 계정이에요.",
-  replaced: "다른 탭에서 게임에 들어와서 이 화면은 연결을 끊었어요.",
-  bad_key: "방송 화면 주소가 맞지 않아요. 관리자 화면에서 다시 복사해 주세요.",
-  auth_timeout: "연결이 늦어졌어요. 새로고침해 주세요.",
-};
 
 export default function Bomb() {
   const { isLoggedIn } = useAuth();
@@ -50,7 +43,7 @@ export default function Bomb() {
         <LoginNeeded />
       </>
     );
-  const error = st.error && st.error !== "login" ? (ERROR[st.error] ?? `문제가 생겼어요: ${st.error}`) : null;
+  const error = st.error && st.error !== "login" ? (LINK_ERROR[st.error] ?? `문제가 생겼어요: ${st.error}`) : null;
   if (watch)
     return (
       <div className={styles.obs}>
@@ -145,7 +138,8 @@ function StageView({ watch = false }: { watch?: boolean }) {
       {!watch && !(playing && TOUCH) && (
         <>
           <div className={styles.tools}>
-            {!playing && <ClosetButton />}
+            {!playing && <PartyAchieve game="bomb" list={BOMB_ACH} className={styles.tool} fresh={st.fresh} />}
+            {!playing && <PartyCloset admin={st.admin} className={styles.tool} ticketClass={styles.toolFree} onLook={(look) => send({ t: "look", look })} />}
             <button
               type="button"
               className={styles.tool}
@@ -192,31 +186,6 @@ function StageView({ watch = false }: { watch?: boolean }) {
       )}
       <SettingsDialog open={gear} onClose={() => setGear(false)} />
     </section>
-  );
-}
-
-// 옷장 — 늑대와 양떼와 같은 옷장을 이 화면에서 바로 엶. 갈아입으면 무대 위 내 캐릭터도 바로 바뀜
-function ClosetButton() {
-  const admin = useBomb().admin, tickets = useCloset().data?.tickets;
-  const [assets, setAssets] = useState<CharAssets | null>(null);
-  const [open, setOpen] = useState(false);
-  const [look, pick] = useLook(assets, admin, (l) => send({ t: "look", look: l }));
-  useEffect(() => {
-    let on = true;
-    loadChars().then((chars) => on && setAssets({ chars })).catch(() => undefined);
-    return () => {
-      on = false;
-    };
-  }, []);
-  return (
-    <>
-      <button type="button" className={styles.tool} disabled={!assets} onClick={() => setOpen(true)}>
-        <Shirt size={17} aria-hidden="true" />
-        옷장
-        {!!tickets && <small className={styles.toolFree}>무료 뽑기 {tickets}</small>}
-      </button>
-      {assets && <Closet assets={assets} admin={admin} open={open} look={look} onClose={() => setOpen(false)} onPick={pick} />}
-    </>
   );
 }
 

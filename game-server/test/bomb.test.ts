@@ -40,6 +40,9 @@ for (let s = 1; s <= 60; s++) {
   const ps = r.evs.filter((e) => e.e === "pass") as Extract<Ev, { e: "pass" }>[];
   for (let i = 1; i < ps.length; i++) for (let k = i - 1; k >= 0 && ps[i].at - ps[k].at < BOMB.immuneSec - 0.05; k--) if (ps[k].b === ps[i].b) ok(!(ps[i].j === ps[k].i) || booms.some((b) => Math.abs(b.at - ps[i].at) < 0.01), "방금 넘긴 사람에게 안 돌아감");
   for (let i = 1; i < ps.length; i++) { const l = ps.slice(0, i).filter((q) => q.b === ps[i].b).at(-1); if (l) ok(ps[i].at - l.at >= BOMB.holdLockSec - 0.01 || booms.some((b) => Math.abs(b.at - ps[i].at) < 0.01) || r.evs.some((e) => e.e === "gone"), "받자마자 못 넘김"); }
+  // 업적 기록: 넘긴 수 = 사건 기록의 넘긴 수, 맨 처음 터진 사람은 한 명
+  const st = pl.map((p) => r.g.statsOf(p.id)), sum = (k: string) => st.reduce((q, v) => q + v[k], 0);
+  ok(st.every((v) => Object.values(v).every((x) => Number.isInteger(x) && x >= 0)) && sum("first") === 1 && sum("pass") <= ps.length && sum("pass") > 0, `업적 기록 ${JSON.stringify(st[0])}`);
   if (n === 10) secs.push(r.sec);
 }
 secs.sort((a, b) => a - b); console.log(`10명 한 판 ${(secs[0] / 60).toFixed(1)}~${(secs[secs.length - 1] / 60).toFixed(1)}분, 중간 ${(secs[secs.length >> 1] / 60).toFixed(1)}분`);

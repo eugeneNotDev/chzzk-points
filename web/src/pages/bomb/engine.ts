@@ -377,8 +377,8 @@ export class BombEngine {
       this.dashAt = this.peelAt = -99;
     }
     this.drive(dt);
-    this.delay += (clamp((live.late + 62) / 1000, 0.1, 0.32) - this.delay) * Math.min(1, dt * 1.5);
-    const rt = serverNow() - this.delay, lobby = s.phase === "lobby" || !live.raws.length;
+    this.delay += (clamp((live.clock.late + 62) / 1000, 0.1, 0.32) - this.delay) * Math.min(1, dt * 1.5);
+    const rt = serverNow() - this.delay, lobby = s.phase === "lobby" || !live.clock.raws.length;
     const byIdx = new Map(s.players.map((p) => [p.i, p])), my = s.players.find((p) => p.id === s.myId), owner = s.players.find((p) => p.id === s.owner);
     const nameOf = (i: number) => byIdx.get(i)?.n ?? "?";
     const sheet = (i: number) => {

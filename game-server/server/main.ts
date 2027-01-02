@@ -1,6 +1,6 @@
 // 늑대와 양떼 게임 서버 — 서울(AWS Lightsail)에서 도는 쪽. 규칙·판정은 전부 src/의 것을 그대로 씀.
 // 앞에 Caddy가 https를 맡고, 여기는 127.0.0.1에서만 받음.
-// - 폭탄 돌리기는 같은 서버의 다른 방(/bomb/ws · /bomb/live, src/bomb/)
+// - 폭탄 돌리기(/bomb/…, src/bomb/)와 무궁화 꽃이 피었습니다(/mugung/…, src/mugung/)는 같은 서버의 다른 방
 // - GET /health → "ok" · GET /live → {live} · GET /ws → 웹소켓(허용한 사이트에서만)
 // 그림 파일(맵·캐릭터)은 예전처럼 Cloudflare(workers.dev)에서 받음 — 여기엔 없음.
 import { createServer } from "node:http";
@@ -8,6 +8,7 @@ import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { WebSocketServer, type WebSocket as NodeSocket } from "ws";
 import { Room, type Env } from "../src/index";
 import { BombRoom } from "../src/bomb/room";
+import { MugungRoom } from "../src/mugung/room";
 
 const PORT = Number(process.env.PORT || 8787);
 const DATA = process.env.DATA_FILE || "./data.json"; // 방송 관전 주소 열쇠, 고른 규칙(1대·2대)
@@ -40,14 +41,21 @@ const ctx = {
   waitUntil: (p: Promise<unknown>) => void p.catch((e) => console.error(e)),
 };
 const room = new Room(ctx as never, env);
-const bomb = new BombRoom(ctx.storage as never, env); // 폭탄 돌리기(/bomb/ws, /bomb/live)
+// 주소 앞부분 → 방
+const rooms: Record<string, { attach(ws: WebSocket): void; live(): boolean }> = {
+  "": room,
+  "/bomb": new BombRoom(ctx.storage as never, env),
+  "/mugung": new MugungRoom(ctx.storage as never, env),
+};
+const roomAt = (path: string, end: string) => (path.endsWith(end) ? rooms[path.slice(0, -end.length)] : undefined);
 
 const http = createServer((req, res) => {
   const path = (req.url ?? "/").split("?")[0];
   if (path === "/health") return void res.end("ok");
-  if (path === "/live" || path === "/bomb/live") {
+  const at = roomAt(path, "/live");
+  if (at) {
     res.writeHead(200, { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*", "Cache-Control": "no-store" });
-    return void res.end(JSON.stringify({ live: path === "/live" ? room.live() : bomb.live() }));
+    return void res.end(JSON.stringify({ live: at.live() }));
   }
   res.writeHead(404).end("not found");
 });
@@ -57,8 +65,8 @@ const allowed = env.ALLOWED_ORIGINS.split(",").map((s) => s.trim());
 const alive = new WeakSet<NodeSocket>();
 http.on("upgrade", (req, socket, head) => {
   socket.on("error", () => socket.destroy());
-  const path = (req.url ?? "/").split("?")[0];
-  if ((path !== "/ws" && path !== "/bomb/ws") || (env.DEV_AUTH !== "1" && !allowed.includes(req.headers.origin ?? "")) || wss.clients.size >= 200) {
+  const at = roomAt((req.url ?? "/").split("?")[0], "/ws");
+  if (!at || (env.DEV_AUTH !== "1" && !allowed.includes(req.headers.origin ?? "")) || wss.clients.size >= 200) {
     socket.end("HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n");
     return;
   }
@@ -66,7 +74,7 @@ http.on("upgrade", (req, socket, head) => {
     alive.add(ws);
     ws.on("pong", () => alive.add(ws));
     // ws 패키지의 소켓도 addEventListener·send·close가 브라우저 것과 같아서 그대로 넘김
-    (path === "/ws" ? room : bomb).attach(ws as unknown as WebSocket);
+    at.attach(ws as unknown as WebSocket);
   });
 });
 // 인터넷이 말없이 끊긴 연결 정리(20초마다 확인)

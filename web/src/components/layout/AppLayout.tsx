@@ -7,6 +7,7 @@ import { preloadPages } from "../../routes";
 import { useHasNewNotice } from "../../lib/notices";
 import { usePredictionLive, useQuizPeek } from "../../lib/quiz";
 import { useBombLive } from "../../lib/bomb";
+import { useMugungLive } from "../../lib/mugung";
 import { useWolfLive } from "../../lib/wolf";
 import { notifyRouteChange } from "../../lib/autoUpdate";
 import { logout, startLogin, useAuth } from "../../lib/auth";
@@ -42,6 +43,7 @@ function NavList({ onNavigate }: { onNavigate?: () => void }) {
   const predictLive = !!usePredictionLive().data;
   const wolfLive = !!useWolfLive().data;
   const bombLive = !!useBombLive().data;
+  const mugungLive = !!useMugungLive().data;
   return (
     <nav aria-label="사이트 메뉴" className={styles.nav}>
       {NAV_GROUPS.map((g, gi) => {
@@ -61,7 +63,7 @@ function NavList({ onNavigate }: { onNavigate?: () => void }) {
                 <item.icon size={18} strokeWidth={2} aria-hidden="true" />
                 <span>{item.label}</span>
                 {item.path === "notice.html" && newNotice && <span className={styles.newDot} aria-label="새 공지" />}
-                {((item.quiz && quizLive) || (item.path === "predict.html" && predictLive) || (item.path === "wolf.html" && wolfLive) || (item.path === "bomb.html" && bombLive)) && <span className={styles.liveTag}>진행 중</span>}
+                {((item.quiz && quizLive) || (item.path === "predict.html" && predictLive) || (item.path === "wolf.html" && wolfLive) || (item.path === "bomb.html" && bombLive) || (item.path === "mugung.html" && mugungLive)) && <span className={styles.liveTag}>진행 중</span>}
               </NavLink>
             ))}
           </div>
@@ -157,6 +159,7 @@ function MoreSheet({ onClose }: { onClose: () => void }) {
   const predictLive = !!usePredictionLive().data;
   const wolfLive = !!useWolfLive().data;
   const bombLive = !!useBombLive().data;
+  const mugungLive = !!useMugungLive().data;
   const items = ALL_NAV_ITEMS.filter((i) => !MOBILE_TABS.includes(i.path) && !navEnded(i) && (!i.adminOnly || isAdmin) && (!i.quiz || quizShown || isAdmin));
   return (
     <div className={styles.sheetBackdrop} onClick={onClose}>
@@ -169,7 +172,7 @@ function MoreSheet({ onClose }: { onClose: () => void }) {
               <span className={styles.sheetIcon}>
                 <it.icon size={22} aria-hidden="true" />
                 {it.path === "notice.html" && newNotice && <span className={styles.newDot} aria-label="새 공지" />}
-                {((it.quiz && quizLive) || (it.path === "predict.html" && predictLive) || (it.path === "wolf.html" && wolfLive) || (it.path === "bomb.html" && bombLive)) && <span className={styles.newDot} aria-label="진행 중" />}
+                {((it.quiz && quizLive) || (it.path === "predict.html" && predictLive) || (it.path === "wolf.html" && wolfLive) || (it.path === "bomb.html" && bombLive) || (it.path === "mugung.html" && mugungLive)) && <span className={styles.newDot} aria-label="진행 중" />}
               </span>
               <span>{it.label}</span>
             </NavLink>
@@ -194,13 +197,14 @@ function CafePage({ item, children }: { item?: NavItem; children: ReactNode }) {
   const predictLive = !!usePredictionLive().data;
   const wolfLive = !!useWolfLive().data;
   const bombLive = !!useBombLive().data;
+  const mugungLive = !!useMugungLive().data;
   const find = (path: string) => ALL_NAV_ITEMS.find((i) => i.path === path);
   const nav: NavState = {
     hidden: (path) => {
       const i = find(path);
       return !i || navEnded(i) || (!!i.adminOnly && !isAdmin) || (!!i.quiz && !quiz?.active && !quiz?.recent && !isAdmin);
     },
-    live: (path) => (path === "quiz.html" && !!quiz?.active) || (path === "predict.html" && predictLive) || (path === "wolf.html" && wolfLive) || (path === "bomb.html" && bombLive),
+    live: (path) => (path === "quiz.html" && !!quiz?.active) || (path === "predict.html" && predictLive) || (path === "wolf.html" && wolfLive) || (path === "bomb.html" && bombLive) || (path === "mugung.html" && mugungLive),
     dot: (path) => path === "notice.html" && newNotice,
   };
   return (

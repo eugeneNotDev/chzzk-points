@@ -1,12 +1,10 @@
-// 늑대와 양떼 — 판마다 받는 개인 퀘스트 카드와 업적 창.
-import { useState } from "react";
+// 늑대와 양떼 — 판마다 받는 개인 퀘스트 카드와 업적 목록(창은 Achieve.tsx).
 import {
-  Cable, Check, Compass, DoorClosed, EyeOff, Flame, Footprints, Ghost, HandHelping, HeartPulse, Hourglass, Lock, MapPinned, PackageOpen, Scroll, Shield, Stethoscope, Target, Trophy, UserRound, UserSearch, UsersRound, Wind, Wrench, X, Zap,
+  Cable, Check, Compass, DoorClosed, EyeOff, Flame, Footprints, Ghost, HandHelping, HeartPulse, Hourglass, MapPinned, PackageOpen, Scroll, Shield, Stethoscope, Target, Trophy, UserRound, UserSearch, UsersRound, Wind, Wrench, X, Zap,
   type LucideIcon,
 } from "lucide-react";
-import { Modal } from "../../components/ui";
-import { fmt } from "../../lib/format";
-import type { QuestState, WolfStats } from "../../lib/wolf";
+import type { QuestState } from "../../lib/wolf";
+import type { Ach } from "./Achieve";
 import styles from "./Goals.module.css";
 
 // ── 퀘스트 ─────────────────────────────────────────────
@@ -65,9 +63,8 @@ export function QuestCard({ q, intro = false, reward }: { q: QuestState; intro?:
 }
 
 // ── 업적 ───────────────────────────────────────────────
-type Ach = { id: string; cat: string; name: string; desc: string; goal: number; reward: number; icon: LucideIcon; hidden?: boolean };
 // 이름·goal·reward는 DB wolf_ach_defs()(0147_wolf_closet.sql)와 맞출 것 — 실제 지급은 DB가 함
-const ACHIEVEMENTS: Ach[] = [
+export const ACHIEVEMENTS: Ach[] = [
   { id: "first", cat: "꾸준히", name: "첫 발걸음", desc: "첫 판 끝내기", goal: 1, reward: 100, icon: Footprints },
   { id: "g10", cat: "꾸준히", name: "단골 양", desc: "10판 하기", goal: 10, reward: 200, icon: UserRound },
   { id: "g50", cat: "꾸준히", name: "터줏대감", desc: "50판 하기", goal: 50, reward: 500, icon: Trophy },
@@ -93,115 +90,3 @@ const ACHIEVEMENTS: Ach[] = [
   { id: "dodge", cat: "숨은 업적", name: "종이 한 장 차이", desc: "한 판에 늑대 헛손질을 3번 피하기", goal: 1, reward: 200, icon: Wind, hidden: true },
   { id: "notme", cat: "숨은 업적", name: "저 아니에요", desc: "늑대가 나로 3번 변장하기", goal: 3, reward: 100, icon: UsersRound, hidden: true },
 ];
-const TOTAL = ACHIEVEMENTS.reduce((s, a) => s + a.reward, 0);
-
-export function AchieveDialog({ open, onClose, ach }: { open: boolean; onClose: () => void; ach: WolfStats["ach"] }) {
-  const [only, setOnly] = useState(false);
-  const done = (a: Ach) => !!ach?.got.includes(a.id);
-  const got = ACHIEVEMENTS.filter(done);
-  const cats = [...new Set(ACHIEVEMENTS.map((a) => a.cat))];
-  return (
-    <Modal
-      open={open}
-      onClose={onClose}
-      title="업적"
-      subtitle="달성하면 포인트를 한 번 받아요."
-      wide
-      actions={
-        <button type="button" className="btn btn-primary" onClick={onClose}>
-          닫기
-        </button>
-      }
-    >
-      <div className={styles.achTop}>
-        <div className={styles.achCount}>
-          <b className="num">{got.length}</b>
-          <span className="num">/ {ACHIEVEMENTS.length}</span>
-        </div>
-        <div className={styles.achMeter}>
-          <span>
-            받은 보상 <b className="num">{fmt(got.reduce((s, a) => s + a.reward, 0))}P</b>
-            <small className="num"> / {fmt(TOTAL)}P</small>
-          </span>
-          <div className={styles.achTicks} aria-hidden="true">
-            {ACHIEVEMENTS.map((a, i) => (
-              <i key={a.id} className={i < got.length ? styles.tickOn : ""} />
-            ))}
-          </div>
-        </div>
-        <button type="button" className={`${styles.achFilter} ${only ? styles.achFilterOn : ""}`} aria-pressed={only} onClick={() => setOnly(!only)}>
-          남은 것만
-        </button>
-      </div>
-      {cats.map((c) => {
-        const list = ACHIEVEMENTS.filter((a) => a.cat === c && !(only && done(a)));
-        if (!list.length) return null;
-        return (
-          <section key={c} className={styles.achSec}>
-            <h4>
-              {c}
-              <span className="num">
-                {ACHIEVEMENTS.filter((a) => a.cat === c && done(a)).length}/{ACHIEVEMENTS.filter((a) => a.cat === c).length}
-              </span>
-            </h4>
-            <ul className={styles.achGrid}>
-              {list.map((a) => {
-                const ok = done(a);
-                const secret = a.hidden && !ok;
-                const I = secret ? Lock : a.icon;
-                const n = Math.min(ach?.n[a.id] ?? 0, a.goal);
-                return (
-                  <li key={a.id} className={ok ? styles.achOk : ""}>
-                    <span className={styles.achIcon} aria-hidden="true">
-                      <I />
-                    </span>
-                    <div>
-                      <strong>{secret ? "???" : a.name}</strong>
-                      <span>{secret ? "달성하면 조건이 보여요" : a.desc}</span>
-                      {!ok && !secret && a.goal > 1 && (
-                        <span className={styles.achBar}>
-                          <i>
-                            <em style={{ width: `${(n / a.goal) * 100}%` }} />
-                          </i>
-                          <small className="num">
-                            {n}/{a.goal}
-                          </small>
-                        </span>
-                      )}
-                    </div>
-                    <b className="num">
-                      {ok && <Check size={16} aria-label="달성" />}
-                      {a.reward}P
-                    </b>
-                  </li>
-                );
-              })}
-            </ul>
-          </section>
-        );
-      })}
-    </Modal>
-  );
-}
-
-// 결과창 — 이번 판에 새로 달성한 업적
-export function NewAchievements({ ids }: { ids: string[] }) {
-  const list = ACHIEVEMENTS.filter((a) => ids.includes(a.id));
-  if (!list.length) return null;
-  return (
-    <ul className={styles.newAch} aria-label="새로 달성한 업적">
-      {list.map((a) => (
-        <li key={a.id}>
-          <span className={styles.newIcon} aria-hidden="true">
-            <a.icon />
-          </span>
-          <div>
-            <small>업적 달성</small>
-            <strong>{a.name}</strong>
-          </div>
-          <b className="num">+{a.reward}P</b>
-        </li>
-      ))}
-    </ul>
-  );
-}
